@@ -1,0 +1,583 @@
+## Greybox game: draws the battle core and turns input into battle commands.
+## All rules live in scripts/core; this file only renders and reads input.
+extends Node2D
+
+const GameData = preload("res://scripts/core/game_data.gd")
+const Battle = preload("res://scripts/core/battle.gd")
+
+const FIXED_DT := 0.05
+const ORIGIN := Vector2(40, 100)
+const SPEEDS: Array[int] = [1, 2, 3]
+
+const COL_GRASS := Color("#5b8f45")
+const COL_PATH := Color("#c9a86a")
+const COL_PATH_EDGE := Color("#9c7f4b")
+const COL_TREE := Color("#2f5a2a")
+const COL_TRUNK := Color("#6b4a2b")
+const COL_HIVE := Color("#f2b632")
+const COL_HIVE_EDGE := Color("#8a5a12")
+const COL_RANGE := Color(1, 1, 0.6, 0.12)
+const COL_RANGE_EDGE := Color(1, 1, 0.6, 0.6)
+const COL_STING := Color(1, 0.95, 0.4)
+
+var data: Dictionary
+var battle
+var unit := 40.0
+var speed := 1
+var paused := false
+var accum := 0.0
+var selected_tree := -1
+var hover_tree := -1
+var flashes: Array = []
+var message := ""
+var message_time := 0.0
+
+var lbl_status: Label
+var lbl_phase: Label
+var lbl_preview: Label
+var lbl_selection: Label
+var btn_start: Button
+var btn_pause: Button
+var speed_buttons: Array[Button] = []
+var btn_build: Button
+var btn_upgrade: Button
+var btn_sell: Button
+var opt_target: OptionButton
+
+## Honeycomb panel (shown when a hive is selected)
+const HEX_R := 17.0
+var honey_panel: PanelContainer
+var hex_ctl: Control
+var lbl_pollen: Label
+var lbl_attack: Label
+var brush := ""
+var brush_buttons: Dictionary = {}
+var hover_cell := -1
+
+
+func _ready() -> void:
+	data = GameData.load_all()
+	unit = float(data.map.unit_px)
+	_build_ui()
+	_new_battle()
+
+
+func _new_battle() -> void:
+	battle = Battle.new(GameData.load_all())
+	selected_tree = -1
+	paused = false
+	accum = 0.0
+	flashes.clear()
+
+
+func _process(delta: float) -> void:
+	if battle.state == "wave" and not paused:
+		accum += delta * speed
+		while accum >= FIXED_DT and battle.state == "wave":
+			battle.step(FIXED_DT)
+			accum -= FIXED_DT
+	else:
+		accum = 0.0
+
+	for ev in battle.events:
+		match ev.kind:
+			"sting":
+				var col: Color = COL_STING if ev.color == "" else Color(battle.honey_types[ev.color].color)
+				flashes.append({"from": ev.from, "to": ev.to, "t": 0.12, "color": col})
+			"wave_cleared":
+				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
+	battle.events.clear()
+
+	for f in flashes:
+		f["t"] -= delta
+	flashes = flashes.filter(func(f): return f.t > 0.0)
+	message_time = maxf(0.0, message_time - delta)
+
+	_refresh_ui()
+	queue_redraw()
+
+
+# --- Input -------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		hover_tree = _tree_at(get_global_mouse_position())
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			selected_tree = _tree_at(get_global_mouse_position())
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			selected_tree = -1
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_SPACE:
+				if battle.state == "build":
+					_on_start()
+				else:
+					_on_pause()
+			KEY_P:
+				_on_pause()
+			KEY_1, KEY_2, KEY_3:
+				_set_speed(SPEEDS[event.keycode - KEY_1])
+			KEY_B:
+				_on_build()
+			KEY_U:
+				_on_upgrade()
+			KEY_S:
+				_on_sell()
+			KEY_R:
+				if not battle.is_active():
+					_new_battle()
+			KEY_ESCAPE:
+				selected_tree = -1
+
+
+func _tree_at(px: Vector2) -> int:
+	for i in battle.trees.size():
+		if _to_px(battle.trees[i]).distance_to(px) <= unit * 0.6:
+			return i
+	return -1
+
+
+func _to_px(u: Vector2) -> Vector2:
+	return ORIGIN + u * unit
+
+
+# --- Drawing -----------------------------------------------------------------
+
+func _draw() -> void:
+	var map_size := Vector2(data.map.size[0], data.map.size[1]) * unit
+	draw_rect(Rect2(ORIGIN, map_size), COL_GRASS)
+
+	var pts := PackedVector2Array()
+	for p in battle.path.points:
+		pts.append(_to_px(p))
+	draw_polyline(pts, COL_PATH_EDGE, unit * 0.9)
+	draw_polyline(pts, COL_PATH, unit * 0.75)
+	_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter", Color.WHITE)
+	draw_circle(pts[pts.size() - 1], unit * 0.5, Color("#7a4a1e"))
+	_draw_label(pts[pts.size() - 1] + Vector2(-unit * 0.6, -unit * 0.6), "queen", Color.WHITE)
+
+	var focus := selected_tree if selected_tree >= 0 else hover_tree
+	if focus >= 0:
+		_draw_range(focus)
+		for link in battle.tree_links[focus]:
+			_draw_dashed(_to_px(battle.trees[focus]), _to_px(battle.flowers[link.flower].pos), Color(1, 1, 1, 0.55))
+
+	for f in battle.flowers:
+		_draw_flower(_to_px(f.pos), Color(battle.honey_types[f.color].color))
+
+	for i in battle.trees.size():
+		var c := _to_px(battle.trees[i])
+		if battle.hives.has(i):
+			_draw_hive(c, battle.hives[i])
+		else:
+			draw_circle(c + Vector2(0, unit * 0.15), unit * 0.12, COL_TRUNK)
+			draw_circle(c, unit * 0.4, COL_TREE)
+		if i == selected_tree:
+			draw_arc(c, unit * 0.55, 0, TAU, 32, Color.WHITE, 2.0)
+
+	for i in battle.hives:
+		for k in battle.hives[i].links.size():
+			var wp := _to_px(battle.worker_position(i, k))
+			draw_circle(wp, 3.0, Color("#ffd84a"))
+			draw_circle(wp, 1.2, Color.BLACK)
+
+	for e in battle.enemies:
+		var et: Dictionary = battle.enemy_types[e.type]
+		var p := _to_px(e.pos)
+		var r := float(et.radius) * unit
+		draw_circle(p, r, Color(et.color))
+		draw_arc(p, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5)
+		# Status rings, one per active effect, in that honey's color
+		var ring := r + 3.0
+		for status in _statuses(e):
+			draw_arc(p, ring, 0, TAU, 20, status, 2.0)
+			ring += 3.0
+		var w := r * 2.0
+		var frac: float = clampf(e.hp / e.max_hp, 0.0, 1.0)
+		draw_rect(Rect2(p + Vector2(-r, -r - 7), Vector2(w, 4)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(p + Vector2(-r, -r - 7), Vector2(w * frac, 4)), Color("#6fdc5a"))
+
+	for f in flashes:
+		draw_line(_to_px(f.from), _to_px(f.to), f.color, 2.0)
+
+
+func _statuses(e: Dictionary) -> Array:
+	var out: Array = []
+	for id in battle.honey_types:
+		var ht: Dictionary = battle.honey_types[id]
+		var on := false
+		match ht.effect:
+			"burn":
+				on = e.burn_t > 0.0
+			"slow":
+				on = e.slow > 0.0
+			"poison":
+				on = e.poison_t > 0.0
+		if on:
+			out.append(Color(ht.color))
+	return out
+
+
+func _draw_flower(c: Vector2, col: Color) -> void:
+	for k in 5:
+		var a := TAU * k / 5.0
+		draw_circle(c + Vector2(cos(a), sin(a)) * 6.0, 4.5, col)
+	draw_circle(c, 3.5, Color("#ffe066"))
+
+
+func _draw_dashed(a: Vector2, b: Vector2, col: Color) -> void:
+	var length := a.distance_to(b)
+	var dir := (b - a) / length
+	var s := 0.0
+	while s < length:
+		draw_line(a + dir * s, a + dir * minf(s + 6.0, length), col, 1.5)
+		s += 12.0
+
+
+func _draw_range(i: int) -> void:
+	var c := _to_px(battle.trees[i])
+	var r: float = battle.hive_range() * unit
+	draw_circle(c, r, COL_RANGE)
+	draw_arc(c, r, 0, TAU, 64, COL_RANGE_EDGE, 1.5)
+	var d := 0.0
+	while d < battle.path.length:
+		var p: Vector2 = battle.path.position_at(d)
+		if p.distance_to(battle.trees[i]) <= battle.hive_range():
+			draw_circle(_to_px(p), 3.0, Color(1, 1, 0.5, 0.8))
+		d += 0.25
+
+
+func _draw_hive(c: Vector2, h: Dictionary) -> void:
+	var hex := PackedVector2Array()
+	for k in 6:
+		var a := TAU * k / 6.0 + PI / 6.0
+		hex.append(c + Vector2(cos(a), sin(a)) * unit * 0.45)
+	draw_colored_polygon(hex, COL_HIVE)
+	hex.append(hex[0])
+	draw_polyline(hex, COL_HIVE_EDGE, 2.0)
+	if h.honey.center != "":
+		draw_circle(c, unit * 0.18, Color(battle.honey_types[h.honey.center].color))
+	for k in int(h.level):
+		draw_circle(c + Vector2((k - (battle.max_level() - 1) / 2.0) * 7.0, unit * 0.62), 2.5, Color.WHITE)
+
+
+func _draw_label(pos: Vector2, text: String, col: Color) -> void:
+	draw_string(ThemeDB.fallback_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+
+
+# --- UI ----------------------------------------------------------------------
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+
+	var top := HBoxContainer.new()
+	top.position = Vector2(16, 10)
+	top.size = Vector2(1248, 36)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 10)
+	layer.add_child(top)
+
+	lbl_status = _label(18)
+	lbl_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(lbl_status)
+	btn_start = _button("Start wave", _on_start)
+	top.add_child(btn_start)
+	btn_pause = _button("Pause", _on_pause)
+	top.add_child(btn_pause)
+	for s in SPEEDS:
+		var b := _button("%dx" % s, _set_speed.bind(s))
+		b.toggle_mode = true
+		speed_buttons.append(b)
+		top.add_child(b)
+
+	lbl_phase = _label(14)
+	lbl_phase.position = Vector2(16, 48)
+	layer.add_child(lbl_phase)
+	lbl_preview = _label(14)
+	lbl_preview.position = Vector2(16, 70)
+	layer.add_child(lbl_preview)
+
+	var bottom := HBoxContainer.new()
+	bottom.position = Vector2(16, 636)
+	bottom.size = Vector2(1248, 72)
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_theme_constant_override("separation", 10)
+	layer.add_child(bottom)
+
+	lbl_selection = _label(14)
+	lbl_selection.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl_selection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bottom.add_child(lbl_selection)
+	btn_build = _button("Build hive", _on_build)
+	bottom.add_child(btn_build)
+	btn_upgrade = _button("Upgrade", _on_upgrade)
+	bottom.add_child(btn_upgrade)
+	btn_sell = _button("Sell", _on_sell)
+	bottom.add_child(btn_sell)
+	opt_target = OptionButton.new()
+	for mode in Battle.TARGETING:
+		opt_target.add_item("Target: " + mode)
+	opt_target.item_selected.connect(func(idx): battle.set_targeting(selected_tree, Battle.TARGETING[idx]))
+	opt_target.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bottom.add_child(opt_target)
+
+	_build_honey_panel(layer)
+
+
+func _build_honey_panel(layer: CanvasLayer) -> void:
+	honey_panel = PanelContainer.new()
+	honey_panel.position = Vector2(44, 384)
+	honey_panel.custom_minimum_size = Vector2(300, 0)
+	layer.add_child(honey_panel)
+	var box := VBoxContainer.new()
+	honey_panel.add_child(box)
+
+	var title := _label(14)
+	title.text = "Honeycomb (right-click clears a cell)"
+	box.add_child(title)
+
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	hex_ctl = Control.new()
+	hex_ctl.custom_minimum_size = Vector2(108, 94)
+	hex_ctl.draw.connect(_draw_honeycomb)
+	hex_ctl.gui_input.connect(_on_hex_input)
+	hex_ctl.mouse_exited.connect(func(): hover_cell = -1)
+	row.add_child(hex_ctl)
+
+	var brushes := GridContainer.new()
+	brushes.columns = 2
+	brushes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(brushes)
+	for id in battle_honey_ids():
+		var b := _button(str(data.honey[id].name), _set_brush.bind(id))
+		b.toggle_mode = true
+		b.add_theme_color_override("font_color", Color(data.honey[id].color).lightened(0.3))
+		b.add_theme_color_override("font_pressed_color", Color(data.honey[id].color).lightened(0.5))
+		brush_buttons[id] = b
+		brushes.add_child(b)
+	var clear := _button("Clear", _set_brush.bind(""))
+	clear.toggle_mode = true
+	brush_buttons[""] = clear
+	brushes.add_child(clear)
+
+	lbl_pollen = _label(13)
+	lbl_pollen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_pollen.custom_minimum_size = Vector2(292, 0)
+	box.add_child(lbl_pollen)
+	lbl_attack = _label(13)
+	lbl_attack.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_attack.custom_minimum_size = Vector2(292, 0)
+	box.add_child(lbl_attack)
+	brush = battle_honey_ids()[0]
+
+
+func battle_honey_ids() -> Array:
+	return data.honey.keys()
+
+
+func _cell_center(cell: int) -> Vector2:
+	var mid := hex_ctl.size / 2.0
+	if cell == 0:
+		return mid
+	var a := deg_to_rad(60.0 * (cell - 1) - 90.0 + 30.0)
+	return mid + Vector2(cos(a), sin(a)) * HEX_R * sqrt(3.0)
+
+
+func _draw_honeycomb() -> void:
+	if selected_tree < 0 or not battle.hives.has(selected_tree):
+		return
+	var h: Dictionary = battle.hives[selected_tree]
+	for cell in 7:
+		var c := _cell_center(cell)
+		var pts := PackedVector2Array()
+		for k in 6:
+			var a := deg_to_rad(30.0 + 60.0 * k)
+			pts.append(c + Vector2(cos(a), sin(a)) * (HEX_R - 1.5))
+		var color: String = h.cells[cell]
+		var fill := Color("#5a4a2a") if color == "" else Color(battle.honey_types[color].color)
+		hex_ctl.draw_colored_polygon(pts, fill)
+		pts.append(pts[0])
+		var edge := Color("#f2b632") if cell == 0 else Color("#8a5a12")
+		if cell == hover_cell:
+			edge = Color.WHITE
+		hex_ctl.draw_polyline(pts, edge, 2.0 if cell == 0 or cell == hover_cell else 1.0)
+
+
+func _on_hex_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		hover_cell = _cell_at(event.position)
+	elif event is InputEventMouseButton and event.pressed:
+		var cell := _cell_at(event.position)
+		if cell < 0 or selected_tree < 0:
+			return
+		var color := "" if event.button_index == MOUSE_BUTTON_RIGHT else brush
+		if not battle.paint(selected_tree, cell, color):
+			if battle.state == "wave" and not bool(data.balance.honeycomb.paint_during_wave):
+				_say("Cells can only change between waves")
+			elif color != "" and battle.hives[selected_tree].cells[cell] != color:
+				_say("Need %d %s pollen" % [battle.cell_cost(), data.honey[color].name])
+
+
+func _cell_at(p: Vector2) -> int:
+	for cell in 7:
+		if _cell_center(cell).distance_to(p) <= HEX_R:
+			return cell
+	return -1
+
+
+func _set_brush(id: String) -> void:
+	brush = id
+
+
+func _label(font_size: int) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", font_size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _button(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(cb)
+	return b
+
+
+func _refresh_ui() -> void:
+	var ess := []
+	for k in battle.essence:
+		ess.append("%s %d" % [k, battle.essence[k]])
+	lbl_status.text = "Wave %d/%d    Lives %d    Wax %d    %s" % [
+		battle.wave, battle.stage_waves(), battle.lives, battle.wax, "  ".join(ess)]
+
+	match battle.state:
+		"build":
+			lbl_phase.text = "Build phase: click a tree to build or inspect. Space starts the wave."
+		"wave":
+			lbl_phase.text = "Wave %d: %d still to spawn, %d on the path%s" % [
+				battle.wave, battle.spawn_queue.size(), battle.enemies.size(), "   (PAUSED)" if paused else ""]
+		"lost":
+			lbl_phase.text = "The hive was overrun on wave %d. Press R to restart." % battle.wave
+		"won":
+			lbl_phase.text = "All %d waves held! Press R to play again." % battle.stage_waves()
+	if message_time > 0.0:
+		lbl_phase.text += "      " + message
+
+	var n: int = battle.wave + 1
+	if battle.is_active() and n <= battle.stage_waves():
+		lbl_preview.text = "Next: wave %d  %s" % [n, _describe_wave(n)]
+	else:
+		lbl_preview.text = ""
+
+	btn_start.disabled = battle.state != "build"
+	btn_pause.text = "Resume" if paused else "Pause"
+	for k in speed_buttons.size():
+		speed_buttons[k].set_pressed_no_signal(SPEEDS[k] == speed)
+
+	_refresh_selection()
+
+
+func _describe_wave(n: int) -> String:
+	var parts := []
+	var counts: Dictionary = battle.wave_counts(n)
+	for t in counts:
+		parts.append("%d %s" % [counts[t], battle.enemy_types[t].name])
+	var text := ", ".join(parts)
+	for t in battle.new_types_in(n):
+		var et: Dictionary = battle.enemy_types[t]
+		text += "    NEW: %s (%d hp, speed %.1f, costs %d lives)" % [et.name, int(et.health), float(et.speed), int(et.lives)]
+	return text
+
+
+func _refresh_selection() -> void:
+	var i := selected_tree
+	btn_build.visible = false
+	btn_upgrade.visible = false
+	btn_sell.visible = false
+	opt_target.visible = false
+	honey_panel.visible = i >= 0 and battle.hives.has(i)
+	if i < 0:
+		lbl_selection.text = "Click a tree to build a hive (%d wax). Keys: Space start/pause, 1-3 speed, B build, U upgrade, S sell." % battle.hive_cost()
+		return
+	var cover: float = battle.tree_coverage[i]
+	if not battle.hives.has(i):
+		lbl_selection.text = "Empty tree: a hive here covers %.1f units of path. Forages: %s." % [cover, _forage_text(i)]
+		btn_build.visible = true
+		btn_build.text = "Build hive (%d)" % battle.hive_cost()
+		btn_build.disabled = not battle.can_build(i)
+		return
+	var h: Dictionary = battle.hives[i]
+	var next_rate := ""
+	if h.level < battle.max_level():
+		next_rate = " (next level: %.2f/s)" % (battle.hive_rate(i) * float(data.balance.hive.level_rate_mult))
+	lbl_selection.text = "Hive level %d/%d: %.2f stings/s%s, %.1f damage each, %.1f DPS, range %.1f, covers %.1f units of path." % [
+		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(), cover]
+	btn_upgrade.visible = true
+	btn_sell.visible = true
+	opt_target.visible = true
+	var uc: int = battle.upgrade_cost(i)
+	btn_upgrade.text = "Upgrade (%d)" % uc if uc >= 0 else "Max level"
+	btn_upgrade.disabled = not battle.can_upgrade(i)
+	btn_sell.text = "Sell (+%d)" % battle.sell_value(i)
+	btn_sell.disabled = not battle.is_active()
+	var idx := Battle.TARGETING.find(h.targeting)
+	if opt_target.selected != idx:
+		opt_target.select(idx)
+
+	var pollen := []
+	for id in h.pollen:
+		pollen.append("%s %d" % [data.honey[id].name, int(h.pollen[id])])
+	lbl_pollen.text = "Pollen: %s (a cell costs %d)\nForages: %s" % [", ".join(pollen), battle.cell_cost(), _forage_text(i)]
+	lbl_attack.text = "Attack: " + battle.describe_attack(i)
+	for id in brush_buttons:
+		brush_buttons[id].set_pressed_no_signal(id == brush)
+	hex_ctl.queue_redraw()
+
+
+func _forage_text(tree: int) -> String:
+	var parts := []
+	for link in battle.tree_links[tree]:
+		var f: Dictionary = battle.flowers[link.flower]
+		parts.append("%s %.1fu (%.1fs trip)" % [data.honey[f.color].name, link.dist, battle.trip_seconds(link.dist)])
+	return ", ".join(parts) if parts else "no flowers in reach"
+
+
+func _say(text: String) -> void:
+	message = text
+	message_time = 2.5
+
+
+# --- Actions -----------------------------------------------------------------
+
+func _on_start() -> void:
+	if battle.start_wave():
+		paused = false
+
+
+func _on_pause() -> void:
+	if battle.state == "wave":
+		paused = not paused
+
+
+func _set_speed(s: int) -> void:
+	speed = s
+
+
+func _on_build() -> void:
+	if selected_tree >= 0 and not battle.build_hive(selected_tree):
+		_say("Not enough wax")
+
+
+func _on_upgrade() -> void:
+	if selected_tree >= 0 and battle.hives.has(selected_tree) and not battle.upgrade(selected_tree):
+		_say("Can't upgrade")
+
+
+func _on_sell() -> void:
+	if selected_tree >= 0:
+		battle.sell(selected_tree)

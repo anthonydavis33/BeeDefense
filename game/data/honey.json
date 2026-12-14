@@ -1,0 +1,20 @@
+{
+  "red": {
+    "name": "Red", "color": "#d9452b", "effect": "burn",
+    "dps": 4, "duration": 3.0,
+    "tier2_scales": "dps",
+    "tier3": "spread", "spread_radius": 1.2
+  },
+  "purple": {
+    "name": "Purple", "color": "#8a4fd1", "effect": "slow",
+    "slow": 0.3, "slow_cap": 0.6, "duration": 2.0,
+    "tier2_scales": "duration",
+    "tier3": "splash", "splash_radius": 1.2
+  },
+  "green": {
+    "name": "Green", "color": "#4fb54a", "effect": "poison",
+    "dps_per_stack": 2, "max_stacks": 5, "duration": 4.0,
+    "tier2_scales": "dps",
+    "tier3": "spread_on_death", "spread_radius": 1.5
+  }
+}

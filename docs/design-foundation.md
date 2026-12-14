@@ -1,0 +1,132 @@
+# Bee tower defense: design foundation
+
+Dec 13, 2026 · @Anthony
+
+## Start here
+
+Build a data-driven greybox first, with one map, three honey colors and three enemies.
+
+- Keep every number in data files, so the game and a simulator share them.
+- Use a 1.12 wave growth rate and tune from playtests.
+- Give every enemy trait at least two counters.
+- Show range, travel time, combo effects and the next wave.
+- Add one new currency, wax, for building, so pollen and essence keep distinct jobs.
+
+## Concept
+
+Hives built in trees defend a fixed path, and every hive is a honeycomb puzzle fed by the flowers around it.
+
+| Element | Current design |
+| --- | --- |
+| Towers | Hives placed on trees; the base hive stings for damage over time |
+| Flowers | Each hive forages from up to three; foraging sets upgrade speed, not attack |
+| Hexes | 7 cells at start, 19 later; center sets the attack |
+| Layout | Same-color clusters add power; borders between colors create combos |
+| Essence | Wasps drop Fang, beetles Shell, moths Wing; spent to turn a cluster into a special |
+| Late game | Touching upgraded clusters fuse; three upgraded clusters crown a Bee God |
+| Enemies | Molting layers, stackable traits, a growing wave budget |
+
+## Design findings
+
+Published advice points to readable information, several counters per threat, and difficulty that rises in spikes with breathers.
+
+| Finding | What it means for this game |
+| --- | --- |
+| Players need full stats, status icons and wave previews ([Defender's Quest](https://www.fortressofdoors.com/optimizing-tower-defense-for-focus-and-thinking-defenders-quest/)) | Show range, flower travel time, each combo's numbers and the next wave |
+| Pausing with commands, plus speed controls, keeps the game about thinking (same source) | Allow hive inspection while paused; add 2–3x speed |
+| Enemies with only one counter become memorized answers (same source) | Give every trait at least two answers; see below |
+| Range is often overpowered (same source) | Price Wing abilities carefully; let bends and trees supply coverage |
+| Spikes followed by breathers beat a steady ramp ([tower defense design guide](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/blob/main/skills/genres/tower-defense/SKILL.md)) | Every 5th wave is hard, the next one easier |
+| Telegraph new enemy types a wave early (same guide) | Preview Armored, Flying and others before they appear |
+| Default targeting should be the enemy furthest along (same guide) | Offer first, last, strongest and closest per hive |
+| Kingdom Rush's makers wanted players to feel busy, not just watching ([interview](https://www.kodeco.com/30636/top-developer-interviews-ironhide-game-studio)) | Triggered hive abilities fill the quiet during waves |
+
+**Proposed trait counters**, replacing the single answers discussed earlier:
+
+| Trait | Counters |
+| --- | --- |
+| Armored | Rot (strips armor), burn (ignores armor) |
+| Flying | Direct stings, Fog slow, Wildfire |
+| Regrowing | Burn, poison, high burst |
+| Burrowing | A detector upgrade, pools on the path |
+| Resistant to one color | Either of the other two colors, plain stings |
+
+## Reference numbers
+
+Bloons TD 6 gets its late-game pressure by raising enemy health and speed while cutting income.
+
+| Bloons TD 6 value | Figure | Source |
+| --- | --- | --- |
+| Medium start | $650, 150 lives, rounds 1–60 | [Bloons wiki](https://bloons.fandom.com/wiki/Bloons_TD_6) |
+| Basic tower (Dart Monkey) | $200 | same |
+| Sell refund | 70% | [Selling](https://bloons.fandom.com/wiki/Selling) |
+| Blimp health, rounds 81–100 | +2% of base per round | [round data](https://topper64.co.uk/nk/btd6/rounds/) |
+| Blimp health, rounds 101–124 | +5% of base per round | same |
+| Blimp health, rounds 125–150 | +15% of base per round | same |
+| Cash per pop, rounds 51–60 / 61–85 / 86–100 | 50% / 20% / 10% | same |
+
+For wave-based games in general, the [design guide](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/blob/main/skills/genres/tower-defense/SKILL.md) suggests:
+
+- Enemy health growth of about 1.12–1.18x per wave.
+- Pressure (damage needed ÷ damage owned) of 0.5–0.7 on wave 1 and 0.6–0.95 later. Above 1.0 is a wall.
+- A sell refund of 50–80%.
+
+## Prototype starting data
+
+Start with a wave budget of 20 × 1.12^(wave − 1); in a rough simulation the first leak came at wave 31.
+
+Three currencies keep jobs separate. **Wax** (new proposal) buys hives and levels, **pollen** sets color, and **essence** buys specials.
+
+| Setting | Starting value |
+| --- | --- |
+| Path length | 40 units |
+| Trees | 8; a hive covers 6 units of path, 9 on a bend |
+| Lives | 20 |
+| Starting wax | 250 |
+| Hive cost / sell refund | 100 wax / 70% |
+| Base sting | 10 damage, 1 sting per second, one target (was 8; with discrete stings, 8 needs 3 hits per wasp and wave 1 leaked) |
+| Hive levels | 4; each gives 1.5x sting rate (was 1.5x damage: late waves are limited by stings per second, so extra damage was overkill) and costs 80, 160, 240, 320 wax |
+| Wave bonus | 20 + 5 × wave wax |
+| Spawning | 1 per second, compressed so a wave spawns within 30 seconds |
+
+| Enemy | Health | Speed (units/s) | Budget cost | Wax | Lives lost | Essence | Joins at wave |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Wasp | 20 | 1.5 | 2 | 4 | 1 | Fang | 1 |
+| Beetle | 80 | 0.9 | 6 | 12 | 3 | Shell | 4 |
+| Moth | 30 | 2.2 | 3 | 6 | 1 | Wing | 7 |
+
+Budget shares are 100% wasps for waves 1–3, then 60/40 wasps to beetles. From wave 7 the split is 45/35/20 with moths.
+
+| Growth per wave | First leak in simulation |
+| --- | --- |
+| 1.10 | Wave 37 |
+| 1.12 | Wave 31 |
+| 1.15 | Wave 26 |
+
+The simulation is simple: a straight path, stings only, and a bot that buys hives (2, plus 1 more allowed every 3 waves) then the cheapest level. It ignores honey effects, traits, bosses and spikes, so treat the results as a starting point.
+
+**Honey effects to test (not simulated):**
+
+| Color | Center effect | Cluster of 3 | Cluster of 5 |
+| --- | --- | --- | --- |
+| Red | Burn: 4 damage/s for 3 s | 1.25x effect | Spreads to one neighbor |
+| Purple | Slow: 30%, capped at 60% total | 1.25x duration | Splashes nearby enemies |
+| Green | Poison: 2 damage/s per stack, 5 stacks | 1.25x effect | Poison spreads on death |
+
+## Build plan and open questions
+
+Prove the hex puzzle is fun before making art or adding late-game content.
+
+1. One path, trees, the base hive and waves loaded from data files. Done when 20 waves play through.
+2. A headless simulator using the same data files. Done when it reports the first-leak wave for any build.
+3. Three flowers and the 7-cell hive. Done when different layouts give visibly different attacks.
+4. Essence and the nine specials. Done when at least two builds can reach wave 20.
+5. Playtest with 3–5 people. Watch whether they change layouts unprompted and can say what a combo does.
+
+Open questions (provisional greybox answers are in `game/data`; playtests should confirm or change them):
+
+- [ ] How much pollen does each hex cost, and how fast do workers deliver it? *Greybox: 15 pollen a cell. One worker per flower, each carrying 5 pollen per trip at 1.5 units/s with 1 s gathering, which works out to about 1–2 pollen/s per flower. Hives forage from the 3 nearest flowers within 4.5 units, and only while a wave runs.*
+- [ ] Can hexes be rearranged during a paused wave, or only between waves? *Greybox: any time, including while paused (`honeycomb.paint_during_wave`). Clearing a cell refunds nothing.*
+- [ ] Do essences come from every kill, or as drops you collect?
+- [ ] How long is one stage: 20, 30 or 40 waves?
+- [ ] Which platform comes first, PC or mobile?

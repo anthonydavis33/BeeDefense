@@ -1,0 +1,61 @@
+{
+  "_note": "Draft art manifest for replacing the greybox. Nothing here has been generated yet. Run: python tools/pixellab/pixellab.py manifest art/assets.json [--go]",
+  "assets": [
+    {
+      "id": "wasp",
+      "endpoint": "create-image-pixflux",
+      "out": "game/art/enemies/wasp.png",
+      "body": {
+        "description": "angry yellow and black wasp flying, top-down game sprite",
+        "image_size": { "width": 32, "height": 32 },
+        "no_background": true,
+        "outline": "single color black outline",
+        "shading": "basic shading",
+        "detail": "medium detail",
+        "view": "high top-down"
+      }
+    },
+    {
+      "id": "beetle",
+      "endpoint": "create-image-pixflux",
+      "out": "game/art/enemies/beetle.png",
+      "body": {
+        "description": "armored dark green beetle crawling, top-down game sprite",
+        "image_size": { "width": 32, "height": 32 },
+        "no_background": true,
+        "outline": "single color black outline",
+        "shading": "basic shading",
+        "detail": "medium detail",
+        "view": "high top-down"
+      }
+    },
+    {
+      "id": "moth",
+      "endpoint": "create-image-pixflux",
+      "out": "game/art/enemies/moth.png",
+      "body": {
+        "description": "pale purple moth with wide wings, top-down game sprite",
+        "image_size": { "width": 32, "height": 32 },
+        "no_background": true,
+        "outline": "single color black outline",
+        "shading": "basic shading",
+        "detail": "medium detail",
+        "view": "high top-down"
+      }
+    },
+    {
+      "id": "hive",
+      "endpoint": "create-image-pixflux",
+      "out": "game/art/towers/hive.png",
+      "body": {
+        "description": "golden honeycomb beehive hanging in a tree canopy, top-down game tower",
+        "image_size": { "width": 48, "height": 48 },
+        "no_background": true,
+        "outline": "single color black outline",
+        "shading": "medium shading",
+        "detail": "medium detail",
+        "view": "high top-down"
+      }
+    }
+  ]
+}
