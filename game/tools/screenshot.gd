@@ -9,6 +9,7 @@ var out_path := "user://screenshot.png"
 var target_wave := 7
 var shot_frames := -1
 var show_plant := false
+var select_caste := ""
 
 
 func _initialize() -> void:
@@ -19,6 +20,8 @@ func _initialize() -> void:
 			target_wave = int(a.substr(7))
 		elif a == "--plant":
 			show_plant = true
+		elif a.begins_with("--caste="):
+			select_caste = a.substr(8)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 
@@ -35,7 +38,7 @@ func _process(_delta: float) -> bool:
 		return false
 	main.speed = 3
 	if b.state == "build":
-		Bot.act(b, "split+auto+plant")
+		Bot.act(b, "split+auto+plant+bomb+scout")
 		b.start_wave()
 	elif b.wave >= target_wave and b.enemies.size() >= 25:
 		main.speed = 1
@@ -45,6 +48,9 @@ func _process(_delta: float) -> bool:
 			for key in b.hives[i].honey.borders:
 				if b.combos.has(key):
 					main.selected_tree = i
+		for i in b.hives:  # --caste=bomb selects a hive of that caste
+			if b.hives[i].caste == select_caste:
+				main.selected_tree = i
 		if show_plant:
 			main.planting = true
 			main.plant_hover = Bot.best_plant_spot(b)

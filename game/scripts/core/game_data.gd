@@ -25,4 +25,5 @@ static func load_all() -> Dictionary:
 		"specials": load_json(DATA_DIR + "specials.json"),
 		"traits": load_json(DATA_DIR + "traits.json"),
 		"combos": load_json(DATA_DIR + "combos.json"),
+		"castes": load_json(DATA_DIR + "castes.json"),
 	}

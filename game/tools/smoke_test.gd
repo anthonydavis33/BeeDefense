@@ -31,7 +31,7 @@ func _process(_delta: float) -> bool:
 		quit(0 if b.state == "won" else 1)
 		return true
 	if b.state == "build":
-		Bot.act(b, "split+auto+plant")
+		Bot.act(b, "split+auto+plant+bomb+scout")
 		main.selected_tree = b.hives.keys()[0] if not b.hives.is_empty() else 0
 		if b.wave >= max_waves:
 			print("SMOKE OK: %d waves, lives %d, wax %d, frames %d" % [b.wave, b.lives, b.wax, frames])

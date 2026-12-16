@@ -17,6 +17,7 @@ const COL_PATH_EDGE := Color("#9c7f4b")
 const COL_TREE := Color("#2f5a2a")
 const COL_YOUNG_TREE := Color("#3f7a35")
 const COL_SAPLING := Color("#8fcf6a")
+const COL_WAX_BALL := Color("#e8b04a")
 const COL_TRUNK := Color("#6b4a2b")
 const COL_HIVE := Color("#f2b632")
 const COL_HIVE_EDGE := Color("#8a5a12")
@@ -48,7 +49,8 @@ var lbl_selection: Label
 var btn_start: Button
 var btn_pause: Button
 var speed_buttons: Array[Button] = []
-var btn_build: Button
+var btn_build: Button  ## builds a Sting hive (key B)
+var build_buttons: Dictionary = {}  ## caste -> Button
 var btn_upgrade: Button
 var btn_sell: Button
 var opt_target: OptionButton
@@ -98,7 +100,9 @@ func _process(delta: float) -> void:
 		match ev.kind:
 			"sting":
 				var col: Color = COL_STING if ev.color == "" else Color(battle.honey_types[ev.color].color)
-				flashes.append({"from": ev.from, "to": ev.to, "t": 0.12, "color": col})
+				var caste: String = ev.get("caste", "sting")
+				flashes.append({"from": ev.from, "to": ev.to, "t": 0.3 if caste == "bomb" else 0.12, "max_t": 0.3 if caste == "bomb" else 0.12,
+					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0))})
 			"wave_cleared":
 				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
 			"combo":
@@ -270,7 +274,24 @@ func _draw() -> void:
 		draw_rect(Rect2(p + Vector2(-r, -r - 7), Vector2(w * frac, 4)), Color("#6fdc5a"))
 
 	for f in flashes:
-		draw_line(_to_px(f.from), _to_px(f.to), f.color, 2.0)
+		var a := _to_px(f.from)
+		var b := _to_px(f.to)
+		match str(f.get("caste", "sting")):
+			"bomb":
+				# A lobbed wax ball on an arc, then the burst ring where it lands
+				var k: float = 1.0 - f.t / f.max_t
+				var ball := a.lerp(b, minf(k * 2.0, 1.0)) - Vector2(0, sin(minf(k * 2.0, 1.0) * PI) * unit * 0.8)
+				if k < 0.5:
+					draw_circle(ball, 4.0, COL_WAX_BALL)
+				else:
+					var col: Color = f.color if f.color != COL_STING else COL_WAX_BALL
+					col.a = 1.0 - (k - 0.5) * 2.0
+					draw_arc(b, f.splash * unit * (k + 0.2), 0, TAU, 24, col, 3.0)
+			"scout":
+				draw_line(a, b, Color(1, 1, 1, 0.85), 1.0)
+				draw_circle(b, 3.0, f.color)
+			_:
+				draw_line(a, b, f.color, 2.0)
 
 	for r in combo_rings:
 		var col: Color = r.color
@@ -314,13 +335,17 @@ func _draw_dashed(a: Vector2, b: Vector2, col: Color) -> void:
 
 func _draw_range(i: int) -> void:
 	var c := _to_px(battle.trees[i])
-	var r: float = battle.hive_range() * unit
-	draw_circle(c, r, COL_RANGE)
-	draw_arc(c, r, 0, TAU, 64, COL_RANGE_EDGE, 1.5)
+	var range_u: float = battle.hive_range(i)
+	var r: float = range_u * unit
+	if range_u < 20.0:
+		draw_circle(c, r, COL_RANGE)
+		draw_arc(c, r, 0, TAU, 64, COL_RANGE_EDGE, 1.5)
+	else:
+		_draw_label(c + Vector2(16, -14), "reaches the whole map", Color(1, 1, 0.7))
 	var d := 0.0
 	while d < battle.path.length:
 		var p: Vector2 = battle.path.position_at(d)
-		if p.distance_to(battle.trees[i]) <= battle.hive_range():
+		if p.distance_to(battle.trees[i]) <= range_u:
 			draw_circle(_to_px(p), 3.0, Color(1, 1, 0.5, 0.8))
 		d += 0.25
 
@@ -335,6 +360,17 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 	draw_polyline(hex, COL_HIVE_EDGE, 2.0)
 	if h.honey.center != "":
 		draw_circle(c, unit * 0.18, Color(battle.honey_types[h.honey.center].color))
+	# Caste mark: a wax ball for Bomb, a lookout ring for Scout
+	match str(h.caste):
+		"bomb":
+			draw_circle(c + Vector2(unit * 0.42, unit * 0.3), unit * 0.14, COL_WAX_BALL)
+			draw_arc(c + Vector2(unit * 0.42, unit * 0.3), unit * 0.14, 0, TAU, 16, Color(0, 0, 0, 0.7), 1.5)
+		"scout":
+			var sc := c + Vector2(unit * 0.42, -unit * 0.3)
+			draw_circle(sc, unit * 0.14, Color(0, 0, 0, 0.7))
+			draw_arc(sc, unit * 0.1, 0, TAU, 16, Color.WHITE, 1.5)
+			draw_line(sc - Vector2(unit * 0.16, 0), sc + Vector2(unit * 0.16, 0), Color.WHITE, 1.0)
+			draw_line(sc - Vector2(0, unit * 0.16), sc + Vector2(0, unit * 0.16), Color.WHITE, 1.0)
 	for k in int(h.level):
 		draw_circle(c + Vector2((k - (battle.max_level() - 1) / 2.0) * 7.0, unit * 0.62), 2.5, Color.WHITE)
 	# Infused specials: essence initial in the special's honey color, above the hive
@@ -400,8 +436,14 @@ func _build_ui() -> void:
 	lbl_selection.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl_selection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bottom.add_child(lbl_selection)
-	btn_build = _button("Build hive", _on_build)
-	bottom.add_child(btn_build)
+	for caste in data.castes:
+		if str(caste).begins_with("_"):
+			continue
+		var b := _button(data.castes[caste].name, _on_build.bind(caste))
+		b.tooltip_text = data.castes[caste].desc
+		bottom.add_child(b)
+		build_buttons[caste] = b
+	btn_build = build_buttons["sting"]
 	btn_upgrade = _button("Upgrade", _on_upgrade)
 	bottom.add_child(btn_upgrade)
 	btn_sell = _button("Sell", _on_sell)
@@ -648,13 +690,15 @@ func _describe_wave(n: int) -> String:
 
 func _refresh_selection() -> void:
 	var i := selected_tree
-	btn_build.visible = false
+	for b in build_buttons.values():
+		b.visible = false
 	btn_upgrade.visible = false
 	btn_sell.visible = false
 	opt_target.visible = false
 	honey_panel.visible = i >= 0 and battle.hives.has(i)
 	if i < 0:
-		lbl_selection.text = "Click a tree to build a hive (%d wax). Keys: Space start/pause, 1-3 speed, B build, U upgrade, S sell." % battle.hive_cost()
+		lbl_selection.text = "Click a tree to build a hive: Sting %d, Bomb %d, Scout %d wax. Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant." % [
+			battle.hive_cost("sting"), battle.hive_cost("bomb"), battle.hive_cost("scout")]
 		return
 	var cover: float = battle.tree_coverage[i]
 	if not battle.hives.has(i) and not battle.is_tree_ready(i):
@@ -663,16 +707,19 @@ func _refresh_selection() -> void:
 		return
 	if not battle.hives.has(i):
 		lbl_selection.text = "Empty tree: a hive here covers %.1f units of path. Forages: %s." % [cover, _forage_text(i)]
-		btn_build.visible = true
-		btn_build.text = "Build hive (%d)" % battle.hive_cost()
-		btn_build.disabled = not battle.can_build(i)
+		for caste in build_buttons:
+			var b: Button = build_buttons[caste]
+			b.visible = true
+			b.text = "%s hive (%d)" % [battle.castes[caste].name, battle.hive_cost(caste)]
+			b.disabled = not battle.can_build(i, caste)
 		return
 	var h: Dictionary = battle.hives[i]
+	cover = battle.path.coverage(battle.trees[i], battle.hive_range(i))
 	var next_rate := ""
 	if h.level < battle.max_level():
 		next_rate = " (next level: %.2f/s)" % (battle.hive_rate(i) * float(data.balance.hive.level_rate_mult))
 	lbl_selection.text = "Hive level %d/%d: %.2f stings/s%s, %.1f damage each, %.1f DPS, range %.1f, covers %.1f units of path." % [
-		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(), cover]
+		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(i), cover]
 	btn_upgrade.visible = true
 	btn_sell.visible = true
 	opt_target.visible = true
@@ -733,8 +780,8 @@ func _set_speed(s: int) -> void:
 	speed = s
 
 
-func _on_build() -> void:
-	if selected_tree >= 0 and not battle.build_hive(selected_tree):
+func _on_build(caste: String = "sting") -> void:
+	if selected_tree >= 0 and not battle.build_hive(selected_tree, caste):
 		_say("Not enough wax")
 
 

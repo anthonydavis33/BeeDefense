@@ -135,6 +135,18 @@ Traits so far: Armored (counters: Rot, Inferno, any burn or poison) and Flying (
 
 ## Build plan and open questions
 
+Candidate attack types and creatures for later steps are collected in [attack-and-creature-catalog.md](attack-and-creature-catalog.md). Decided: a hive's delivery (sting, bomb, sniper, mortar, swarm and so on) is a caste picked when it is built; the honeycomb still sets the element.
+
+**Hive castes (greybox):** Sting, Bomb and Scout are built.
+
+| Caste | Cost | Range | Hit | Rate | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Sting | 100 | 3.5 | 10 | 1/s | One target; hits flyers |
+| Bomb | 130 | 3.0 | 20 | 0.5/s | Splash: 20% damage plus honey to up to 4 more ground enemies within 0.8 units; can't hit flyers |
+| Scout | 150 | whole map | 30 | 0.33/s | Targets strongest; placement doesn't matter |
+
+Bomb's single-target damage matches a Sting, so it isn't weak on thin early waves; splash is the tuning knob. Splash has to be capped: waves grow by adding enemies, so uncapped splash grew with the crowd and the bot never lost. In the simulator, plain Bomb builds hold to about wave 18 (plain stings about 15), honey plus Bomb about 24 (honey alone about 20), and everything combined 27–29. Scout adds about three waves to a plain build and is neutral with honey; it is the planned answer to stealth.
+
 Prove the hex puzzle is fun before making art or adding late-game content.
 
 1. One path, trees, the base hive and waves loaded from data files. Done when 20 waves play through.

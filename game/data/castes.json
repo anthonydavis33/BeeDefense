@@ -1,0 +1,36 @@
+{
+  "_note": "Hive castes, picked when a hive is built. Multipliers apply to balance.json hive.damage, hive.attacks_per_second and hive.cost. Honey and essence work on top of every caste.",
+  "sting": {
+    "name": "Sting",
+    "desc": "Stings one enemy at a time.",
+    "cost_mult": 1.0,
+    "range": 3.5,
+    "damage_mult": 1.0,
+    "rate_mult": 1.0,
+    "air": true,
+    "targeting": "first"
+  },
+  "bomb": {
+    "name": "Bomb",
+    "desc": "Lobs a wax ball that bursts on the ground, hitting every ground enemy nearby. Can't hit flyers.",
+    "cost_mult": 1.3,
+    "range": 3.0,
+    "damage_mult": 2.0,
+    "rate_mult": 0.5,
+    "splash_radius": 0.8,
+    "splash_mult": 0.2,
+    "splash_max": 4,
+    "air": false,
+    "targeting": "first"
+  },
+  "scout": {
+    "name": "Scout",
+    "desc": "One heavy sting at any range across the map, slow to reload. Placement doesn't matter.",
+    "cost_mult": 1.5,
+    "range": 40.0,
+    "damage_mult": 3.0,
+    "rate_mult": 0.33,
+    "air": true,
+    "targeting": "strongest"
+  }
+}

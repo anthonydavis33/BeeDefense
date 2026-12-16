@@ -16,6 +16,7 @@ var honey_types: Dictionary
 var specials: Dictionary = {}  ## "<color>_<Essence>" -> special data
 var trait_types: Dictionary
 var combos: Dictionary = {}  ## "colorA+colorB" (sorted) -> border combo data
+var castes: Dictionary = {}  ## hive castes (sting, bomb, scout), picked at build
 var path
 var map_size := Vector2.ZERO
 var trees: Array[Vector2] = []
@@ -70,6 +71,13 @@ func _init(data: Dictionary) -> void:
 	for k in data.get("combos", {}):
 		if not str(k).begins_with("_"):
 			combos[k] = data.combos[k]
+	var cd: Dictionary = data.get("castes", {})
+	for k in cd:
+		if not str(k).begins_with("_"):
+			castes[k] = cd[k]
+	if castes.is_empty():
+		castes["sting"] = {"name": "Sting", "desc": "", "cost_mult": 1.0, "range": float(cfg.hive.range),
+			"damage_mult": 1.0, "rate_mult": 1.0, "air": true, "targeting": str(cfg.hive.targeting_default)}
 	path = PathCurve.new(data.map.path)
 	map_size = Vector2(data.map.size[0], data.map.size[1])
 	for f in data.map.get("flowers", []):
@@ -111,12 +119,19 @@ func stage_waves() -> int:
 	return int(cfg.stage_waves)
 
 
-func hive_cost() -> int:
-	return int(cfg.hive.cost)
+func hive_cost(caste: String = "sting") -> int:
+	return roundi(float(cfg.hive.cost) * float(castes[caste].cost_mult))
 
 
-func hive_range() -> float:
+## Range of hive `i`'s caste, or the base sting range (used for tree coverage and auras).
+func hive_range(i: int = -1) -> float:
+	if i >= 0 and hives.has(i):
+		return float(castes[hives[i].caste].range)
 	return float(cfg.hive.range)
+
+
+func caste_of(i: int) -> Dictionary:
+	return castes[hives[i].caste]
 
 
 func max_level() -> int:
@@ -190,9 +205,9 @@ func is_active() -> bool:
 	return state == "build" or state == "wave"
 
 
-func can_build(i: int) -> bool:
+func can_build(i: int, caste: String = "sting") -> bool:
 	return is_active() and i >= 0 and i < trees.size() and not hives.has(i) and is_tree_ready(i) \
-		and wax >= hive_cost()
+		and castes.has(caste) and wax >= hive_cost(caste)
 
 
 func upgrade_cost(i: int) -> int:
@@ -215,13 +230,14 @@ func sell_value(i: int) -> int:
 func hive_damage(i: int) -> float:
 	var h: Dictionary = hives[i]
 	var cell_mult := 1.0 + float(cfg.honeycomb.power_per_cell) * int(h.honey.filled)
-	return float(cfg.hive.damage) * cell_mult
+	return float(cfg.hive.damage) * float(castes[h.caste].damage_mult) * cell_mult
 
 
 ## Stings per second. Levels raise the rate, not the damage: late waves are limited by
 ## how many enemies a hive can sting, and extra damage per sting is mostly overkill.
 func hive_rate(i: int) -> float:
-	return float(cfg.hive.attacks_per_second) * pow(float(cfg.hive.level_rate_mult), hives[i].level)
+	return float(cfg.hive.attacks_per_second) * float(castes[hives[i].caste].rate_mult) \
+		* pow(float(cfg.hive.level_rate_mult), hives[i].level)
 
 
 func hive_dps(i: int) -> float:
@@ -355,6 +371,8 @@ func describe_attack(i: int) -> String:
 	var h: Dictionary = hives[i]
 	var hz: Dictionary = h.honey
 	var parts: Array = []
+	var c0: Dictionary = caste_of(i)
+	var text_caste := "%s hive: %s" % [c0.name, c0.desc]
 	if hz.center == "":
 		parts.append("Plain sting (fill the center cell to choose an attack)")
 	else:
@@ -373,7 +391,7 @@ func describe_attack(i: int) -> String:
 		parts.append("center cluster %d" % hz.cluster)
 	if hz.filled > 0:
 		parts.append("%d cells +%d%% sting" % [hz.filled, roundi(float(cfg.honeycomb.power_per_cell) * hz.filled * 100)])
-	var text := ", ".join(parts)
+	var text := text_caste + "\n" + ", ".join(parts)
 	for inf in h.infusions:
 		text += "\n" + describe_special(inf.special)
 	for key in hz.borders:
@@ -390,10 +408,10 @@ func combo_cooldown(key: String, edges: int) -> float:
 
 # --- Commands ----------------------------------------------------------------
 
-func build_hive(i: int) -> bool:
-	if not can_build(i):
+func build_hive(i: int, caste: String = "sting") -> bool:
+	if not can_build(i, caste):
 		return false
-	wax -= hive_cost()
+	wax -= hive_cost(caste)
 	var pollen: Dictionary = {}
 	for c in honey_types:
 		pollen[c] = 0.0
@@ -404,9 +422,10 @@ func build_hive(i: int) -> bool:
 	hives[i] = {
 		"tree": i,
 		"level": 0,
-		"spent": hive_cost(),
+		"caste": caste,
+		"spent": hive_cost(caste),
 		"cooldown": 0.0,
-		"targeting": str(cfg.hive.targeting_default),
+		"targeting": str(castes[caste].get("targeting", cfg.hive.targeting_default)),
 		"cells": cells,
 		"honey": Honeycomb.analyze(cells, cfg.honeycomb.cluster_tiers),
 		"pollen": pollen,
@@ -541,7 +560,8 @@ func step(dt: float) -> void:
 		# average rate is exact, but an idle hive does not bank stings.
 		h["cooldown"] = h.cooldown - dt
 		while h.cooldown <= 0.0:
-			var target = _pick_target(trees[i], h.targeting)
+			var caste: Dictionary = castes[h.caste]
+			var target = _pick_target(trees[i], h.targeting, hive_range(i), bool(caste.air))
 			if target == null:
 				h["cooldown"] = 0.0
 				break
@@ -549,10 +569,24 @@ func step(dt: float) -> void:
 			_apply_honey(i, target)
 			_apply_specials(i, target)
 			_apply_combos(i, target)
+			var splash := float(caste.get("splash_radius", 0.0))
+			if splash > 0.0:
+				# The burst hits up to splash_max other ground enemies nearby, with honey but not
+				# specials. The cap keeps splash from scaling with crowd size, since waves grow
+				# by adding enemies.
+				var hits := 0
+				for e in enemies:
+					if hits >= int(caste.get("splash_max", 99)):
+						break
+					if not is_same(e, target) and e.hp > 0.0 and Effects.reaches(e, bool(caste.air)) \
+							and e.pos.distance_to(target.pos) <= splash:
+						Effects.deal(e, hive_damage(i) * float(caste.get("splash_mult", 1.0)), true)
+						_apply_honey(i, e)
+						hits += 1
 			h["cooldown"] += 1.0 / hive_rate(i)
-			events.append({"kind": "sting", "from": trees[i], "to": target.pos, "color": h.honey.center})
-			if target.hp <= 0.0:
-				_remove_dead()  # so no other sting this step lands on a corpse
+			events.append({"kind": "sting", "from": trees[i], "to": target.pos, "color": h.honey.center,
+				"caste": h.caste, "splash": splash})
+			_remove_dead()  # so no other sting this step lands on a corpse
 
 	_remove_dead()
 
@@ -790,13 +824,12 @@ func _spawn(entry: Dictionary) -> void:
 	enemies.append(e)
 
 
-func _pick_target(origin: Vector2, mode: String):
-	var r := hive_range()
+func _pick_target(origin: Vector2, mode: String, r: float, air: bool = true):
 	var best = null
 	var best_score := -INF
 	for e in enemies:
 		var d: float = origin.distance_to(e.pos)
-		if d > r:
+		if d > r or not Effects.reaches(e, air):
 			continue
 		var score: float
 		match mode:

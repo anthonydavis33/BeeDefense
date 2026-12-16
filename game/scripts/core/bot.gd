@@ -14,6 +14,8 @@
 ##   +Fang, +Shell, +Wing, or +auto (whichever essence the bot holds most of).
 ## Add "+plant" to plant a sapling (with essence) wherever it would cover clearly more
 ## path than any free tree. Flags combine: "split+auto+plant".
+## Caste flags: "+bomb" makes every second hive a Bomb hive; "+scout" makes every third
+## hive a Scout hive, on the worst free tree (a Scout's reach doesn't depend on its tree).
 extends RefCounted
 
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
@@ -21,7 +23,10 @@ const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 const STRATEGIES: Array[String] = [
 	"plain", "dominant", "red", "purple", "green", "mixed", "split",
 	"dominant+auto", "split+auto", "split+Fang", "split+Shell", "split+Wing", "split+auto+plant",
+	"plain+bomb", "plain+scout", "split+bomb", "split+scout", "split+auto+bomb+scout",
+	"split+auto+plant+bomb+scout",
 ]
+const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
 const PLANT_MARGIN := 2.0
 ## Fill order: center first, then a connected arc, so clusters grow from the center.
@@ -35,11 +40,22 @@ static func allowed_hives(b) -> int:
 	return mini(allowed, b.trees.size())
 
 
+static func next_caste(b, parts: Array) -> String:
+	var n: int = b.hives.size()
+	if "scout" in parts and n % 3 == 2:
+		return "scout"
+	if "bomb" in parts and n % 2 == 1:
+		return "bomb"
+	return "sting"
+
+
 static func act(b, strategy: String = "plain") -> void:
+	var parts := strategy.split("+")
 	while true:
-		var free := best_free_tree(b)
+		var caste := next_caste(b, parts)
+		var free := worst_free_tree(b) if caste == "scout" else best_free_tree(b)
 		if b.hives.size() < allowed_hives(b) and free >= 0:
-			if not b.build_hive(free):
+			if not b.build_hive(free, caste):
 				break  # save wax for the hive
 			continue
 		var cheapest := -1
@@ -51,12 +67,11 @@ static func act(b, strategy: String = "plain") -> void:
 				cheapest = i
 		if cheapest < 0 or not b.upgrade(cheapest):
 			break
-	var parts := strategy.split("+")
 	paint(b, parts[0])
 	if "plant" in parts:
 		plant(b)
 	for p in parts.slice(1):
-		if p != "plant":
+		if not p in NON_ESSENCE_FLAGS:
 			infuse(b, p)
 
 
@@ -68,6 +83,16 @@ static func best_free_tree(b) -> int:
 		if best < 0 or b.tree_coverage[i] > b.tree_coverage[best]:
 			best = i
 	return best
+
+
+static func worst_free_tree(b) -> int:
+	var worst := -1
+	for i in b.trees.size():
+		if b.hives.has(i) or not b.is_tree_ready(i):
+			continue
+		if worst < 0 or b.tree_coverage[i] < b.tree_coverage[worst]:
+			worst = i
+	return worst
 
 
 ## The color each cell should end up with for this hive, or "" to leave it empty.
