@@ -17,11 +17,11 @@ static func empty_cells() -> Array:
 	return cells
 
 
-## Size of the same-color group that contains `start` (0 if that cell is empty).
-static func cluster_size(cells: Array, start: int) -> int:
+## Cells of the same-color group that contains `start`, sorted (empty if that cell is empty).
+static func cluster_cells(cells: Array, start: int) -> Array:
 	var color: String = cells[start]
 	if color == "":
-		return 0
+		return []
 	var seen := {start: true}
 	var stack := [start]
 	while not stack.is_empty():
@@ -30,7 +30,27 @@ static func cluster_size(cells: Array, start: int) -> int:
 			if not seen.has(n) and cells[n] == color:
 				seen[n] = true
 				stack.append(n)
-	return seen.size()
+	var out: Array = seen.keys()
+	out.sort()
+	return out
+
+
+static func cluster_size(cells: Array, start: int) -> int:
+	return cluster_cells(cells, start).size()
+
+
+## Every same-color group, each as a sorted cell list.
+static func all_clusters(cells: Array) -> Array:
+	var done := {}
+	var out: Array = []
+	for c in CELLS:
+		if cells[c] == "" or done.has(c):
+			continue
+		var group := cluster_cells(cells, c)
+		for g in group:
+			done[g] = true
+		out.append(group)
+	return out
 
 
 ## {center, cluster, tier, filled}: the center's color sets the attack, and the size of
@@ -47,4 +67,20 @@ static func analyze(cells: Array, tiers: Array) -> Dictionary:
 	for c in cells:
 		if c != "":
 			filled += 1
-	return {"center": center, "cluster": cluster, "tier": tier, "filled": filled}
+	return {"center": center, "cluster": cluster, "tier": tier, "filled": filled, "borders": borders(cells)}
+
+
+## Shared edges between two different honey colors: {"purple+red": 2}, colors sorted.
+static func borders(cells: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for c in CELLS:
+		for n in NEIGHBORS[c]:
+			if n <= c:
+				continue
+			var a: String = cells[c]
+			var b: String = cells[n]
+			if a == "" or b == "" or a == b:
+				continue
+			var key := (a + "+" + b) if a < b else (b + "+" + a)
+			out[key] = out.get(key, 0) + 1
+	return out

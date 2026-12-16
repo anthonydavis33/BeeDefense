@@ -28,6 +28,15 @@ func position_at(d: float) -> Vector2:
 	return points[points.size() - 1]
 
 
+## Shortest distance from a point to the path.
+func distance_to(p: Vector2) -> float:
+	var best := INF
+	for i in range(1, points.size()):
+		var q := Geometry2D.get_closest_point_to_segment(p, points[i - 1], points[i])
+		best = minf(best, p.distance_to(q))
+	return best
+
+
 ## Length of path (in units) within `radius` of `center`, by sampling.
 func coverage(center: Vector2, radius: float, step: float = 0.05) -> float:
 	var covered := 0.0

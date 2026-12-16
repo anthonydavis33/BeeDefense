@@ -33,18 +33,48 @@ static func counts(wcfg: Dictionary, enemies: Dictionary, n: int) -> Dictionary:
 	return out
 
 
+## trait -> share of `type` that carries it in wave n (later rules replace earlier ones).
+static func trait_shares(wcfg: Dictionary, type: String, n: int) -> Dictionary:
+	var out: Dictionary = {}
+	for rule in wcfg.get("traits", []):
+		if rule.type == type and n >= int(rule.from_wave):
+			out[rule.trait] = float(rule.share)
+	return out
+
+
+## Whether the k-th enemy (0-based) of a type gets a trait with this share: spread evenly.
+static func has_trait(k: int, share: float) -> bool:
+	return floori((k + 1) * share + 1e-6) > floori(k * share + 1e-6)
+
+
 ## Deterministic spawn order: each type is spread evenly through the wave.
+## Each entry is {type, traits: Array of trait ids}.
 static func spawn_order(wcfg: Dictionary, enemies: Dictionary, n: int) -> Array:
 	var c := counts(wcfg, enemies, n)
 	var keyed: Array = []
 	var type_index := 0
 	for t in c:
 		var total: int = c[t]
+		var shares := trait_shares(wcfg, t, n)
 		for i in total:
-			keyed.append([(i + 0.5) / total, type_index, t])
+			var traits: Array = []
+			for tr in shares:
+				if has_trait(i, shares[tr]):
+					traits.append(tr)
+			keyed.append([(i + 0.5) / total, type_index, {"type": t, "traits": traits}])
 		type_index += 1
 	keyed.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	return keyed.map(func(k): return k[2])
+
+
+## "trait type" -> count, e.g. {"armored beetle": 3}, for previews.
+static func trait_counts(wcfg: Dictionary, enemies: Dictionary, n: int) -> Dictionary:
+	var out: Dictionary = {}
+	for s in spawn_order(wcfg, enemies, n):
+		for tr in s.traits:
+			var key: String = tr + " " + s.type
+			out[key] = out.get(key, 0) + 1
+	return out
 
 
 static func spawn_interval(wcfg: Dictionary, total: int) -> float:

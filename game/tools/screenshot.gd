@@ -8,6 +8,7 @@ var main: Node
 var out_path := "user://screenshot.png"
 var target_wave := 7
 var shot_frames := -1
+var show_plant := false
 
 
 func _initialize() -> void:
@@ -16,6 +17,8 @@ func _initialize() -> void:
 			out_path = a.substr(6)
 		elif a.begins_with("--wave="):
 			target_wave = int(a.substr(7))
+		elif a == "--plant":
+			show_plant = true
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 
@@ -32,11 +35,18 @@ func _process(_delta: float) -> bool:
 		return false
 	main.speed = 3
 	if b.state == "build":
-		Bot.act(b, "mixed")
+		Bot.act(b, "split+auto+plant")
 		b.start_wave()
-	elif b.wave >= target_wave and b.enemies.size() >= 6:
+	elif b.wave >= target_wave and b.enemies.size() >= 25:
 		main.speed = 1
 		main.paused = true
 		main.selected_tree = b.hives.keys()[0]
+		for i in b.hives:  # prefer a hive whose honeycomb has a combo border
+			for key in b.hives[i].honey.borders:
+				if b.combos.has(key):
+					main.selected_tree = i
+		if show_plant:
+			main.planting = true
+			main.plant_hover = Bot.best_plant_spot(b)
 		shot_frames = 5
 	return false

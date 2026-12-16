@@ -75,6 +75,8 @@ For wave-based games in general, the [design guide](https://github.com/gamedev-s
 
 Start with a wave budget of 20 × 1.12^(wave − 1); in a rough simulation the first leak came at wave 31.
 
+*Greybox update: with traits and specials in, the stage uses 60 × 1.18^(wave − 1) so that plain stings fall around wave 15 and honey with specials reaches wave 24–29.*
+
 Three currencies keep jobs separate. **Wax** (new proposal) buys hives and levels, **pollen** sets color, and **essence** buys specials.
 
 | Setting | Starting value |
@@ -113,6 +115,24 @@ The simulation is simple: a straight path, stings only, and a bot that buys hive
 | Purple | Slow: 30%, capped at 60% total | 1.25x duration | Splashes nearby enemies |
 | Green | Poison: 2 damage/s per stack, 5 stacks | 1.25x effect | Poison spreads on death |
 
+## Specials (greybox)
+
+Essence sets the shape and the honey color sets the element. Spend essence on any same-color cluster of 3+ cells. A 7-cell hive can hold two specials. Numbers live in `game/data/specials.json`.
+
+| | Fang (strike) | Shell (ground) | Wing (air and reach) |
+| --- | --- | --- | --- |
+| Red | Inferno: strong burn, ignores armor | Ember Pool: burning patch on the path | Wildfire: burn jumps to 2 nearby enemies, hits flyers |
+| Purple | Hex: stung enemies take +25% damage | Mire: slowing pool on the path | Fog: slows everything in range, hits flyers |
+| Green | Rot: poison up to 10 stacks, each stack strips 1 armor | Toxic Pool: poison patch on the path | Spores: poison cloud drifts back up the path, hits flyers |
+
+**Border combos (greybox):** purple touching red gives Snare (roots ground enemies near the stung one for 1.2 s), and purple touching green gives Ground (pulls nearby flyers down for 3 s, so pools and honey reach them). More shared edges mean a shorter cooldown (6 s ÷ edges, up to 3). On their own they add about one wave, because hives are already busy every second. With Shell pools they add about eight waves (25 to 33 in the simulator), because snared enemies sit in the pools.
+
+**Infusion costs:** essence keeps dropping on every kill, and each infusion of an essence costs more than the last: Fang 40, Shell 20 and Wing 30, each ×1.6 per infusion. The bot buys about 13–19 specials across a 20-wave stage.
+
+**Trees that grow:** three map saplings become usable at waves 6, 10 and 14. Players can also plant a sapling with Shell essence (30, ×1.5 per tree) on open grass at least 0.9 units from the path; it can hold a hive 3 waves later. Planting competes with Shell specials for the same essence.
+
+Traits so far: Armored (counters: Rot, Inferno, any burn or poison) and Flying (counters: plain stings, Fog, Wildfire, Spores). Effects that cover the whole path win forever, because waves grow by adding enemies rather than health, so pools and clouds are kept short and local.
+
 ## Build plan and open questions
 
 Prove the hex puzzle is fun before making art or adding late-game content.
@@ -127,6 +147,6 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 
 - [ ] How much pollen does each hex cost, and how fast do workers deliver it? *Greybox: 15 pollen a cell. One worker per flower, each carrying 5 pollen per trip at 1.5 units/s with 1 s gathering, which works out to about 1–2 pollen/s per flower. Hives forage from the 3 nearest flowers within 4.5 units, and only while a wave runs.*
 - [ ] Can hexes be rearranged during a paused wave, or only between waves? *Greybox: any time, including while paused (`honeycomb.paint_during_wave`). Clearing a cell refunds nothing.*
-- [ ] Do essences come from every kill, or as drops you collect?
+- [x] Do essences come from every kill, or as drops you collect? *Decided: every kill, balanced by escalating infusion costs, which are easier to tune than random drops.*
 - [ ] How long is one stage: 20, 30 or 40 waves?
 - [ ] Which platform comes first, PC or mobile?

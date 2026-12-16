@@ -1,0 +1,4 @@
+{
+  "armored": { "name": "Armored", "armor": 4, "color": "#aab3bd", "hint": "armor cuts each sting; burn and poison ignore it, Rot strips it" },
+  "flying":  { "name": "Flying",  "color": "#dcecff", "hint": "ignores pools and honey effects; plain stings, Fog, Wildfire and Spores still reach it" }
+}

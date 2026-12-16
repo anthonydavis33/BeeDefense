@@ -1,0 +1,15 @@
+{
+  "_note": "Key is <honey color>_<essence>. Essence sets the shape (Fang = stronger stings, Shell = pools on the path, Wing = reach and air); color sets the element. air=true means the effect also reaches Flying enemies.",
+
+  "red_Fang":    { "name": "Inferno",    "kind": "burn",       "dps": 8, "duration": 3.0, "air": false },
+  "red_Shell":   { "name": "Ember Pool", "kind": "pool",       "effect": "burn", "dps": 6, "cooldown": 5.0, "zone_seconds": 3.0, "half_length": 0.8, "air": false },
+  "red_Wing":    { "name": "Wildfire",   "kind": "chain_burn", "dps": 5, "duration": 3.0, "jumps": 2, "jump_radius": 1.5, "air": true },
+
+  "purple_Fang":  { "name": "Hex",  "kind": "hex",  "bonus": 0.25, "duration": 3.0 },
+  "purple_Shell": { "name": "Mire", "kind": "pool", "effect": "slow", "slow": 0.4, "cooldown": 5.0, "zone_seconds": 3.0, "half_length": 0.8, "air": false },
+  "purple_Wing":  { "name": "Fog",  "kind": "aura", "effect": "slow", "slow": 0.25, "air": true },
+
+  "green_Fang":  { "name": "Rot",        "kind": "rot",  "dps_per_stack": 2, "max_stacks": 10, "duration": 4.0, "armor_per_stack": 1, "air": false },
+  "green_Shell": { "name": "Toxic Pool", "kind": "pool", "effect": "poison", "dps_per_stack": 2, "max_stacks": 3, "duration": 3.0, "cooldown": 5.0, "zone_seconds": 3.0, "half_length": 0.8, "air": false },
+  "green_Wing":  { "name": "Spores",     "kind": "drift", "effect": "poison", "dps_per_stack": 1.5, "max_stacks": 2, "duration": 3.0, "cooldown": 5.0, "zone_seconds": 2.0, "half_length": 0.6, "drift_speed": 1.0, "air": true }
+}

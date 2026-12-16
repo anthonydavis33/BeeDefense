@@ -20,6 +20,10 @@ func _initialize() -> void:
 
 func _process(_delta: float) -> bool:
 	frames += 1
+	if not "battle" in main or main.battle == null:
+		print("SMOKE FAIL: main scene script did not load")
+		quit(1)
+		return true
 	var b = main.battle
 	main.speed = 3
 	if b.state == "won" or b.state == "lost":
@@ -27,7 +31,7 @@ func _process(_delta: float) -> bool:
 		quit(0 if b.state == "won" else 1)
 		return true
 	if b.state == "build":
-		Bot.act(b, "mixed")
+		Bot.act(b, "split+auto+plant")
 		main.selected_tree = b.hives.keys()[0] if not b.hives.is_empty() else 0
 		if b.wave >= max_waves:
 			print("SMOKE OK: %d waves, lives %d, wax %d, frames %d" % [b.wave, b.lives, b.wax, frames])

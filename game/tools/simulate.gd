@@ -45,16 +45,16 @@ func _initialize() -> void:
 			rates.append("%s %.2f/s" % [c, r[c]])
 		print("  tree %d: covers %.1f path, pollen %s" % [i, probe.tree_coverage[i], ", ".join(rates) if rates else "none"])
 	print("")
-	print("strategy | growth | first leak | lost on | waves held")
+	print("strategy | growth | first leak | lost on | waves held | notes")
 	for strategy in strategies:
 		for g in growths:
 			var res := run(_load(opts, g), int(opts.get("waves", probe.cfg.sim.max_waves)), opts.has("verbose"), strategy)
-			print("%-8s | %6.3f | %10s | %7s | %d" % [
+			print("%-8s | %6.3f | %10s | %7s | %10d | %s" % [
 				strategy,
 				res.growth,
 				"wave %d" % res.first_leak if res.first_leak > 0 else "none",
 				"wave %d" % res.lost_on if res.lost_on > 0 else "-",
-				res.held])
+				res.held, res.notes])
 	quit(0)
 
 
@@ -80,8 +80,9 @@ func run(data: Dictionary, max_waves: int, verbose: bool, strategy: String = "pl
 	var b = Battle.new(data)
 	b.endless = true
 	var dt := float(b.cfg.sim.dt)
+	var combo_counts := {}
 	if verbose:
-		print("[%s] wave | budget | enemies | leaks | lives |  wax | hives | level+center/cluster" % strategy)
+		print("[%s] wave | budget | enemies | leaks | lives |  wax | essence F/S/W | hives | level+center/cluster+specials" % strategy)
 	while b.state == "build" and b.wave < max_waves:
 		Bot.act(b, strategy)
 		b.start_wave()
@@ -90,23 +91,45 @@ func run(data: Dictionary, max_waves: int, verbose: bool, strategy: String = "pl
 		while b.state == "wave" and guard < 200000:
 			b.step(dt)
 			guard += 1
-		b.events.clear()
+			for ev in b.events:
+				if ev.kind == "combo":
+					combo_counts[ev.combo] = combo_counts.get(ev.combo, 0) + 1
+			b.events.clear()
 		if verbose:
 			var levels := []
 			for i in b.hives:
 				var h: Dictionary = b.hives[i]
 				var center: String = h.honey.center
-				levels.append("%d%s" % [h.level, "" if center == "" else "%s/%d" % [center.substr(0, 1), h.honey.cluster]])
-			print("%4d | %6.1f | %7d | %5d | %5d | %4d | %5d | %s" % [
+				var tag := "%d%s" % [h.level, "" if center == "" else "%s/%d" % [center.substr(0, 1), h.honey.cluster]]
+				for inf in h.infusions:
+					tag += inf.special.get_slice("_", 1).substr(0, 1)
+				levels.append(tag)
+			var ess := "%d/%d/%d" % [b.essence.get("Fang", 0), b.essence.get("Shell", 0), b.essence.get("Wing", 0)]
+			print("%4d | %6.1f | %7d | %5d | %5d | %4d | %13s | %5d | %s" % [
 				b.wave, WaveBuilder.budget(b.cfg.waves, b.wave), total,
-				b.leaks_this_wave, b.lives, b.wax, b.hives.size(), ",".join(levels)])
+				b.leaks_this_wave, b.lives, b.wax, ess, b.hives.size(), ",".join(levels)])
 	var lost_on: int = b.wave if b.state == "lost" else 0
 	return {
 		"growth": float(b.cfg.waves.growth),
 		"first_leak": b.first_leak_wave,
 		"lost_on": lost_on,
 		"held": b.wave - (1 if lost_on > 0 else 0),
+		"notes": _notes(b, combo_counts),
 	}
+
+
+func _notes(b, combo_counts: Dictionary) -> String:
+	var parts := []
+	for k in combo_counts:
+		parts.append("%s x%d" % [b.combos[k].name, combo_counts[k]])
+	if b.planted > 0:
+		parts.append("planted %d" % b.planted)
+	var specials := 0
+	for k in b.infusions_made:
+		specials += b.infusions_made[k]
+	if specials > 0:
+		parts.append("%d specials" % specials)
+	return ", ".join(parts)
 
 
 func _parse_args(args: PackedStringArray) -> Dictionary:

@@ -16,7 +16,20 @@
     "paint_during_wave": true,
     "power_per_cell": 0.05,
     "cluster_tiers": [3, 5],
-    "cluster_mult": 1.25
+    "cluster_mult": 1.25,
+    "infuse_min_cluster": 3,
+    "_infuse_note": "Each infusion of an essence costs infuse_cost x infuse_cost_growth^(infusions of that essence made so far).",
+    "infuse_cost": { "Fang": 40, "Shell": 20, "Wing": 30 },
+    "infuse_cost_growth": 1.6,
+    "zone_tick": 0.5
+  },
+  "planting": {
+    "_note": "Plant a sapling with essence; it can hold a hive grow_waves waves later. Cost grows per tree planted.",
+    "cost": { "Shell": 30 },
+    "cost_growth": 1.5,
+    "grow_waves": 3,
+    "min_path_distance": 0.9,
+    "min_spacing": 1.4
   },
   "forage": {
     "range": 4.5,
@@ -26,8 +39,8 @@
     "pollen_per_trip": 5
   },
   "waves": {
-    "budget_base": 20,
-    "growth": 1.12,
+    "budget_base": 60,
+    "growth": 1.18,
     "wave_bonus_base": 20,
     "wave_bonus_per_wave": 5,
     "spawn_interval": 1.0,
@@ -39,6 +52,13 @@
       { "from_wave": 1, "shares": { "wasp": 1.0 } },
       { "from_wave": 4, "shares": { "wasp": 0.6, "beetle": 0.4 } },
       { "from_wave": 7, "shares": { "wasp": 0.45, "beetle": 0.35, "moth": 0.2 } }
+    ],
+    "_traits_note": "Each rule gives `share` of that enemy type the trait from `from_wave`; a later rule for the same trait and type replaces an earlier one.",
+    "traits": [
+      { "trait": "armored", "type": "beetle", "from_wave": 8,  "share": 0.5 },
+      { "trait": "flying",  "type": "moth",   "from_wave": 10, "share": 1.0 },
+      { "trait": "armored", "type": "beetle", "from_wave": 14, "share": 1.0 },
+      { "trait": "armored", "type": "wasp",   "from_wave": 16, "share": 0.25 }
     ]
   },
   "sim": {

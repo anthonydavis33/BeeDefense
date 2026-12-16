@@ -22,4 +22,7 @@ static func load_all() -> Dictionary:
 		"enemies": load_json(DATA_DIR + "enemies.json"),
 		"map": load_json(DATA_DIR + "map.json"),
 		"honey": load_json(DATA_DIR + "honey.json"),
+		"specials": load_json(DATA_DIR + "specials.json"),
+		"traits": load_json(DATA_DIR + "traits.json"),
+		"combos": load_json(DATA_DIR + "combos.json"),
 	}
