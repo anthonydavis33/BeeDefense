@@ -8,6 +8,8 @@
 ##   --waves=60             stop after this many waves
 ##   --strategy=dominant    honey strategy from bot.gd, a comma list, or "all"
 ##   --map=orchard          a map from GameData.MAPS (default meadow)
+##   --difficulty=hard      easy, normal (default) or hard
+##   --seed=2               which royal gifts are offered (default 1)
 ##   --verbose              print a row per wave
 ##   --set=hive.range=4     override a balance value (dotted path); repeatable.
 ##                          Prefix another data file to reach it: --set=honey.purple.slow=0
@@ -60,7 +62,8 @@ func _initialize() -> void:
 
 
 func _load(opts: Dictionary, growth) -> Dictionary:
-	var data := GameData.load_all(str(opts.get("map", "meadow")))
+	var data := GameData.load_all(str(opts.get("map", "meadow")), str(opts.get("difficulty", "normal")))
+	data["seed"] = int(opts.get("seed", 1))
 	for kv in opts.get("set", []):
 		var parts: PackedStringArray = str(kv).split("=")
 		var keys := parts[0].split(".")
@@ -143,6 +146,9 @@ func _notes(b, combo_counts: Dictionary, hidden_leaks: int) -> String:
 		bought += b.colony[k]
 	if bought > 0:
 		parts.append("%d colony upgrades" % bought)
+	parts.append("Captain level %d" % b.captain.level)
+	if not b.gifts.is_empty():
+		parts.append("gifts: " + " ".join(b.gifts))
 	if hidden_leaks > 0:
 		parts.append("%d hidden leaks" % hidden_leaks)
 	return ", ".join(parts)

@@ -8,7 +8,7 @@ For build plan step 5: 3–5 people, one at a time, about an hour each. The goal
 ## Before
 
 - Build the game: `python tools/playtest/build.py`. Send the zip, or run it on your own PC.
-- Have every tester play the Meadow first, so their results compare. The Orchard is for a second game.
+- Have every tester play the Meadow first, so their results compare. The Orchard is for a second game. Start on Normal, and switch to Easy only if someone loses before wave 10 and wants to go on.
 - Give each tester a label (P1, P2, ...) and keep names out of your notes.
 - Say: "The game is being tested, not you. Think out loud. I may not answer questions until the end."
 
@@ -27,6 +27,8 @@ Note the wave when each of these first happens:
 | Builds a hive type other than Sting | | |
 | Uses an ability (the first unlocks on wave 2) | | |
 | Finds the Colony panel and buys an upgrade | | |
+| Moves the Captain during a wave | | |
+| Says why they picked a gift | | |
 | After a win, chooses to keep going (endless) | | |
 | Meets the Honey Badger (wave 10) and stealth wasps (wave 12), and how they respond | | |
 | Grows a hive to 19 cells, and what they do with the space | | |

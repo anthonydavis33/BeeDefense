@@ -1,0 +1,18 @@
+{
+  "_note": "Royal gifts: after every balance.gifts.every waves the player picks one of a few. Each can be taken once, which is what limits them. `stat` goes through colony_mult in battle.gd, except lives, essence and wax, which are given at once.",
+  "wings":    { "name": "Swift wings",    "stat": "rate",     "amount": 0.1,   "desc": "Every hive attacks 10% faster." },
+  "barbs":    { "name": "Barbed stings",  "stat": "damage",   "amount": 0.15,  "desc": "Every hive's stings do 15% more damage." },
+  "baskets":  { "name": "Big baskets",    "stat": "forage",   "amount": 0.4,   "desc": "Workers carry 40% more pollen." },
+  "sight":    { "name": "Far sight",      "stat": "range",    "amount": 0.12,  "desc": "Every hive reaches 12% farther." },
+  "thrift":   { "name": "Thrifty builders", "stat": "hive_cost", "amount": -0.25, "desc": "New hives cost 25% less wax." },
+  "comb":     { "name": "Light comb",     "stat": "cell_cost", "amount": -0.35, "desc": "Filling a cell takes about a third less pollen." },
+  "alchemy":  { "name": "Alchemy",        "stat": "infuse_cost", "amount": -0.25, "desc": "Infusing costs 25% less essence." },
+  "embers":   { "name": "Hot honey",      "stat": "burn",     "amount": 0.35,  "desc": "Red honey burns 35% hotter." },
+  "venom":    { "name": "Strong venom",   "stat": "poison",   "amount": 0.35,  "desc": "Green honey's poison is 35% stronger." },
+  "frost":    { "name": "Long winter",    "stat": "cold",     "amount": 0.35,  "desc": "Purple slows and blue freezes last 35% longer." },
+  "gold":     { "name": "Golden harvest", "stat": "kill_wax", "amount": 0.25,  "desc": "Insects drop 25% more wax." },
+  "drills":   { "name": "War drums",      "stat": "cooldown", "amount": -0.25, "desc": "Your abilities recharge 25% sooner." },
+  "training": { "name": "Captain's training", "stat": "captain", "amount": 0.6, "desc": "The Captain hits 60% harder." },
+  "feast":    { "name": "Royal feast",    "stat": "lives",    "amount": 8,     "desc": "Gain 8 lives now." },
+  "nectar":   { "name": "Rare nectar",    "stat": "essence",  "amount": 40,    "desc": "Gain 40 of each essence now." }
+}

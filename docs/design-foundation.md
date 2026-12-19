@@ -192,6 +192,18 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 
 **Guard Bees (fourth ability, key R, from wave 11):** they block the path until they tire. Each insect they hold tires them by the lives it would cost, so a crowd or a boss gets through quickly. Flyers pass over.
 
+**The Bumblebee Captain:** one big bee the player sends around the map (right-click, or F and a click). It stings nearby insects and levels up from kills around it, up to level 9. It gives players something to do during a wave: plug a leak, chase a Grasshopper, or sit where it earns the most experience.
+
+**Royal gifts:** after every fifth wave the queen offers three gifts and the player picks one for the rest of the game. There are 15, such as faster attacks, cheaper infusions, hotter red honey or extra lives. Offers differ every game, so a good pick depends on the build. Each gift comes only once.
+
+**Difficulty:**
+
+| Level | Wave size | Lives |
+| --- | --- | --- |
+| Easy | 75% | 30 |
+| Normal | 100% | 20 |
+| Hard | 130% | 12 |
+
 **Endless mode:** after winning, players can keep going for as long as their hives hold. The game remembers the best wave on each map.
 
 **Orchard creatures:** these take the place of the Meadow's Herder Ants, Cicadas, Grasshoppers and Hornet Raiders, so the second map teaches new answers.
@@ -208,7 +220,7 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | Map | Path | What's different |
 | --- | --- | --- |
 | Meadow | 40 units, one S-bend | The original |
-| Orchard | 56 units, spiraling inward | Middle trees cover two or three stretches of path, but most flowers grow around the outside. It has its own creatures, and its waves grow 22% each instead of 18% |
+| Orchard | 56 units, spiraling inward | Middle trees cover two or three stretches of path, but most flowers grow around the outside. It has its own creatures, and its waves grow 23% each instead of 18% |
 
 **What tuning showed:** fused pools never lost until each pool was capped at 15 enemies per tick, the same lesson as Bomb splash. Hornet Raiders needed a cap too, because a crowd of them could keep one hive stopped forever.
 
@@ -263,5 +275,7 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 - [x] Do essences come from every kill, or as drops you collect? *Decided: every kill, balanced by escalating infusion costs, which are easier to tune than random drops.*
 - [ ] Are player abilities best unlocked by wave? *Greybox: yes, and free to use.*
 - [x] What should wax buy late in a stage? *Built: colony upgrades. Playtests should check that they feel worth buying.*
+- [ ] Does the Captain add fun, or is it one more thing to watch? Should it have its own upgrades?
+- [ ] Are some royal gifts always picked, or never?
 - [ ] How long is one stage: 20, 30 or 40 waves?
 - [ ] Which platform comes first, PC or mobile?

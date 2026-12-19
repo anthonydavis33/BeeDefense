@@ -26,6 +26,9 @@
 ## "+colony" buys the cheapest colony upgrade once no hive or level is left to buy.
 ## "+ability" uses the player abilities during waves (act_wave).
 ##
+## Every strategy picks royal gifts in the order of GIFT_ORDER and posts the Captain three
+## quarters of the way along the path. "+nogift" and "+nocaptain" turn those off.
+##
 ## Every strategy except "plain" answers stealth: if it is coming and the bot has no Scout
 ## and fewer than two Toxic Pools, the next hive is a Scout. One pool leaves gaps.
 extends RefCounted
@@ -42,7 +45,9 @@ const STRATEGIES: Array[String] = [
 	"plain+static", "split+static", "plain+focus", "split+focus",
 	"plain+colony", "split+colony", "split+auto+colony", "split+auto+plant+colony", "split+auto+ability", "split+auto+plant+mortar+lance+nurse+ability",
 ]
-const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "static", "focus", "nurse", "ability", "colony"]
+const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "static", "focus", "nurse", "ability", "colony", "nogift", "nocaptain"]
+## Plain power first; gifts not listed come last.
+const GIFT_ORDER := ["barbs", "wings", "sight", "embers", "venom", "frost", "alchemy", "nectar", "gold", "feast", "training"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
 const PLANT_MARGIN := 2.0
 
@@ -91,6 +96,9 @@ static func needs_detection(b) -> bool:
 
 static func act(b, strategy: String = "plain") -> void:
 	var parts := strategy.split("+")
+	if not b.offer.is_empty() and not "nogift" in parts:
+		b.take_gift(best_gift(b))
+	b.send_captain(Vector2(0.1, b.map_size.y - 0.1) if "nocaptain" in parts else b.path.position_at(b.path.length * 0.75))
 	while true:
 		var caste := next_caste(b, parts)
 		var free := worst_free_tree(b) if caste == "scout" else best_free_tree(b)
@@ -115,6 +123,13 @@ static func act(b, strategy: String = "plain") -> void:
 	for p in parts.slice(1):
 		if not p in NON_ESSENCE_FLAGS:
 			infuse(b, p)
+
+
+static func best_gift(b) -> String:
+	for id in GIFT_ORDER:
+		if id in b.offer:
+			return id
+	return b.offer[0]
 
 
 static func buy_colony(b) -> bool:

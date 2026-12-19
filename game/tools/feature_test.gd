@@ -15,7 +15,8 @@ var failures := 0
 func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
 			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps",
-			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless"]:
+			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
+			"_test_captain", "_test_gifts", "_test_difficulty"]:
 		call(test)
 	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -35,6 +36,7 @@ func _battle(wave: int = 19):
 	for k in b.essence:
 		b.essence[k] = 100000
 	b.wave = wave
+	b.send_captain(Vector2(0.1, 12.9))  # out of the way
 	b.start_wave()
 	b.spawn_queue.clear()
 	return b
@@ -459,3 +461,70 @@ func _test_endless() -> void:
 	b.spawn_queue.clear()
 	b.step(DT)
 	_check("endless waves end in a build phase", b.state == "build")
+
+
+func _test_captain() -> void:
+	var b = _battle()
+	_check("the captain stays on the map", not b.send_captain(Vector2(-1, 3)))
+	var far := _add(b, "badger", 20.0)
+	b.captain["pos"] = b.path.position_at(5.0)
+	_check("the captain takes orders", b.send_captain(b.path.position_at(9.0)))
+	_run(b, 0.5)
+	_check("it flies there, not at once", is_equal_approx(b.captain.pos.distance_to(b.path.position_at(5.0)), 2.0))
+	_run(b, 1.0)
+	_check("and arrives", b.captain.pos.distance_to(b.path.position_at(9.0)) < 0.01)
+	var e := _add(b, "badger", 9.0)
+	b.step(DT)
+	_check("it stings only what's near", e.hp < e.max_hp and far.hp == far.max_hp)
+	var weak: float = b.captain_damage()
+	for k in 6:
+		_add(b, "mantis", 9.0)["hp"] = 0.0
+	b.step(DT)
+	_check("kills nearby level it up", b.captain.level >= 1 and b.captain_damage() > weak)
+	b._train_captain(1e9)
+	_check("levels have a limit", b.captain.level == int(b.captain_type.max_level))
+
+
+func _test_gifts() -> void:
+	var b = Battle.new(GameData.load_all())
+	b.lives = 1000
+	for id in b.gift_types:
+		_check(id + " isn't on offer yet", not b.take_gift(id))
+	b.wave = 4
+	b.start_wave()
+	b.spawn_queue.clear()
+	b.step(DT)
+	_check("wave 5 brings 3 different gifts", b.offer.size() == 3 and b.offer[0] != b.offer[1] and b.offer[1] != b.offer[2] and b.offer[0] != b.offer[2])
+	var first: String = b.offer[0]
+	_check("take one", b.take_gift(first) and b.gifts == [first] and b.offer.is_empty())
+	_hive(b, 0, "sting", [])
+	b.wax = 100000
+	b.build_hive(0, "sting")
+	var stats := func(): return {
+		"rate": b.hive_rate(0), "damage": b.hive_damage(0), "forage": b.pollen_per_trip(), "range": b.hive_range(0),
+		"hive_cost": b.hive_cost(), "cell_cost": b.cell_cost(), "infuse_cost": b.infuse_cost("Fang"),
+		"burn": b._effect_strength(b.honey_types.red, 1).dps, "poison": b._effect_strength(b.honey_types.green, 1).dps,
+		"cold": b._effect_strength(b.honey_types.blue, 1).duration, "captain": b.captain_damage(),
+		"lives": b.lives, "essence": b.essence.Fang, "kill_wax": b.colony_mult("kill_wax"), "cooldown": b.colony_mult("cooldown")}
+	for id in b.gift_types:
+		if id == first:
+			continue
+		var before: Dictionary = stats.call()
+		b.offer = [id]
+		_check("take " + id, b.take_gift(id))
+		var after: Dictionary = stats.call()
+		for k in before:
+			_check("%s changes only its stat (%s)" % [id, k], (before[k] != after[k]) == (k == b.gift_types[id].stat))
+	b._offer_gifts()
+	_check("each gift comes once", b.offer.is_empty())
+
+
+func _test_difficulty() -> void:
+	var lives := {}
+	var budget := {}
+	for id in ["easy", "normal", "hard"]:
+		var b = Battle.new(GameData.load_all("meadow", id))
+		lives[id] = b.lives
+		budget[id] = b.cfg.waves.budget_base
+	_check("harder means fewer lives", lives.easy > lives.normal and lives.normal > lives.hard)
+	_check("harder means bigger waves", budget.easy < budget.normal and budget.normal < budget.hard)

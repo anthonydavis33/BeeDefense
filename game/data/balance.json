@@ -43,6 +43,7 @@
     "gather_seconds": 1.0,
     "pollen_per_trip": 5
   },
+  "gifts": { "every": 5, "choices": 3 },
   "waves": {
     "budget_base": 60,
     "growth": 1.18,

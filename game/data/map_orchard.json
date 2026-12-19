@@ -4,7 +4,7 @@
   "budget_mult": 1.0,
   "_waves_note": "Keys here replace the same keys in balance.json waves. Gnats, Slugs, Rhino Beetles and Bombardiers stand in for the Meadow's Herder Ants, Cicadas, Grasshoppers and Hornet Raiders.",
   "waves": {
-    "growth": 1.22,
+    "growth": 1.23,
     "mix": [
       { "from_wave": 1,  "shares": { "wasp": 1.0 } },
       { "from_wave": 4,  "shares": { "wasp": 0.6, "beetle": 0.4 } },

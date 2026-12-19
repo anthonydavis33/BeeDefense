@@ -49,7 +49,7 @@ def report(game):
     for w in of("wave_end"):
         triggers.update(w["combo_triggers"])
 
-    print(f"  Map: {game[0].get('map', 'meadow')}")
+    print(f"  Map: {game[0].get('map', 'meadow')}, {game[0].get('difficulty', 'normal')}")
     result = end[0]["result"] if end else "stopped early"
     if of("endless"):
         result += ", then played on (endless)"
@@ -66,6 +66,8 @@ def report(game):
     gods = ", ".join(f"{g['god']} (wave {int(g['wave'])})" for g in of("god")) or "none"
     print(f"  Abilities used: {counts(Counter(e['ability'] for e in of('ability')))}; Bee Gods: {gods}")
     print(f"  Colony upgrades: {counts(Counter(e['upgrade'] for e in of('colony')))}")
+    picked = ", ".join(f"{g['gift']} (over {', '.join(o for o in g['offered'] if o != g['gift'])})" for g in of("gift"))
+    print(f"  Gifts: {picked or 'none'}; Captain sent {len(of('captain'))} times")
     for w in of("wave_end"):
         if w["leaks"]:
             print(f"    Wave {int(w['wave'])}: {counts(Counter(w['leaks']))} got through, {int(w['lives'])} lives left")

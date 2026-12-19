@@ -157,6 +157,11 @@ func _process(_delta: float) -> bool:
 			_check("the colony panel shows with no hive selected", main.colony_panel.visible and not main.honey_panel.visible)
 			_click_control(main.colony_buttons["brood"])
 			_check("a colony upgrade is bought", b.colony.brood == 1 and b.wax < 1000)
+			_click(main._to_px(Vector2(6, 5)), MOUSE_BUTTON_RIGHT)
+			_check("right-click sends the Captain", b.captain.pos.distance_to(Vector2(6, 5)) < 0.05)
+			_key(KEY_F)
+			_click(main._to_px(Vector2(7, 5)))
+			_check("so does F and a click", b.captain.pos.distance_to(Vector2(7, 5)) < 0.05 and not main.sending)
 			_click_control(main.map_buttons["orchard"])
 		26:
 			_check("the map button changes map", main.battle.path.length > 50.0 and main.battle.colony.brood == 0)
@@ -178,8 +183,20 @@ func _process(_delta: float) -> bool:
 			_click_control(main.btn_start)
 		30:
 			_check("Keep going carries on", b.state == "build" and b.endless)
+			_check("a gift is offered", main.gift_panel.visible and b.offer.size() == 3)
+			_key(KEY_SPACE)
+			_check("the wave waits for the pick", b.state == "build")
+			_click_control(main.gift_buttons[1])
+		31:
+			_check("a click takes the gift", b.gifts.size() == 1 and not main.gift_panel.visible)
 			_click_control(main.btn_start)
 			_check("wave 21 starts", b.state == "wave" and b.wave == 21)
+			b.spawn_queue.clear()
+			b.enemies.clear()
+			b.state = "lost"
+		32:
+			_click_control(main.difficulty_buttons["hard"])
+			_check("the difficulty button starts a hard game", main.battle.lives == int(main.data.difficulty.hard.lives) and main.battle.wave == 0)
 			_check_log()
 			print("UI OK" if failures == 0 else "UI FAIL: %d" % failures)
 			quit(0 if failures == 0 else 1)
@@ -197,8 +214,8 @@ func _check_log() -> void:
 			if not seen.has(d.event):
 				seen[d.event] = []
 			seen[d.event].append(d)
-	var want := {"session_start": 1, "game_start": 3, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
-		"paint": 7, "infuse": 1, "upgrade": 1, "ability": 2, "wave_start": 2, "wave_end": 3, "game_end": 2, "endless": 1}
+	var want := {"session_start": 1, "game_start": 4, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
+		"paint": 7, "infuse": 1, "upgrade": 1, "ability": 2, "wave_start": 2, "wave_end": 4, "game_end": 3, "endless": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()
 		_check("log has %d %s, got %d" % [want[k], k, n], n == want[k])

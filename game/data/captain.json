@@ -1,0 +1,13 @@
+{
+  "_note": "The Bumblebee Captain: one unit the player sends around the map. It stings the enemy nearest the queen in its range and levels up from kills near it. A kill gives xp equal to the insect's wave cost.",
+  "name": "Bumblebee Captain",
+  "speed": 4.0,
+  "range": 1.8,
+  "damage": 15,
+  "rate": 1.2,
+  "xp_radius": 3.0,
+  "xp_base": 15,
+  "xp_growth": 1.6,
+  "level_damage": 0.25,
+  "max_level": 8
+}

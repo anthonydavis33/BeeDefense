@@ -84,7 +84,7 @@ static func _basics(data: Dictionary) -> String:
 	t += "Insects drop essence. Pick one under Infuse and click a group of %d or more joined same-color cells to give the hive a special power. Essence can also plant new trees.\n" % int(hc.infuse_min_cluster)
 	t += "Specials that touch [b]fuse[/b] and get stronger. Fuse %d in one hive and a Bee God takes it over.\n\n" % int(hc.fusion.god_needs)
 	t += _head("Keys")
-	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R: abilities\nEsc or right-click: cancel    H: this help"
+	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R: abilities\nF: send the Captain    Esc: cancel    H: this help"
 	return t
 
 
@@ -112,7 +112,8 @@ static func _honey(data: Dictionary) -> String:
 	t += "\n" + _head("Essence types")
 	t += "[b]Fang[/b]: stronger stings.\n[b]Shell[/b]: pools on the path.\n[b]Wing[/b]: more reach, and hits flyers.\nEach one works differently with each color.\n\n"
 	t += _head("Colony")
-	t += "With no hive selected, the panel on the right sells upgrades for every hive. Before the first wave, it also lets you pick a map.\n\n"
+	t += "With no hive selected, the panel on the right sells upgrades for every hive. Before the first wave, it also lets you pick a map and difficulty.\n"
+	t += "Every %d waves the queen offers %d gifts. Pick one; it lasts all game.\n\n" % [int(data.balance.gifts.every), int(data.balance.gifts.choices)]
 	t += _head("Special insects")
 	for id in data.traits:
 		var tr: Dictionary = data.traits[id]
@@ -141,5 +142,8 @@ static func _enemies(data: Dictionary) -> String:
 		if e.has("hint"):
 			t += "; " + e.hint
 		t += ".\n"
-	t += "\nThe yellow text under the map warns you about new insects one wave early."
+	t += "\n"
+	t += _head("The Captain")
+	t += "Right-click the map (or F, then click) to send your Bumblebee Captain there. It stings nearby insects and levels up from kills around it.\n\n"
+	t += "The yellow text under the map warns you about new insects one wave early."
 	return t

@@ -69,7 +69,15 @@ var colony_buttons: Dictionary = {}
 var map_row: HBoxContainer
 var map_buttons: Dictionary = {}
 var map_id := "meadow"
-## Best wave cleared on each map, kept between sessions
+var difficulty := "normal"
+var difficulty_buttons: Dictionary = {}
+## Royal gift choice: covers the map until one is picked
+var gift_panel: PanelContainer
+var gift_buttons: Array[Button] = []
+var lbl_gifts: Label
+## Captain mode: the next click sends the Captain (right-click does it any time)
+var sending := false
+## Best wave cleared on each map and difficulty, kept between sessions
 var record_path := "user://records.json"
 var records: Dictionary = {}
 var hex_ctl: Control
@@ -120,7 +128,9 @@ func _ready() -> void:
 
 
 func _new_battle() -> void:
-	battle = Battle.new(GameData.load_all(map_id))
+	var fresh := GameData.load_all(map_id, difficulty)
+	fresh["seed"] = 1 if tool_run else randi()
+	battle = Battle.new(fresh)
 	selected_tree = -1
 	paused = false
 	accum = 0.0
@@ -129,10 +139,11 @@ func _new_battle() -> void:
 	planting = false
 	aiming = false
 	casting = ""
+	sending = false
 	wave_combos.clear()
 	wave_leaks.clear()
 	end_logged = false
-	_log("game_start", {"map": map_id, "lives": battle.lives, "wax": battle.wax})
+	_log("game_start", {"map": map_id, "difficulty": difficulty, "lives": battle.lives, "wax": battle.wax})
 
 
 func _process(delta: float) -> void:
@@ -172,6 +183,11 @@ func _process(delta: float) -> void:
 					"r": float(battle.combos[ev.combo].get("radius", 0.5))})
 			"ability":
 				combo_rings.append({"pos": ev.pos, "t": 0.5, "color": Color(battle.abilities[ev.ability].color), "r": ev.radius})
+			"captain":
+				flashes.append({"from": ev.from, "to": ev.to, "t": 0.12, "max_t": 0.12, "color": COL_GOD, "caste": "sting", "splash": 0.0})
+			"captain_level":
+				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COL_GOD, "r": 1.0})
+				_say("The Captain reached level %d" % ev.level)
 			"raid":
 				flashes.append({"from": ev.from, "to": ev.to, "t": 0.4, "max_t": 0.4, "color": Color("#ff5a1f"), "caste": "sting", "splash": 0.0})
 				combo_rings.append({"pos": ev.to, "t": 0.35, "color": Color("#ff5a1f"), "r": 0.7})
@@ -213,6 +229,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				and event.keycode in [KEY_H, KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
 			_close_help()
 		return
+	if not battle.offer.is_empty():
+		# Nothing else until a gift is picked
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
+			_on_gift(event.keycode - KEY_1)
+		return
 	if event is InputEventMouseMotion:
 		hover_tree = _tree_at(event.position)
 		plant_hover = (event.position - ORIGIN) / unit
@@ -228,6 +249,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					_say("Out of this mortar's range")
 			else:
 				aiming = false
+			return
+		if sending:
+			sending = false
+			_send_captain(plant_hover)
 			return
 		if casting != "":
 			if event.button_index == MOUSE_BUTTON_LEFT:
@@ -255,7 +280,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			selected_tree = _tree_at(event.position)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
-			selected_tree = -1
+			_send_captain(plant_hover)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:
@@ -279,6 +304,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_plant()
 			KEY_A:
 				_on_aim()
+			KEY_F:
+				sending = not sending and battle.is_active()
+				planting = false
+				aiming = false
+				casting = ""
+				if sending:
+					_say("Click where the Captain should go")
 			KEY_H:
 				_show_help()
 			KEY_ESCAPE:
@@ -286,6 +318,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				planting = false
 				aiming = false
 				casting = ""
+				sending = false
 			_:
 				for id in battle.abilities:
 					if event.keycode == OS.find_keycode_from_string(battle.abilities[id].key):
@@ -513,6 +546,8 @@ func _draw() -> void:
 			_:
 				draw_line(a, b, f.color, 2.0)
 
+	_draw_captain()
+
 	for g in beams:
 		var col: Color = g.color.lightened(0.2)
 		col.a = g.t / 0.5
@@ -549,6 +584,29 @@ func _draw() -> void:
 		_draw_area(c, battle.hive_range(selected_tree) * unit, Color.TRANSPARENT, Color(1, 0.85, 0.4, 0.6))
 		_draw_crosshair(plant_hover, float(battle.caste_of(selected_tree).blast_radius),
 			Color(0.6, 1, 0.6) if ok else Color(1, 0.4, 0.4))
+
+
+func _draw_captain() -> void:
+	var cap: Dictionary = battle.captain
+	var c := _to_px(cap.pos)
+	var r := float(battle.captain_type.range) * unit
+	if cap.goal != cap.pos:
+		_draw_dashed(c, _to_px(cap.goal), COL_GOD)
+		draw_arc(_to_px(cap.goal), 6.0, 0, TAU, 16, COL_GOD, 2.0)
+	_draw_area(c, r, Color.TRANSPARENT, Color(COL_GOD, 0.45))
+	if sending:
+		_draw_area(_to_px(plant_hover), r, Color(COL_GOD, 0.1), COL_GOD)
+	# A fat striped bee with wings, and its level
+	draw_circle(c + Vector2(3, 8), 13.0, Color(0, 0, 0, 0.25))
+	for side in [-1, 1]:
+		draw_circle(c + Vector2(side * 12, -9), 8.0, Color(1, 1, 1, 0.75))
+	draw_circle(c, 15.0, Color.BLACK)
+	draw_circle(c, 13.0, Color("#ffd84a"))
+	for y in [-5.0, 3.0]:
+		var half := sqrt(169.0 - y * y) - 1.0
+		draw_line(c + Vector2(-half, y), c + Vector2(half, y), Color.BLACK, 4.0)
+	draw_circle(c + Vector2(14, 12), 8.0, Color(0, 0, 0, 0.8))
+	draw_string(ThemeDB.fallback_font, c + Vector2(10, 17), str(cap.level + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_GOD)
 
 
 ## What sets each newer creature apart at a glance.
@@ -865,7 +923,37 @@ func _build_ui() -> void:
 
 	_build_honey_panel(layer)
 	_build_colony_panel(layer)
+	_build_gift_panel(layer)
 	ui_layer = layer
+
+
+func _build_gift_panel(layer: CanvasLayer) -> void:
+	gift_panel = PanelContainer.new()
+	gift_panel.position = Vector2(240, 250)
+	gift_panel.custom_minimum_size = Vector2(720, 0)
+	var solid := StyleBoxFlat.new()
+	solid.bg_color = Color("#2b2417")
+	solid.border_color = COL_GOD
+	solid.set_border_width_all(2)
+	solid.set_content_margin_all(12)
+	gift_panel.add_theme_stylebox_override("panel", solid)
+	layer.add_child(gift_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	gift_panel.add_child(box)
+	var title := _label(18)
+	title.text = "The queen sends a gift. Pick one (keys 1 2 3):"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	for k in int(data.balance.gifts.choices):
+		var b := _button("", _on_gift.bind(k))
+		b.custom_minimum_size = Vector2(230, 110)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		gift_buttons.append(b)
+		row.add_child(b)
 
 
 func _build_colony_panel(layer: CanvasLayer) -> void:
@@ -877,8 +965,20 @@ func _build_colony_panel(layer: CanvasLayer) -> void:
 	box.add_theme_constant_override("separation", 6)
 	colony_panel.add_child(box)
 
+	var level_row := HBoxContainer.new()
 	map_row = HBoxContainer.new()
 	box.add_child(map_row)
+	box.add_child(level_row)
+	map_row.visibility_changed.connect(func(): level_row.visible = map_row.visible)
+	var level_lbl := _label(14)
+	level_lbl.text = "Difficulty:"
+	level_row.add_child(level_lbl)
+	for id in data.difficulty:
+		var b := _button(data.difficulty[id].name, _on_difficulty.bind(id))
+		b.toggle_mode = true
+		b.tooltip_text = "%d lives, %d%% of the normal wave size" % [int(data.difficulty[id].lives), roundi(float(data.difficulty[id].budget_mult) * 100)]
+		difficulty_buttons[id] = b
+		level_row.add_child(b)
 	var map_lbl := _label(14)
 	map_lbl.text = "Map:"
 	map_row.add_child(map_lbl)
@@ -901,6 +1001,10 @@ func _build_colony_panel(layer: CanvasLayer) -> void:
 		var desc := _label(12)
 		desc.text = "    " + data.colony[id].desc
 		box.add_child(desc)
+	lbl_gifts = _label(13)
+	lbl_gifts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_gifts.custom_minimum_size = Vector2(400, 0)
+	box.add_child(lbl_gifts)
 
 
 func _build_honey_panel(layer: CanvasLayer) -> void:
@@ -1118,7 +1222,13 @@ func _refresh_ui() -> void:
 		lbl_preview.text = ""
 		lbl_new.text = ""
 
-	btn_start.disabled = not battle.state in ["build", "won"]
+	btn_start.disabled = not battle.state in ["build", "won"] or not battle.offer.is_empty()
+	gift_panel.visible = not battle.offer.is_empty() and help == null
+	for k in gift_buttons.size():
+		gift_buttons[k].visible = k < battle.offer.size()
+		if k < battle.offer.size():
+			var g: Dictionary = battle.gift_types[battle.offer[k]]
+			gift_buttons[k].text = "%s\n\n%s" % [g.name, g.desc]
 	btn_start.text = "Keep going" if battle.state == "won" else "Start wave"
 	var pc: Dictionary = battle.plant_cost()
 	var pc_text := []
@@ -1194,7 +1304,15 @@ func _refresh_selection() -> void:
 	map_row.visible = battle.wave == 0 or not battle.is_active()
 	for id in map_buttons:
 		map_buttons[id].set_pressed_no_signal(id == map_id)
-		map_buttons[id].text = str(id).capitalize() + (" (best: wave %d)" % int(records[id]) if records.has(id) else "")
+		map_buttons[id].text = str(id).capitalize() + (" (best: wave %d)" % int(records[_record_key(id)]) if records.has(_record_key(id)) else "")
+	for id in difficulty_buttons:
+		difficulty_buttons[id].set_pressed_no_signal(id == difficulty)
+	var cap: Dictionary = battle.captain
+	lbl_gifts.text = "Captain: level %d, %.0f damage, range %.1f%s. Right-click the map to send it somewhere." % [
+		cap.level + 1, battle.captain_damage(), float(battle.captain_type.range),
+		", next level %d%%" % floori(100.0 * cap.xp / battle.captain_xp_needed()) if battle.captain_xp_needed() < INF else ", top level"]
+	if not battle.gifts.is_empty():
+		lbl_gifts.text += "\nGifts: " + ", ".join(battle.gifts.map(func(id): return battle.gift_types[id].name))
 	for id in colony_buttons:
 		var ct: Dictionary = battle.colony_types[id]
 		var cost: int = battle.colony_cost(id)
@@ -1205,7 +1323,7 @@ func _refresh_selection() -> void:
 		var costs := []
 		for caste in battle.castes:
 			costs.append("%s %d" % [battle.castes[caste].name, battle.hive_cost(caste)])
-		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R abilities, H help." % ", ".join(costs)
+		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R abilities, right-click or F send the Captain, H help." % ", ".join(costs)
 		return
 	var cover: float = battle.tree_coverage[i]
 	if not battle.hives.has(i) and not battle.is_tree_ready(i):
@@ -1277,7 +1395,28 @@ func _say(text: String) -> void:
 
 # --- Actions -----------------------------------------------------------------
 
+func _on_gift(k: int) -> void:
+	if k >= battle.offer.size():
+		return
+	var offered: Array = battle.offer.duplicate()
+	if battle.take_gift(offered[k]):
+		_log("gift", {"gift": offered[k], "offered": offered})
+
+
+func _send_captain(p: Vector2) -> void:
+	if battle.send_captain(p):
+		_log("captain", {"x": snappedf(p.x, 0.1), "y": snappedf(p.y, 0.1), "level": battle.captain.level + 1})
+
+
+func _on_difficulty(id: String) -> void:
+	if id != difficulty:
+		difficulty = id
+		_new_battle()
+
+
 func _on_start() -> void:
+	if not battle.offer.is_empty():
+		return
 	if battle.keep_going():
 		end_logged = false
 		_log("endless")
@@ -1290,6 +1429,7 @@ func _on_start() -> void:
 
 
 func _on_plant() -> void:
+	sending = false
 	planting = not planting and battle.is_active()
 	aiming = false
 	casting = ""
@@ -1299,6 +1439,7 @@ func _on_plant() -> void:
 
 
 func _on_ability(id: String) -> void:
+	sending = false
 	if casting == id:
 		casting = ""
 		return
@@ -1354,6 +1495,7 @@ func _on_upgrade() -> void:
 
 
 func _on_aim() -> void:
+	sending = false
 	aiming = not aiming and battle.is_aimed(selected_tree) and battle.is_active()
 	casting = ""
 	if aiming:
@@ -1380,10 +1522,15 @@ func _load_records() -> void:
 			records = d
 
 
+func _record_key(map: String) -> String:
+	return map if difficulty == "normal" else map + "_" + difficulty
+
+
 func _save_record(wave: int) -> void:
-	if tool_run or wave <= int(records.get(map_id, 0)):
+	var key := _record_key(map_id)
+	if tool_run or wave <= int(records.get(key, 0)):
 		return
-	records[map_id] = wave
+	records[key] = wave
 	var f := FileAccess.open(record_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(records))

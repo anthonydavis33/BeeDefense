@@ -22,6 +22,12 @@ var abilities: Dictionary = {}  ## player abilities: caltrops, smoke, strike
 var ability_cd: Dictionary = {}  ## ability id -> seconds left; runs down during waves only
 var colony_types: Dictionary = {}  ## colony upgrades bought with wax, shared by every hive
 var colony: Dictionary = {}  ## colony upgrade id -> levels bought
+var gift_types: Dictionary = {}  ## royal gifts: pick one of a few every few waves
+var gifts: Array = []  ## ids taken so far
+var offer: Array = []  ## ids to pick from now; empty when there's nothing to pick
+var rng := RandomNumberGenerator.new()  ## only for gift offers; seeded by data.seed
+var captain_type: Dictionary = {}
+var captain: Dictionary = {}  ## {pos, goal, cooldown, xp, level}
 var traps: Array = []  ## caltrops on the path: {dist, pos, charges, hit}; they last between waves
 var guards: Array = []  ## Guard Bees on the path: {ability, dist, pos, stamina}
 var path
@@ -98,7 +104,12 @@ func _init(data: Dictionary) -> void:
 	if castes.is_empty():
 		castes["sting"] = {"name": "Sting", "desc": "", "cost_mult": 1.0, "range": float(cfg.hive.range),
 			"damage_mult": 1.0, "rate_mult": 1.0, "air": true, "targeting": str(cfg.hive.targeting_default)}
+	gift_types = data.get("gifts", {})
+	rng.seed = int(data.get("seed", 1))
 	path = PathCurve.new(data.map.path)
+	captain_type = data.captain
+	var post: Vector2 = path.position_at(path.length * 0.5)
+	captain = {"pos": post, "goal": post, "cooldown": 0.0, "xp": 0.0, "level": 0}
 	map_size = Vector2(data.map.size[0], data.map.size[1])
 	for f in data.map.get("flowers", []):
 		flowers.append({"pos": Vector2(f[0], f[1]), "color": str(f[2])})
@@ -141,14 +152,14 @@ func stage_waves() -> int:
 
 
 func hive_cost(caste: String = "sting") -> int:
-	return roundi(float(cfg.hive.cost) * float(castes[caste].cost_mult))
+	return roundi(float(cfg.hive.cost) * float(castes[caste].cost_mult) * colony_mult("hive_cost"))
 
 
 ## Range of hive `i`'s caste, or the base sting range (used for tree coverage and auras).
 func hive_range(i: int = -1) -> float:
 	if i >= 0 and hives.has(i):
-		return float(castes[hives[i].caste].range)
-	return float(cfg.hive.range)
+		return float(castes[hives[i].caste].range) * colony_mult("range")
+	return float(cfg.hive.range) * colony_mult("range")
 
 
 func caste_of(i: int) -> Dictionary:
@@ -186,7 +197,7 @@ func max_level() -> int:
 
 
 func cell_cost() -> int:
-	return int(cfg.honeycomb.cell_cost)
+	return roundi(float(cfg.honeycomb.cell_cost) * colony_mult("cell_cost"))
 
 
 func essence_kinds() -> Array:
@@ -196,7 +207,7 @@ func essence_kinds() -> Array:
 ## Escalates with each infusion of that essence already bought.
 func infuse_cost(kind: String) -> int:
 	var base := float(cfg.honeycomb.infuse_cost.get(kind, 0))
-	return roundi(base * pow(float(cfg.honeycomb.infuse_cost_growth), int(infusions_made.get(kind, 0))))
+	return roundi(base * colony_mult("infuse_cost") * pow(float(cfg.honeycomb.infuse_cost_growth), int(infusions_made.get(kind, 0))))
 
 
 ## The wave number that comes next (the one being fought during a wave counts as current).
@@ -287,12 +298,15 @@ func hive_rate(i: int) -> float:
 		* pow(float(cfg.hive.level_rate_mult), hives[i].level) * nurse_boost(i) * colony_mult("rate")
 
 
-## 1 + everything the colony has bought for `stat`.
+## 1 + everything colony upgrades and royal gifts add to `stat` (costs and cooldowns go down).
 func colony_mult(stat: String) -> float:
 	var out := 1.0
 	for id in colony_types:
 		if colony_types[id].stat == stat:
 			out += float(colony_types[id].amount) * colony[id]
+	for id in gifts:
+		if gift_types[id].stat == stat:
+			out += float(gift_types[id].amount)
 	return out
 
 
@@ -698,6 +712,75 @@ func buy_colony(id: String) -> bool:
 	return true
 
 
+## Offer a few gifts that haven't been taken. An old offer nobody picked from is replaced.
+func _offer_gifts() -> void:
+	var pool: Array = gift_types.keys().filter(func(id): return not id in gifts)
+	offer = []
+	while offer.size() < int(cfg.gifts.choices) and not pool.is_empty():
+		offer.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+
+
+func take_gift(id: String) -> bool:
+	if not is_active() or not id in offer:
+		return false
+	offer = []
+	gifts.append(id)
+	var g: Dictionary = gift_types[id]
+	match str(g.stat):
+		"lives":
+			lives += int(g.amount)
+		"essence":
+			for k in essence:
+				essence[k] += int(g.amount)
+		"range":
+			for t in trees.size():
+				tree_coverage[t] = path.coverage(trees[t], hive_range())
+	return true
+
+
+## Send the Captain to p. Between waves it gets there at once.
+func send_captain(p: Vector2) -> bool:
+	if not is_active() or not Rect2(Vector2.ZERO, map_size).has_point(p):
+		return false
+	captain["goal"] = p
+	if state == "build":
+		captain["pos"] = p
+	return true
+
+
+func captain_damage() -> float:
+	return float(captain_type.damage) * (1.0 + float(captain_type.level_damage) * captain.level) * colony_mult("captain")
+
+
+## Xp the Captain needs for the next level, or INF at the top.
+func captain_xp_needed() -> float:
+	if captain.level >= int(captain_type.max_level):
+		return INF
+	return float(captain_type.xp_base) * pow(float(captain_type.xp_growth), captain.level)
+
+
+func _captain(dt: float) -> void:
+	captain["pos"] = captain.pos.move_toward(captain.goal, float(captain_type.speed) * dt)
+	captain["cooldown"] = maxf(0.0, captain.cooldown - dt)
+	if captain.cooldown > 0.0:
+		return
+	var target = _pick_target(captain.pos, "first", float(captain_type.range))
+	if target == null:
+		return
+	captain["cooldown"] = 1.0 / float(captain_type.rate)
+	Effects.deal(target, captain_damage(), true)
+	events.append({"kind": "captain", "from": captain.pos, "to": target.pos})
+	_remove_dead()
+
+
+func _train_captain(xp: float) -> void:
+	captain["xp"] += xp
+	while captain.xp >= captain_xp_needed():
+		captain["xp"] -= captain_xp_needed()
+		captain["level"] += 1
+		events.append({"kind": "captain_level", "level": captain.level, "pos": captain.pos})
+
+
 ## Player abilities. Caltrops go on the path and wait; smoke and the strike act at once.
 func use_ability(id: String, p: Vector2) -> bool:
 	if ability_problem(id, p) != "":
@@ -748,6 +831,8 @@ func keep_going() -> bool:
 		return false
 	endless = true
 	state = "build"
+	if wave % int(cfg.gifts.every) == 0:
+		_offer_gifts()
 	return true
 
 
@@ -857,6 +942,7 @@ func step(dt: float) -> void:
 				"target": {"type": target.type, "id": target.id, "dist": target.dist}})
 			_remove_dead()  # so no other sting this step lands on a corpse
 
+	_captain(dt)
 	_land_shells(dt)
 	_remove_dead()
 
@@ -871,7 +957,10 @@ func step(dt: float) -> void:
 		var bonus := WaveBuilder.wave_bonus(cfg.waves, wave)
 		wax += bonus
 		events.append({"kind": "wave_cleared", "wave": wave, "bonus": bonus})
+		captain["pos"] = captain.goal
 		state = "won" if (not endless and wave >= stage_waves()) else "build"
+		if state == "build" and wave % int(cfg.gifts.every) == 0:
+			_offer_gifts()
 
 
 ## Splash around `center`: up to splash_max ground enemies (other than `skip`) take
@@ -1206,7 +1295,9 @@ func _remove_dead() -> void:
 	enemies = alive
 	for e in dead:
 		var et: Dictionary = enemy_types[e.type]
-		wax += int(et.wax)
+		wax += roundi(float(et.wax) * colony_mult("kill_wax"))
+		if e.pos.distance_to(captain.pos) <= float(captain_type.xp_radius):
+			_train_captain(float(et.cost))
 		if et.essence != "":
 			essence[et.essence] += int(et.get("essence_count", 1))
 		events.append({"kind": "kill", "type": e.type, "pos": e.pos})
@@ -1233,9 +1324,14 @@ func _effect_strength(ht: Dictionary, tier: int) -> Dictionary:
 	var mult := float(cfg.honeycomb.cluster_mult) if tier >= 2 else 1.0
 	var scales := str(ht.get("tier2_scales", "dps"))
 	var dps := float(ht.get("dps", ht.get("dps_per_stack", 0.0)))
+	var duration := float(ht.duration)
+	if ht.effect in ["slow", "freeze"]:
+		duration *= colony_mult("cold")
+	else:
+		dps *= colony_mult(str(ht.effect))
 	return {
 		"dps": dps * (mult if scales == "dps" else 1.0),
-		"duration": float(ht.duration) * (mult if scales == "duration" else 1.0),
+		"duration": duration * (mult if scales == "duration" else 1.0),
 		"slow": float(ht.get("slow", 0.0)),
 	}
 

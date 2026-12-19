@@ -19,8 +19,8 @@ static func load_json(path: String) -> Variant:
 
 
 ## Returns a fresh copy each call, so callers may change values (e.g. simulator overrides).
-## `map` is a key of MAPS.
-static func load_all(map: String = "meadow") -> Dictionary:
+## `map` is a key of MAPS, `difficulty` one of difficulty.json.
+static func load_all(map: String = "meadow", difficulty: String = "normal") -> Dictionary:
 	var data := {
 		"balance": load_json(DATA_DIR + "balance.json"),
 		"enemies": load_json(DATA_DIR + "enemies.json"),
@@ -33,10 +33,18 @@ static func load_all(map: String = "meadow") -> Dictionary:
 		"colony": load_json(DATA_DIR + "colony.json"),
 		"gods": load_json(DATA_DIR + "gods.json"),
 		"abilities": load_json(DATA_DIR + "abilities.json"),
+		"gifts": load_json(DATA_DIR + "gifts.json"),
+		"captain": load_json(DATA_DIR + "captain.json"),
+		"difficulty": load_json(DATA_DIR + "difficulty.json"),
 	}
 	data.enemies = _without_notes(data.enemies)
 	# A map may replace parts of the wave setup, such as its creature mix
 	data.balance.waves.merge(data.map.get("waves", {}), true)
+	data.gifts = _without_notes(data.gifts)
+	data.difficulty = _without_notes(data.difficulty)
+	var level: Dictionary = data.difficulty[difficulty]
+	data.balance.waves.budget_base *= float(level.budget_mult)
+	data.balance.start.lives = int(level.lives)
 	return data
 
 
