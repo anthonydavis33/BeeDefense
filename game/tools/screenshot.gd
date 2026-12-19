@@ -38,7 +38,7 @@ func _process(_delta: float) -> bool:
 		return false
 	main.speed = 3
 	if b.state == "build":
-		Bot.act(b, "split+auto+plant+bomb+scout")
+		Bot.act(b, "split+auto+plant+mortar+swarm")
 		b.start_wave()
 	elif b.wave >= target_wave and b.enemies.size() >= 25:
 		main.speed = 1

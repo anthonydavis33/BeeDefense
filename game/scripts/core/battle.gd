@@ -40,6 +40,7 @@ var hives: Dictionary = {}
 var enemies: Array = []
 ## Pools and drifting clouds on the path: {id, special, dist, half, t, tick, velocity, air}
 var zones: Array = []
+var shells: Array = []  ## mortar shells in flight: {hive, pos, t}
 var spawn_queue: Array = []
 var spawn_timer := 0.0
 var spawn_interval := 1.0
@@ -132,6 +133,32 @@ func hive_range(i: int = -1) -> float:
 
 func caste_of(i: int) -> Dictionary:
 	return castes[hives[i].caste]
+
+
+func is_aimed(i: int) -> bool:
+	return hives.has(i) and castes[hives[i].caste].has("blast_radius")
+
+
+## Can hive i's mortar aim at p? It must be in range.
+func can_aim(i: int, p: Vector2) -> bool:
+	return is_aimed(i) and trees[i].distance_to(p) <= hive_range(i)
+
+
+## Default mortar aim: the path point in range whose blast covers the most path (bends).
+func default_aim(i: int) -> Vector2:
+	var c: Dictionary = castes[hives[i].caste]
+	var best := trees[i]
+	var best_cov := -1.0
+	var d := 0.0
+	while d <= path.length:
+		var p: Vector2 = path.position_at(d)
+		if trees[i].distance_to(p) <= float(c.range):
+			var cov: float = path.coverage(p, float(c.blast_radius), 0.1)
+			if cov > best_cov + 0.01:
+				best_cov = cov
+				best = p
+		d += 0.25
+	return best
 
 
 func max_level() -> int:
@@ -433,6 +460,15 @@ func build_hive(i: int, caste: String = "sting") -> bool:
 		"infusions": [],
 		"combo_cd": {},
 	}
+	if is_aimed(i):
+		hives[i]["aim"] = default_aim(i)
+	return true
+
+
+func set_aim(i: int, p: Vector2) -> bool:
+	if not can_aim(i, p):
+		return false
+	hives[i]["aim"] = p
 	return true
 
 
@@ -559,8 +595,11 @@ func step(dt: float) -> void:
 		# Fast hives may sting more than once per step; leftover time carries over so the
 		# average rate is exact, but an idle hive does not bank stings.
 		h["cooldown"] = h.cooldown - dt
+		var caste: Dictionary = castes[h.caste]
+		if caste.has("blast_radius"):
+			_fire_mortar(i)
+			continue
 		while h.cooldown <= 0.0:
-			var caste: Dictionary = castes[h.caste]
 			var target = _pick_target(trees[i], h.targeting, hive_range(i), bool(caste.air))
 			if target == null:
 				h["cooldown"] = 0.0
@@ -571,23 +610,13 @@ func step(dt: float) -> void:
 			_apply_combos(i, target)
 			var splash := float(caste.get("splash_radius", 0.0))
 			if splash > 0.0:
-				# The burst hits up to splash_max other ground enemies nearby, with honey but not
-				# specials. The cap keeps splash from scaling with crowd size, since waves grow
-				# by adding enemies.
-				var hits := 0
-				for e in enemies:
-					if hits >= int(caste.get("splash_max", 99)):
-						break
-					if not is_same(e, target) and e.hp > 0.0 and Effects.reaches(e, bool(caste.air)) \
-							and e.pos.distance_to(target.pos) <= splash:
-						Effects.deal(e, hive_damage(i) * float(caste.get("splash_mult", 1.0)), true)
-						_apply_honey(i, e)
-						hits += 1
+				_burst(i, target.pos, splash, target)
 			h["cooldown"] += 1.0 / hive_rate(i)
 			events.append({"kind": "sting", "from": trees[i], "to": target.pos, "color": h.honey.center,
 				"caste": h.caste, "splash": splash})
 			_remove_dead()  # so no other sting this step lands on a corpse
 
+	_land_shells(dt)
 	_remove_dead()
 
 	if lives <= 0:
@@ -597,10 +626,67 @@ func step(dt: float) -> void:
 
 	if spawn_queue.is_empty() and enemies.is_empty():
 		zones.clear()
+		shells.clear()
 		var bonus := WaveBuilder.wave_bonus(cfg.waves, wave)
 		wax += bonus
 		events.append({"kind": "wave_cleared", "wave": wave, "bonus": bonus})
 		state = "won" if (not endless and wave >= stage_waves()) else "build"
+
+
+## Splash around `center`: up to splash_max ground enemies (other than `skip`) take
+## splash_mult damage and the hive's honey, but not its specials. The cap keeps splash
+## from scaling with crowd size, since waves grow by adding enemies. Returns those hit.
+func _burst(i: int, center: Vector2, radius: float, skip) -> Array:
+	var caste: Dictionary = castes[hives[i].caste]
+	var hit: Array = []
+	for e in enemies:
+		if hit.size() >= int(caste.get("splash_max", 99)):
+			break
+		if (skip != null and is_same(e, skip)) or e.hp <= 0.0 or not Effects.reaches(e, bool(caste.air)):
+			continue
+		if e.pos.distance_to(center) <= radius:
+			Effects.deal(e, hive_damage(i) * float(caste.get("splash_mult", 1.0)), true)
+			_apply_honey(i, e)
+			hit.append(e)
+	return hit
+
+
+## A mortar fires at its aim point whenever a ground enemy is in or near the blast,
+## and the shell lands flight_seconds later on whoever is there by then.
+func _fire_mortar(i: int) -> void:
+	var h: Dictionary = hives[i]
+	var c: Dictionary = castes[h.caste]
+	if h.cooldown > 0.0:
+		return
+	var watch := float(c.blast_radius) + 2.0
+	for e in enemies:
+		if Effects.reaches(e, bool(c.air)) and e.pos.distance_to(h.aim) <= watch:
+			shells.append({"hive": i, "pos": h.aim, "t": float(c.flight_seconds)})
+			h["cooldown"] += 1.0 / hive_rate(i)
+			events.append({"kind": "sting", "from": trees[i], "to": h.aim, "color": h.honey.center,
+				"caste": h.caste, "splash": float(c.blast_radius), "flight": float(c.flight_seconds)})
+			return
+	h["cooldown"] = 0.0
+
+
+func _land_shells(dt: float) -> void:
+	var flying: Array = []
+	for s in shells:
+		s["t"] -= dt
+		if s.t > 0.0:
+			flying.append(s)
+			continue
+		var i: int = s.hive
+		if not hives.has(i):
+			continue  # hive sold while the shell was in the air
+		var hit := _burst(i, s.pos, float(castes[hives[i].caste].blast_radius), null)
+		if not hit.is_empty():
+			# Specials and combos trigger once per shell, on the first enemy hit
+			_apply_specials(i, hit[0])
+			_apply_combos(i, hit[0])
+		events.append({"kind": "shell", "pos": s.pos, "radius": float(castes[hives[i].caste].blast_radius),
+			"color": hives[i].honey.center})
+	shells = flying
 
 
 func _forage(dt: float) -> void:

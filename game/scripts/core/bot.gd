@@ -16,6 +16,8 @@
 ## path than any free tree. Flags combine: "split+auto+plant".
 ## Caste flags: "+bomb" makes every second hive a Bomb hive; "+scout" makes every third
 ## hive a Scout hive, on the worst free tree (a Scout's reach doesn't depend on its tree).
+## "+mortar" makes every third hive (the 2nd, 5th...) a Mortar aimed at the best bend in
+## reach; "+swarm" makes every second hive a Swarm hive. Precedence: scout, mortar, bomb, swarm.
 extends RefCounted
 
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
@@ -25,8 +27,9 @@ const STRATEGIES: Array[String] = [
 	"dominant+auto", "split+auto", "split+Fang", "split+Shell", "split+Wing", "split+auto+plant",
 	"plain+bomb", "plain+scout", "split+bomb", "split+scout", "split+auto+bomb+scout",
 	"split+auto+plant+bomb+scout",
+	"plain+mortar", "plain+swarm", "split+mortar", "split+swarm", "split+auto+plant+mortar+swarm",
 ]
-const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout"]
+const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
 const PLANT_MARGIN := 2.0
 ## Fill order: center first, then a connected arc, so clusters grow from the center.
@@ -44,8 +47,12 @@ static func next_caste(b, parts: Array) -> String:
 	var n: int = b.hives.size()
 	if "scout" in parts and n % 3 == 2:
 		return "scout"
+	if "mortar" in parts and n % 3 == 1:
+		return "mortar"
 	if "bomb" in parts and n % 2 == 1:
 		return "bomb"
+	if "swarm" in parts and n % 2 == 1:
+		return "swarm"
 	return "sting"
 
 

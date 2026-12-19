@@ -36,8 +36,8 @@ Two rules from the design doc still apply to everything below:
 | Ice that freezes | Element | New **frost honey** (a fourth color, e.g. white or blue flowers) that freezes solid; purple stays the slow | New |
 | Tack-generator-style track items | Player ability | **Wax caltrops**: drop sticky stingers onto the path; each pops a few enemies, then is spent | New |
 | Sniper across the map | Delivery | **Scout hive**: one heavy sting at any range, slow to reload | **Built** |
-| Mortar you aim | Delivery | **Mortar hive**: you set a target point; it shells that spot on a timer | New |
-| Fast attack speed | Delivery | **Swarm hive**: many weak stings very fast; best against crowds of small enemies | New |
+| Mortar you aim | Delivery | **Mortar hive**: you set a target point; it shells that spot on a timer | **Built** |
+| Fast attack speed | Delivery | **Swarm hive**: many weak stings very fast; best against crowds of small enemies | **Built** |
 
 ### Delivery types (hive castes)
 

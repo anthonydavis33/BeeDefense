@@ -32,5 +32,29 @@
     "rate_mult": 0.33,
     "air": true,
     "targeting": "strongest"
+  },
+  "mortar": {
+    "name": "Mortar",
+    "desc": "Shells a spot you choose (Aim). Each shell lands after a short flight and hits ground enemies in the blast. Can't hit flyers or follow enemies.",
+    "cost_mult": 1.4,
+    "range": 7.0,
+    "damage_mult": 1.3,
+    "rate_mult": 0.4,
+    "blast_radius": 1.0,
+    "splash_mult": 1.0,
+    "splash_max": 5,
+    "flight_seconds": 0.8,
+    "air": false,
+    "targeting": "first"
+  },
+  "swarm": {
+    "name": "Swarm",
+    "desc": "Many weak stings, very fast. Spreads honey effects quickly; armor blocks most of each sting.",
+    "cost_mult": 1.2,
+    "range": 3.0,
+    "damage_mult": 0.4,
+    "rate_mult": 3.0,
+    "air": true,
+    "targeting": "first"
   }
 }

@@ -69,6 +69,9 @@ var hover_cell := -1
 var planting := false
 var plant_hover := Vector2(-1, -1)
 var btn_plant: Button
+## Aim mode: click the map to set the selected Mortar hive's target spot
+var aiming := false
+var btn_aim: Button
 var combo_rings: Array = []  ## {pos, t, color}
 
 
@@ -101,10 +104,14 @@ func _process(delta: float) -> void:
 			"sting":
 				var col: Color = COL_STING if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				var caste: String = ev.get("caste", "sting")
-				flashes.append({"from": ev.from, "to": ev.to, "t": 0.3 if caste == "bomb" else 0.12, "max_t": 0.3 if caste == "bomb" else 0.12,
+				var ft: float = float(ev.get("flight", 0.3 if caste == "bomb" else 0.12))
+				flashes.append({"from": ev.from, "to": ev.to, "t": ft, "max_t": ft,
 					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0))})
 			"wave_cleared":
 				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
+			"shell":
+				var sc: Color = COL_WAX_BALL if ev.color == "" else Color(battle.honey_types[ev.color].color)
+				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": sc, "r": float(ev.radius)})
 			"combo":
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COMBO_COLORS.get(ev.combo, Color.WHITE),
 					"r": float(battle.combos[ev.combo].get("radius", 0.5))})
@@ -129,6 +136,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		hover_tree = _tree_at(get_global_mouse_position())
 		plant_hover = (get_global_mouse_position() - ORIGIN) / unit
 	elif event is InputEventMouseButton and event.pressed:
+		if aiming:
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				if battle.set_aim(selected_tree, plant_hover):
+					aiming = false
+					_say("Mortar aimed")
+				else:
+					_say("Out of this mortar's range")
+			else:
+				aiming = false
+			return
 		if planting:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				var problem: String = battle.plant_problem(plant_hover)
@@ -167,9 +184,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					_new_battle()
 			KEY_T:
 				_on_plant()
+			KEY_A:
+				_on_aim()
 			KEY_ESCAPE:
 				selected_tree = -1
 				planting = false
+				aiming = false
 
 
 func _tree_at(px: Vector2) -> int:
@@ -290,6 +310,14 @@ func _draw() -> void:
 			"scout":
 				draw_line(a, b, Color(1, 1, 1, 0.85), 1.0)
 				draw_circle(b, 3.0, f.color)
+			"mortar":
+				# A high shell on its way to the aim point
+				var k: float = 1.0 - f.t / f.max_t
+				var shell := a.lerp(b, k) - Vector2(0, sin(k * PI) * unit * 2.0)
+				draw_circle(shell, 4.5, Color("#3a2a1a"))
+				draw_circle(shell, 2.5, f.color if f.color != COL_STING else COL_WAX_BALL)
+			"swarm":
+				draw_line(a, b, f.color, 1.0)
 			_:
 				draw_line(a, b, f.color, 2.0)
 
@@ -298,8 +326,30 @@ func _draw() -> void:
 		col.a = clampf(r.t / 0.35, 0.0, 1.0)
 		draw_arc(_to_px(r.pos), maxf(r.r, 0.3) * unit, 0, TAU, 32, col, 3.0)
 
+	# Mortar aim points: a crosshair and the blast area
+	for i in battle.hives:
+		if battle.is_aimed(i):
+			var col := Color(1, 0.85, 0.4, 0.9 if i == selected_tree else 0.45)
+			_draw_crosshair(battle.hives[i].aim, float(battle.caste_of(i).blast_radius), col)
+
 	if planting:
 		_draw_plant_ghost()
+	if aiming and battle.is_aimed(selected_tree):
+		var ok: bool = battle.can_aim(selected_tree, plant_hover)
+		var c := _to_px(battle.trees[selected_tree])
+		draw_arc(c, battle.hive_range(selected_tree) * unit, 0, TAU, 64, Color(1, 0.85, 0.4, 0.6), 1.5)
+		_draw_crosshair(plant_hover, float(battle.caste_of(selected_tree).blast_radius),
+			Color(0.6, 1, 0.6) if ok else Color(1, 0.4, 0.4))
+
+
+func _draw_crosshair(u: Vector2, radius: float, col: Color) -> void:
+	var c := _to_px(u)
+	var fill := col
+	fill.a *= 0.15
+	draw_circle(c, radius * unit, fill)
+	draw_arc(c, radius * unit, 0, TAU, 32, col, 1.5)
+	draw_line(c - Vector2(8, 0), c + Vector2(8, 0), col, 1.5)
+	draw_line(c - Vector2(0, 8), c + Vector2(0, 8), col, 1.5)
 
 
 func _draw_plant_ghost() -> void:
@@ -371,6 +421,16 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 			draw_arc(sc, unit * 0.1, 0, TAU, 16, Color.WHITE, 1.5)
 			draw_line(sc - Vector2(unit * 0.16, 0), sc + Vector2(unit * 0.16, 0), Color.WHITE, 1.0)
 			draw_line(sc - Vector2(0, unit * 0.16), sc + Vector2(0, unit * 0.16), Color.WHITE, 1.0)
+		"mortar":
+			var mc := c + Vector2(unit * 0.42, -unit * 0.3)
+			draw_line(mc + Vector2(-4, 5), mc + Vector2(4, -6), Color("#3a2a1a"), 6.0)
+			draw_circle(mc + Vector2(-4, 6), 4.0, Color("#3a2a1a"))
+		"swarm":
+			var wc := c + Vector2(unit * 0.42, -unit * 0.3)
+			for k in 3:
+				var bp := wc + Vector2(cos(TAU * k / 3.0), sin(TAU * k / 3.0)) * 5.0
+				draw_circle(bp, 2.8, Color("#ffd84a"))
+				draw_circle(bp, 1.2, Color.BLACK)
 	for k in int(h.level):
 		draw_circle(c + Vector2((k - (battle.max_level() - 1) / 2.0) * 7.0, unit * 0.62), 2.5, Color.WHITE)
 	# Infused specials: essence initial in the special's honey color, above the hive
@@ -446,6 +506,10 @@ func _build_ui() -> void:
 	btn_build = build_buttons["sting"]
 	btn_upgrade = _button("Upgrade", _on_upgrade)
 	bottom.add_child(btn_upgrade)
+	btn_aim = _button("Aim", _on_aim)
+	btn_aim.toggle_mode = true
+	btn_aim.tooltip_text = "Click the map to choose where this Mortar shells (A)"
+	bottom.add_child(btn_aim)
 	btn_sell = _button("Sell", _on_sell)
 	bottom.add_child(btn_sell)
 	opt_target = OptionButton.new()
@@ -694,11 +758,14 @@ func _refresh_selection() -> void:
 		b.visible = false
 	btn_upgrade.visible = false
 	btn_sell.visible = false
+	btn_aim.visible = false
 	opt_target.visible = false
 	honey_panel.visible = i >= 0 and battle.hives.has(i)
 	if i < 0:
-		lbl_selection.text = "Click a tree to build a hive: Sting %d, Bomb %d, Scout %d wax. Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant." % [
-			battle.hive_cost("sting"), battle.hive_cost("bomb"), battle.hive_cost("scout")]
+		var costs := []
+		for caste in battle.castes:
+			costs.append("%s %d" % [battle.castes[caste].name, battle.hive_cost(caste)])
+		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar." % ", ".join(costs)
 		return
 	var cover: float = battle.tree_coverage[i]
 	if not battle.hives.has(i) and not battle.is_tree_ready(i):
@@ -715,6 +782,8 @@ func _refresh_selection() -> void:
 		return
 	var h: Dictionary = battle.hives[i]
 	cover = battle.path.coverage(battle.trees[i], battle.hive_range(i))
+	if battle.is_aimed(i):
+		cover = battle.path.coverage(h.aim, float(battle.caste_of(i).blast_radius), 0.1)
 	var next_rate := ""
 	if h.level < battle.max_level():
 		next_rate = " (next level: %.2f/s)" % (battle.hive_rate(i) * float(data.balance.hive.level_rate_mult))
@@ -722,6 +791,8 @@ func _refresh_selection() -> void:
 		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(i), cover]
 	btn_upgrade.visible = true
 	btn_sell.visible = true
+	btn_aim.visible = battle.is_aimed(i)
+	btn_aim.set_pressed_no_signal(aiming)
 	opt_target.visible = true
 	var uc: int = battle.upgrade_cost(i)
 	btn_upgrade.text = "Upgrade (%d)" % uc if uc >= 0 else "Max level"
@@ -788,6 +859,13 @@ func _on_build(caste: String = "sting") -> void:
 func _on_upgrade() -> void:
 	if selected_tree >= 0 and battle.hives.has(selected_tree) and not battle.upgrade(selected_tree):
 		_say("Can't upgrade")
+
+
+func _on_aim() -> void:
+	aiming = not aiming and battle.is_aimed(selected_tree) and battle.is_active()
+	if aiming:
+		planting = false
+		_say("Click a spot in range to shell; right-click cancels")
 
 
 func _on_sell() -> void:
