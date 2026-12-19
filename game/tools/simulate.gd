@@ -7,6 +7,7 @@
 ##   --sweep=1.10,1.12,1.15 run once per growth value
 ##   --waves=60             stop after this many waves
 ##   --strategy=dominant    honey strategy from bot.gd, a comma list, or "all"
+##   --map=orchard          a map from GameData.MAPS (default meadow)
 ##   --verbose              print a row per wave
 ##   --set=hive.range=4     override a balance value (dotted path); repeatable.
 ##                          Prefix another data file to reach it: --set=honey.purple.slow=0
@@ -59,7 +60,7 @@ func _initialize() -> void:
 
 
 func _load(opts: Dictionary, growth) -> Dictionary:
-	var data := GameData.load_all()
+	var data := GameData.load_all(str(opts.get("map", "meadow")))
 	for kv in opts.get("set", []):
 		var parts: PackedStringArray = str(kv).split("=")
 		var keys := parts[0].split(".")
@@ -137,6 +138,11 @@ func _notes(b, combo_counts: Dictionary, hidden_leaks: int) -> String:
 		specials += b.infusions_made[k]
 	if specials > 0:
 		parts.append("%d specials" % specials)
+	var bought := 0
+	for k in b.colony:
+		bought += b.colony[k]
+	if bought > 0:
+		parts.append("%d colony upgrades" % bought)
 	if hidden_leaks > 0:
 		parts.append("%d hidden leaks" % hidden_leaks)
 	return ", ".join(parts)

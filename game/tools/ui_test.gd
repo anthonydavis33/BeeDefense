@@ -151,6 +151,14 @@ func _process(_delta: float) -> bool:
 			_key(KEY_R)
 		24:
 			_check("R restarts", b != main.battle or main.battle.wave == 0)
+			b.wax = 1000
+		25:
+			_check("the colony panel shows with no hive selected", main.colony_panel.visible and not main.honey_panel.visible)
+			_click_control(main.colony_buttons["brood"])
+			_check("a colony upgrade is bought", b.colony.brood == 1 and b.wax < 1000)
+			_click_control(main.map_buttons["orchard"])
+		26:
+			_check("the map button changes map", main.battle.path.length > 50.0 and main.battle.colony.brood == 0)
 			_check_log()
 			print("UI OK" if failures == 0 else "UI FAIL: %d" % failures)
 			quit(0 if failures == 0 else 1)
@@ -168,7 +176,7 @@ func _check_log() -> void:
 			if not seen.has(d.event):
 				seen[d.event] = []
 			seen[d.event].append(d)
-	var want := {"session_start": 1, "game_start": 2, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
+	var want := {"session_start": 1, "game_start": 3, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
 		"paint": 7, "infuse": 1, "upgrade": 1, "ability": 1, "wave_start": 1, "wave_end": 2, "game_end": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()

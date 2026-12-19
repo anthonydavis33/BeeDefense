@@ -49,6 +49,7 @@ def report(game):
     for w in of("wave_end"):
         triggers.update(w["combo_triggers"])
 
+    print(f"  Map: {game[0].get('map', 'meadow')}")
     print(f"  Result: {end[0]['result'] if end else 'stopped early'}, reached wave {last_wave}, {minutes:.0f} min")
     print(f"  Hives built: {counts(Counter(e['caste'] for e in of('build')))}"
           f"; {len(of('upgrade'))} upgrades, {len(of('sell'))} sold")
@@ -61,6 +62,7 @@ def report(game):
           f"; Mortars re-aimed: {len(of('aim'))}; help opened: {len(of('help_open'))}")
     gods = ", ".join(f"{g['god']} (wave {int(g['wave'])})" for g in of("god")) or "none"
     print(f"  Abilities used: {counts(Counter(e['ability'] for e in of('ability')))}; Bee Gods: {gods}")
+    print(f"  Colony upgrades: {counts(Counter(e['upgrade'] for e in of('colony')))}")
     for w in of("wave_end"):
         if w["leaks"]:
             print(f"    Wave {int(w['wave'])}: {counts(Counter(w['leaks']))} got through, {int(w['lives'])} lives left")

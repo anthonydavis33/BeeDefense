@@ -173,6 +173,23 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 
 **Player abilities:** free, unlocked by wave, with cooldowns that only run during waves. Caltrops (wave 2) hit the next 12 ground enemies to cross them, Smoke (wave 5) turns up to 15 enemies around for 2.5 s, and Swarm Strike (wave 8) deals 60 damage to up to 12 enemies.
 
+**Colony upgrades:** the late-game use for wax. Every level costs more than the last. In the simulator they take a plain honey build from wave 20 to 25, but don't push the strongest builds past 30.
+
+| Upgrade | Per level | Levels | First price |
+| --- | --- | --- | --- |
+| Bigger brood | Every hive attacks 6% faster | 5 | 400 |
+| Sharper stings | 10% more sting damage | 5 | 300 |
+| Strong foragers | 25% more pollen per trip | 4 | 200 |
+| Swarm drills | Abilities recharge 10% sooner | 4 | 250 |
+| Royal jelly | 2 more lives | No limit | 300 |
+
+**Maps:** players pick one before the first wave.
+
+| Map | Path | What's different |
+| --- | --- | --- |
+| Meadow | 40 units, one S-bend | The original |
+| Orchard | 56 units, spiraling inward | Middle trees cover two or three stretches of path, but most flowers grow around the outside. Waves are 1.4 times the size |
+
 **What tuning showed:** fused pools never lost until each pool was capped at 15 enemies per tick, the same lesson as Bomb splash. Hornet Raiders needed a cap too, because a crowd of them could keep one hive stopped forever.
 
 ## Build plan and open questions
@@ -225,6 +242,6 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 - [ ] Can hexes be rearranged during a paused wave, or only between waves? *Greybox: any time, including while paused (`honeycomb.paint_during_wave`). Clearing a cell refunds nothing.*
 - [x] Do essences come from every kill, or as drops you collect? *Decided: every kill, balanced by escalating infusion costs, which are easier to tune than random drops.*
 - [ ] Are player abilities best unlocked by wave? *Greybox: yes, and free to use.*
-- [ ] What should wax buy late in a stage? The bot finishes with thousands unspent.
+- [x] What should wax buy late in a stage? *Built: colony upgrades. Playtests should check that they feel worth buying.*
 - [ ] How long is one stage: 20, 30 or 40 waves?
 - [ ] Which platform comes first, PC or mobile?

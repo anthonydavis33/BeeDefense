@@ -20,6 +20,8 @@ var castes: Dictionary = {}  ## hive castes (sting, bomb, scout...), picked at b
 var gods: Dictionary = {}  ## center honey color -> the Bee God it crowns
 var abilities: Dictionary = {}  ## player abilities: caltrops, smoke, strike
 var ability_cd: Dictionary = {}  ## ability id -> seconds left; runs down during waves only
+var colony_types: Dictionary = {}  ## colony upgrades bought with wax, shared by every hive
+var colony: Dictionary = {}  ## colony upgrade id -> levels bought
 var traps: Array = []  ## caltrops on the path: {dist, pos, charges, hit}; they last between waves
 var path
 var map_size := Vector2.ZERO
@@ -66,7 +68,8 @@ var _next_zone := 0
 
 
 func _init(data: Dictionary) -> void:
-	cfg = data.balance
+	cfg = data.balance.duplicate(true)
+	cfg.waves.budget_base = float(cfg.waves.budget_base) * float(data.map.get("budget_mult", 1.0))
 	enemy_types = data.enemies
 	honey_types = data.honey
 	trait_types = data.get("traits", {})
@@ -76,6 +79,10 @@ func _init(data: Dictionary) -> void:
 	for k in data.get("combos", {}):
 		if not str(k).begins_with("_"):
 			combos[k] = data.combos[k]
+	for k in data.get("colony", {}):
+		if not str(k).begins_with("_"):
+			colony_types[k] = data.colony[k]
+			colony[k] = 0
 	for k in data.get("gods", {}):
 		if not str(k).begins_with("_"):
 			gods[k] = data.gods[k]
@@ -269,14 +276,36 @@ func sell_value(i: int) -> int:
 func hive_damage(i: int) -> float:
 	var h: Dictionary = hives[i]
 	var cell_mult := 1.0 + float(cfg.honeycomb.power_per_cell) * int(h.honey.filled)
-	return float(cfg.hive.damage) * float(castes[h.caste].damage_mult) * cell_mult
+	return float(cfg.hive.damage) * float(castes[h.caste].damage_mult) * cell_mult * colony_mult("damage")
 
 
 ## Stings per second. Levels raise the rate, not the damage: late waves are limited by
 ## how many enemies a hive can sting, and extra damage per sting is mostly overkill.
 func hive_rate(i: int) -> float:
 	return float(cfg.hive.attacks_per_second) * float(castes[hives[i].caste].rate_mult) \
-		* pow(float(cfg.hive.level_rate_mult), hives[i].level) * nurse_boost(i)
+		* pow(float(cfg.hive.level_rate_mult), hives[i].level) * nurse_boost(i) * colony_mult("rate")
+
+
+## 1 + everything the colony has bought for `stat`.
+func colony_mult(stat: String) -> float:
+	var out := 1.0
+	for id in colony_types:
+		if colony_types[id].stat == stat:
+			out += float(colony_types[id].amount) * colony[id]
+	return out
+
+
+## Wax for the next level of a colony upgrade, or -1 if it's finished.
+func colony_cost(id: String) -> int:
+	var c: Dictionary = colony_types[id]
+	if int(c.max_level) > 0 and colony[id] >= int(c.max_level):
+		return -1
+	return roundi(float(c.cost) * pow(float(c.growth), colony[id]))
+
+
+func can_buy_colony(id: String) -> bool:
+	var cost := colony_cost(id)
+	return is_active() and cost >= 0 and wax >= cost
 
 
 ## Rate multiplier from Nurse hives near hive i. Only the strongest counts, and Nurses
@@ -317,6 +346,10 @@ func hive_dps(i: int) -> float:
 	return hive_damage(i) * hive_rate(i)
 
 
+func pollen_per_trip() -> float:
+	return float(cfg.forage.pollen_per_trip) * colony_mult("forage")
+
+
 ## Seconds for one worker round trip to a flower `dist` away, including gathering.
 func trip_seconds(dist: float) -> float:
 	return 2.0 * dist / float(cfg.forage.worker_speed) + float(cfg.forage.gather_seconds)
@@ -327,7 +360,7 @@ func pollen_rates(tree: int) -> Dictionary:
 	var out: Dictionary = {}
 	for link in tree_links[tree]:
 		var color: String = flowers[link.flower].color
-		out[color] = out.get(color, 0.0) + float(cfg.forage.pollen_per_trip) / trip_seconds(link.dist)
+		out[color] = out.get(color, 0.0) + pollen_per_trip() / trip_seconds(link.dist)
 	return out
 
 
@@ -652,12 +685,22 @@ func infuse(i: int, cell: int, kind: String) -> bool:
 	return true
 
 
+func buy_colony(id: String) -> bool:
+	if not can_buy_colony(id):
+		return false
+	wax -= colony_cost(id)
+	colony[id] += 1
+	if colony_types[id].stat == "lives":
+		lives += int(colony_types[id].amount)
+	return true
+
+
 ## Player abilities. Caltrops go on the path and wait; smoke and the strike act at once.
 func use_ability(id: String, p: Vector2) -> bool:
 	if ability_problem(id, p) != "":
 		return false
 	var a: Dictionary = abilities[id]
-	ability_cd[id] = float(a.cooldown)
+	ability_cd[id] = float(a.cooldown) * colony_mult("cooldown")
 	match str(a.kind):
 		"trap":
 			var d: float = path.nearest_dist(p)
@@ -987,7 +1030,7 @@ func _land_shells(dt: float) -> void:
 
 
 func _forage(dt: float) -> void:
-	var per_trip := float(cfg.forage.pollen_per_trip)
+	var per_trip := pollen_per_trip()
 	for i in hives:
 		var h: Dictionary = hives[i]
 		for link in h.links:

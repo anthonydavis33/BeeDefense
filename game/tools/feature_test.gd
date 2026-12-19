@@ -14,7 +14,7 @@ var failures := 0
 
 func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
-			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities"]:
+			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps"]:
 		call(test)
 	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -318,3 +318,44 @@ func _test_abilities() -> void:
 	var moth := _add(b, "badger", 20.0, ["flying"])
 	b.use_ability("strike", moth.pos)
 	_check("strike hits flyers", moth.hp < moth.max_hp)
+
+
+func _test_colony() -> void:
+	var b = _battle()
+	_hive(b, 0, "sting", [])
+	var before := {"rate": b.hive_rate(0), "damage": b.hive_damage(0), "forage": b.pollen_per_trip()}
+	var lives: int = b.lives
+	for id in b.colony_types:
+		var cost: int = b.colony_cost(id)
+		var wax: int = b.wax
+		_check("buy " + id, b.buy_colony(id) and b.wax == wax - cost)
+		_check(id + " costs more next time", b.colony_cost(id) > cost)
+	_check("brood speeds hives up", b.hive_rate(0) > before.rate)
+	_check("stingers add damage", b.hive_damage(0) > before.damage)
+	_check("foragers carry more", b.pollen_per_trip() > before.forage)
+	_check("jelly adds lives", b.lives > lives)
+	b.use_ability("caltrops", b.path.position_at(5.0))
+	_check("drills shorten cooldowns", b.ability_cd.caltrops < float(b.abilities.caltrops.cooldown))
+	for k in 20:
+		b.buy_colony("brood")
+	_check("power upgrades have a limit", b.colony.brood == int(b.colony_types.brood.max_level) and b.colony_cost("brood") == -1)
+	b.wax = 0
+	_check("can't buy without wax", not b.buy_colony("jelly"))
+
+
+func _test_maps() -> void:
+	for id in GameData.MAPS:
+		var b = Battle.new(GameData.load_all(id))
+		var size: Vector2 = b.map_size
+		for t in b.trees.size():
+			var p: Vector2 = b.trees[t]
+			var name := "%s tree %d" % [id, t]
+			_check(name + " is on the map, off the path", Rect2(0.3, 0.3, size.x - 0.6, size.y - 0.6).has_point(p) and b.path.distance_to(p) >= 0.85)
+			_check(name + " covers some path", b.tree_coverage[t] >= 2.5)
+			_check(name + " can forage two colors", b.pollen_rates(t).size() >= 2)
+			for u in t:
+				_check(name + " has room", p.distance_to(b.trees[u]) >= 1.4)
+		for f in b.flowers:
+			_check("%s flower %s is off the path" % [id, f.pos], b.path.distance_to(f.pos) >= 0.75)
+			for p in b.trees:
+				_check("%s flower %s isn't in a tree" % [id, f.pos], p.distance_to(f.pos) >= 0.8)

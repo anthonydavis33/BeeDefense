@@ -22,6 +22,7 @@
 ## "+mortar" makes every third hive (the 2nd, 5th...) a Mortar aimed at the best bend in
 ## reach; "+swarm", "+burst" and "+lance" make every second hive that caste; "+nurse" makes
 ## the third hive a Nurse. Precedence: scout, nurse, mortar, bomb, swarm, burst, lance.
+## "+colony" buys the cheapest colony upgrade once no hive or level is left to buy.
 ## "+ability" uses the player abilities during waves (act_wave).
 ##
 ## Every strategy except "plain" answers stealth: if it is coming and the bot has no Scout
@@ -37,9 +38,9 @@ const STRATEGIES: Array[String] = [
 	"split+auto+plant+bomb+scout",
 	"plain+mortar", "plain+swarm", "split+mortar", "split+swarm", "split+auto+plant+mortar+swarm",
 	"blue", "plain+burst", "split+burst", "plain+lance", "split+lance", "split+nurse", "plain+ability",
-	"split+auto+ability", "split+auto+plant+mortar+lance+nurse+ability",
+	"plain+colony", "split+colony", "split+auto+colony", "split+auto+plant+colony", "split+auto+ability", "split+auto+plant+mortar+lance+nurse+ability",
 ]
-const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "nurse", "ability"]
+const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "nurse", "ability", "colony"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
 const PLANT_MARGIN := 2.0
 
@@ -102,6 +103,8 @@ static func act(b, strategy: String = "plain") -> void:
 			if c >= 0 and c < cost:
 				cost = c
 				cheapest = i
+		if cheapest < 0 and "colony" in parts and buy_colony(b):
+			continue
 		if cheapest < 0 or not b.upgrade(cheapest):
 			break
 	paint(b, parts[0])
@@ -110,6 +113,15 @@ static func act(b, strategy: String = "plain") -> void:
 	for p in parts.slice(1):
 		if not p in NON_ESSENCE_FLAGS:
 			infuse(b, p)
+
+
+static func buy_colony(b) -> bool:
+	var pick := ""
+	for id in b.colony_types:
+		var cost: int = b.colony_cost(id)
+		if cost >= 0 and (pick == "" or cost < b.colony_cost(pick)):
+			pick = id
+	return pick != "" and b.buy_colony(pick)
 
 
 ## Called a few times a second during a wave: spends abilities the way a careful player might.

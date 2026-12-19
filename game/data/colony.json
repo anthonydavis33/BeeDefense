@@ -1,0 +1,8 @@
+{
+  "_note": "Colony upgrades, bought with wax and shared by every hive. Cost is cost x growth^(levels bought). `stat` is what battle.gd scales by 1 + amount x level; max_level 0 means no limit. Keep limits on anything that adds power, or late wax wins forever.",
+  "brood":    { "name": "Bigger brood",  "stat": "rate",     "amount": 0.06, "max_level": 5, "cost": 400, "growth": 1.5, "desc": "Every hive attacks 6% faster" },
+  "stingers": { "name": "Sharper stings", "stat": "damage",  "amount": 0.10, "max_level": 5, "cost": 300, "growth": 1.5, "desc": "Every sting does 10% more damage" },
+  "foragers": { "name": "Strong foragers", "stat": "forage", "amount": 0.25, "max_level": 4, "cost": 200, "growth": 1.5, "desc": "Workers carry 25% more pollen" },
+  "drills":   { "name": "Swarm drills",  "stat": "cooldown", "amount": -0.10, "max_level": 4, "cost": 250, "growth": 1.5, "desc": "Your abilities recharge 10% sooner" },
+  "jelly":    { "name": "Royal jelly",   "stat": "lives",    "amount": 2, "max_level": 0, "cost": 300, "growth": 1.6, "desc": "Gain 2 lives" }
+}

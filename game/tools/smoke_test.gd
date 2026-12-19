@@ -7,6 +7,7 @@ const Bot = preload("res://scripts/core/bot.gd")
 
 var main: Node
 var frames := 0
+var map := "meadow"  ## pass -- --map=orchard for the other map
 var max_waves := 5  ## pass -- --waves=99 to play the whole stage
 
 
@@ -14,8 +15,11 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--waves="):
 			max_waves = int(a.substr(8))
+		elif a.begins_with("--map="):
+			map = a.substr(6)
 	main = load("res://scenes/main.tscn").instantiate()
 	main.tool_run = true
+	main.map_id = map
 	root.add_child(main)
 
 
@@ -32,7 +36,7 @@ func _process(_delta: float) -> bool:
 		quit(0 if b.state == "won" else 1)
 		return true
 	if b.state == "build":
-		Bot.act(b, "split+auto+plant+mortar+lance+nurse+ability")
+		Bot.act(b, "split+auto+plant+mortar+lance+nurse+ability+colony")
 		main.selected_tree = b.hives.keys()[0] if not b.hives.is_empty() else 0
 		if b.wave >= max_waves:
 			print("SMOKE OK: %d waves, lives %d, wax %d, frames %d" % [b.wave, b.lives, b.wax, frames])

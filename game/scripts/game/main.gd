@@ -62,6 +62,12 @@ var opt_target: OptionButton
 ## Honeycomb panel (shown when a hive is selected)
 const HEX_R := 20.0
 var honey_panel: PanelContainer
+## Colony upgrades and the map choice (shown when no hive is selected)
+var colony_panel: PanelContainer
+var colony_buttons: Dictionary = {}
+var map_row: HBoxContainer
+var map_buttons: Dictionary = {}
+var map_id := "meadow"
 var hex_ctl: Control
 var lbl_pollen: Label
 var lbl_attack: Label
@@ -95,7 +101,7 @@ var end_logged := false
 
 
 func _ready() -> void:
-	data = GameData.load_all()
+	data = GameData.load_all(map_id)
 	unit = float(data.map.unit_px)
 	_build_ui()
 	if not tool_run:
@@ -108,7 +114,7 @@ func _ready() -> void:
 
 
 func _new_battle() -> void:
-	battle = Battle.new(GameData.load_all())
+	battle = Battle.new(GameData.load_all(map_id))
 	selected_tree = -1
 	paused = false
 	accum = 0.0
@@ -120,7 +126,7 @@ func _new_battle() -> void:
 	wave_combos.clear()
 	wave_leaks.clear()
 	end_logged = false
-	_log("game_start", {"lives": battle.lives, "wax": battle.wax})
+	_log("game_start", {"map": map_id, "lives": battle.lives, "wax": battle.wax})
 
 
 func _process(delta: float) -> void:
@@ -802,7 +808,43 @@ func _build_ui() -> void:
 	bottom.add_child(opt_target)
 
 	_build_honey_panel(layer)
+	_build_colony_panel(layer)
 	ui_layer = layer
+
+
+func _build_colony_panel(layer: CanvasLayer) -> void:
+	colony_panel = PanelContainer.new()
+	colony_panel.position = Vector2(1176, 100)
+	colony_panel.custom_minimum_size = Vector2(408, 0)
+	layer.add_child(colony_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	colony_panel.add_child(box)
+
+	map_row = HBoxContainer.new()
+	box.add_child(map_row)
+	var map_lbl := _label(14)
+	map_lbl.text = "Map:"
+	map_row.add_child(map_lbl)
+	for id in GameData.MAPS:
+		var b := _button(str(id).capitalize(), _on_map.bind(id))
+		b.toggle_mode = true
+		map_buttons[id] = b
+		map_row.add_child(b)
+
+	var title := _label(14)
+	title.text = "Colony: spend wax to help every hive"
+	box.add_child(title)
+	for id in data.colony:
+		if str(id).begins_with("_"):
+			continue
+		var b := _button("", _on_colony.bind(id))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		box.add_child(b)
+		colony_buttons[id] = b
+		var desc := _label(12)
+		desc.text = "    " + data.colony[id].desc
+		box.add_child(desc)
 
 
 func _build_honey_panel(layer: CanvasLayer) -> void:
@@ -814,7 +856,7 @@ func _build_honey_panel(layer: CanvasLayer) -> void:
 	honey_panel.add_child(box)
 
 	var title := _label(14)
-	title.text = "Honeycomb (right-click clears a cell)"
+	title.text = "Honeycomb (right-click clears a cell, Esc goes back)"
 	box.add_child(title)
 
 	var row := HBoxContainer.new()
@@ -1085,6 +1127,17 @@ func _refresh_selection() -> void:
 	btn_aim.visible = false
 	opt_target.visible = false
 	honey_panel.visible = i >= 0 and battle.hives.has(i)
+	colony_panel.visible = not honey_panel.visible
+	# Changing map starts over, so only offer it before the first wave or after the last
+	map_row.visible = battle.wave == 0 or not battle.is_active()
+	for id in map_buttons:
+		map_buttons[id].set_pressed_no_signal(id == map_id)
+	for id in colony_buttons:
+		var ct: Dictionary = battle.colony_types[id]
+		var cost: int = battle.colony_cost(id)
+		var level := str(battle.colony[id]) + ("/%d" % int(ct.max_level) if int(ct.max_level) > 0 else "")
+		colony_buttons[id].text = "%s  %s  (%s)" % [ct.name, level, "%d wax" % cost if cost >= 0 else "done"]
+		colony_buttons[id].disabled = not battle.can_buy_colony(id)
 	if i < 0:
 		var costs := []
 		for caste in battle.castes:
@@ -1191,6 +1244,19 @@ func _on_ability(id: String) -> void:
 	planting = false
 	aiming = false
 	_say("%s: click a spot; right-click cancels" % battle.abilities[id].name)
+
+
+func _on_colony(id: String) -> void:
+	if battle.buy_colony(id):
+		_log("colony", {"upgrade": id, "level": battle.colony[id]})
+
+
+func _on_map(id: String) -> void:
+	if id == map_id:
+		return
+	map_id = id
+	data = GameData.load_all(map_id)
+	_new_battle()
 
 
 func _on_pause() -> void:

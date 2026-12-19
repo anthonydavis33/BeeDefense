@@ -12,12 +12,15 @@ var shot_frames := -1
 var show_plant := false
 var want_stealth := false
 var want_enemy := ""
-var select_caste := ""
+var select_caste := ""  ## "none" shows the colony panel
+var map := "meadow"
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--out="):
+		if a.begins_with("--map="):
+			map = a.substr(6)
+		elif a.begins_with("--out="):
 			out_path = a.substr(6)
 		elif a.begins_with("--wave="):
 			target_wave = int(a.substr(7))
@@ -31,6 +34,7 @@ func _initialize() -> void:
 			select_caste = a.substr(8)
 	main = load("res://scenes/main.tscn").instantiate()
 	main.tool_run = true
+	main.map_id = map
 	root.add_child(main)
 
 
@@ -64,6 +68,8 @@ func _process(_delta: float) -> bool:
 		for i in b.hives:  # --caste=bomb selects a hive of that caste
 			if b.hives[i].caste == select_caste or (select_caste == "god" and b.hives[i].god != ""):
 				main.selected_tree = i
+		if select_caste == "none":
+			main.selected_tree = -1
 		if show_plant:
 			main.planting = true
 			main.plant_hover = Bot.best_plant_spot(b)

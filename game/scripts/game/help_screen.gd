@@ -109,6 +109,8 @@ static func _honey(data: Dictionary) -> String:
 		t += "[color=%s][b]%s[/b][/color]: %s.\n" % ["#" + Color(h.color).lightened(0.3).to_html(false), h.name, does[h.effect]]
 	t += "\n" + _head("Essence types")
 	t += "[b]Fang[/b]: stronger stings.\n[b]Shell[/b]: pools on the path.\n[b]Wing[/b]: more reach, and hits flyers.\nEach one works differently with each color.\n\n"
+	t += _head("Colony")
+	t += "With no hive selected, the panel on the right sells upgrades for every hive. Before the first wave, it also lets you pick a map.\n\n"
 	t += _head("Special insects")
 	for id in data.traits:
 		var tr: Dictionary = data.traits[id]
