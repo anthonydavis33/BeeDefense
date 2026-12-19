@@ -51,7 +51,9 @@
     "mix": [
       { "from_wave": 1, "shares": { "wasp": 1.0 } },
       { "from_wave": 4, "shares": { "wasp": 0.6, "beetle": 0.4 } },
-      { "from_wave": 7, "shares": { "wasp": 0.45, "beetle": 0.35, "moth": 0.2 } }
+      { "from_wave": 7, "shares": { "wasp": 0.45, "beetle": 0.35, "moth": 0.2 } },
+      { "from_wave": 9, "shares": { "wasp": 0.4, "beetle": 0.3, "moth": 0.17, "cicada": 0.13 } },
+      { "from_wave": 13, "shares": { "wasp": 0.37, "beetle": 0.25, "moth": 0.15, "cicada": 0.12, "mantis": 0.11 } }
     ],
     "_traits_note": "Each rule gives `share` of that enemy type the trait from `from_wave`; a later rule for the same trait and type replaces an earlier one.",
     "traits": [

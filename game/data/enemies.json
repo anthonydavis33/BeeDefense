@@ -1,5 +1,13 @@
 {
   "wasp":   { "name": "Wasp",   "health": 20, "speed": 1.5, "cost": 2, "wax": 4,  "lives": 1, "essence": "Fang",  "joins_at": 1, "color": "#e8c33a", "radius": 0.22 },
   "beetle": { "name": "Beetle", "health": 80, "speed": 0.9, "cost": 6, "wax": 12, "lives": 3, "essence": "Shell", "joins_at": 4, "color": "#3f6e3a", "radius": 0.34 },
-  "moth":   { "name": "Moth",   "health": 30, "speed": 2.2, "cost": 3, "wax": 6,  "lives": 1, "essence": "Wing",  "joins_at": 7, "color": "#9a7bc4", "radius": 0.26 }
+  "moth":   { "name": "Moth",   "health": 30, "speed": 2.2, "cost": 3, "wax": 6,  "lives": 1, "essence": "Wing",  "joins_at": 7, "color": "#9a7bc4", "radius": 0.26 },
+
+  "cicada": { "name": "Cicada", "health": 70, "speed": 0.8, "cost": 7, "wax": 8, "lives": 2, "essence": "Shell", "joins_at": 9, "color": "#b5713a", "radius": 0.34,
+              "hatches": { "type": "nymph", "count": 1, "spacing": 0.0, "verb": "sheds its shell into" } },
+  "nymph":  { "name": "Nymph",  "health": 25, "speed": 2.6, "cost": 0, "wax": 2, "lives": 1, "essence": "", "color": "#d8e07a", "radius": 0.18 },
+
+  "mantis":   { "name": "Brood Mantis", "health": 140, "speed": 0.7, "cost": 14, "wax": 14, "lives": 5, "essence": "Shell", "joins_at": 13, "color": "#6fae3f", "radius": 0.42,
+                "hatches": { "type": "mantling", "count": 8, "spacing": 0.2, "verb": "bursts into" } },
+  "mantling": { "name": "Mantling", "health": 10, "speed": 1.9, "cost": 0, "wax": 1, "lives": 1, "essence": "", "color": "#b7e08a", "radius": 0.13 }
 }

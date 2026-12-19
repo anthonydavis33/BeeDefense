@@ -93,7 +93,8 @@ func _init(data: Dictionary) -> void:
 	wax = int(cfg.start.wax)
 	lives = int(cfg.start.lives)
 	for id in enemy_types:
-		essence[enemy_types[id].essence] = 0
+		if enemy_types[id].essence != "":  # hatchlings drop none
+			essence[enemy_types[id].essence] = 0
 
 
 func _add_tree(p: Vector2, ready_wave: int, kind: String) -> void:
@@ -765,7 +766,8 @@ func _remove_dead() -> void:
 	for e in dead:
 		var et: Dictionary = enemy_types[e.type]
 		wax += int(et.wax)
-		essence[et.essence] += 1
+		if et.essence != "":
+			essence[et.essence] += 1
 		events.append({"kind": "kill", "type": e.type, "pos": e.pos})
 		if e.poison_spread and e.poison_stacks > 0:
 			var n = _nearest_enemy(e.pos, float(e.poison_spread_radius), e)
@@ -775,6 +777,8 @@ func _remove_dead() -> void:
 				n["poison_t"] = maxf(n.poison_t, e.poison_t)
 				n["poison_spread"] = true
 				n["poison_spread_radius"] = e.poison_spread_radius
+		if et.has("hatches"):
+			_hatch(e, et.hatches)
 
 
 ## Effect numbers after the cluster tier: tier 2+ multiplies dps or duration.
@@ -897,7 +901,15 @@ func _nearest_enemy_excluding(pos: Vector2, radius: float, exclude: Array):
 	return best
 
 
-func _spawn(entry: Dictionary) -> void:
+## A dead Cicada or Brood Mantis leaves smaller enemies where it fell, strung out behind it.
+## They start clean: no traits, status effects or damage carry over from the parent.
+func _hatch(parent: Dictionary, hatches: Dictionary) -> void:
+	for k in int(hatches.count):
+		_spawn({"type": hatches.type, "traits": []}, maxf(0.0, parent.dist - k * float(hatches.spacing)))
+	events.append({"kind": "hatch", "type": parent.type, "pos": parent.pos})
+
+
+func _spawn(entry: Dictionary, dist: float = 0.0) -> void:
 	var et: Dictionary = enemy_types[entry.type]
 	_next_id += 1
 	var armor := 0.0
@@ -912,9 +924,9 @@ func _spawn(entry: Dictionary) -> void:
 		"stealth": "stealth" in entry.traits,
 		"hp": float(et.health),
 		"max_hp": float(et.health),
-		"dist": 0.0,
+		"dist": dist,
 		"speed": float(et.speed),
-		"pos": path.position_at(0.0),
+		"pos": path.position_at(dist),
 	}
 	e.merge(Effects.new_status())
 	enemies.append(e)

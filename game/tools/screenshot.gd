@@ -11,6 +11,7 @@ var target_wave := 7
 var shot_frames := -1
 var show_plant := false
 var want_stealth := false
+var want_enemy := ""
 var select_caste := ""
 
 
@@ -24,6 +25,8 @@ func _initialize() -> void:
 			show_plant = true
 		elif a == "--stealth":
 			want_stealth = true
+		elif a.begins_with("--enemy="):
+			want_enemy = a.substr(8)
 		elif a.begins_with("--caste="):
 			select_caste = a.substr(8)
 	main = load("res://scenes/main.tscn").instantiate()
@@ -44,7 +47,7 @@ func _process(_delta: float) -> bool:
 	if b.state == "build":
 		Bot.act(b, "split+auto+plant+mortar+swarm")
 		b.start_wave()
-	elif b.wave >= target_wave and b.enemies.size() >= 25 and _stealth_ready(b):
+	elif b.wave >= target_wave and b.enemies.size() >= 25 and _stealth_ready(b) and _enemy_ready(b):
 		main.speed = 1
 		main.paused = true
 		main.selected_tree = b.hives.keys()[0]
@@ -65,3 +68,8 @@ func _process(_delta: float) -> bool:
 ## --stealth waits until a hidden enemy is past the first stretch of path.
 func _stealth_ready(b) -> bool:
 	return not want_stealth or b.enemies.any(func(e): return Effects.is_hidden(e) and e.dist > 5.0)
+
+
+## --enemy=mantling waits until one of that type is on the path.
+func _enemy_ready(b) -> bool:
+	return want_enemy == "" or b.enemies.any(func(e): return e.type == want_enemy and e.dist > 2.0)

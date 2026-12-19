@@ -113,6 +113,8 @@ func _process(delta: float) -> void:
 			"shell":
 				var sc: Color = COL_WAX_BALL if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": sc, "r": float(ev.radius)})
+			"hatch":
+				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": Color(battle.enemy_types[ev.type].color).lightened(0.4), "r": 0.7})
 			"combo":
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COMBO_COLORS.get(ev.combo, Color.WHITE),
 					"r": float(battle.combos[ev.combo].get("radius", 0.5))})
@@ -286,6 +288,16 @@ func _draw() -> void:
 			draw_circle(p + Vector2(-r * 0.9, -2), r * 0.6, wing)
 			draw_circle(p + Vector2(r * 0.9, -2), r * 0.6, wing)
 		draw_circle(p, r, Color(et.color))
+		if et.has("hatches"):
+			# Show what's inside: a nymph under a cracked shell, or a clutch of eggs
+			var inner: Dictionary = battle.enemy_types[et.hatches.type]
+			if int(et.hatches.count) == 1:
+				draw_circle(p, r * 0.5, Color(inner.color))
+				draw_polyline(PackedVector2Array([p + Vector2(0, -r), p + Vector2(-r * 0.25, -r * 0.4),
+					p + Vector2(r * 0.25, r * 0.4), p + Vector2(0, r)]), Color(0, 0, 0, 0.6), 1.5)
+			else:
+				for k in 6:
+					draw_circle(p + Vector2.from_angle(TAU * k / 6.0) * r * 0.5, r * 0.2, Color(inner.color))
 		if e.armor > 0.0:
 			var plate := Color(battle.trait_types.armored.color)
 			draw_arc(p, r, 0, TAU, 16, plate, 4.0 if Effects.effective_armor(e) > 0.0 else 1.5)
@@ -765,6 +777,9 @@ func _describe_wave(n: int) -> String:
 	for t in battle.new_types_in(n):
 		var et: Dictionary = battle.enemy_types[t]
 		text += "    NEW: %s (%d hp, speed %.1f, costs %d lives)" % [et.name, int(et.health), float(et.speed), int(et.lives)]
+		if et.has("hatches"):
+			text = text.trim_suffix(")") + "; %s %d %s)" % [et.hatches.verb, int(et.hatches.count),
+				battle.enemy_types[et.hatches.type].name + ("s" if int(et.hatches.count) > 1 else "")]
 	for tr in battle.new_traits_in(n):
 		var td: Dictionary = battle.trait_types[tr]
 		text += "    NEW: %s (%s)" % [td.name, td.hint]

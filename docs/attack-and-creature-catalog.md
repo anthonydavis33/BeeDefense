@@ -104,8 +104,8 @@ Two rules from the design doc still apply to everything below:
 | --- | --- | --- | --- |
 | Ground | Basic walker | Wasp (built) | Anything |
 | Ground tank | Slow, lots of health, armor | Beetle (built; armored from wave 8) | Burn, Rot, Hex, poison |
-| Russian doll (molting) | Big shell breaks off; smaller, faster form inside. Your doc already plans "molting layers." | **Cicada**: hard shell, then a fast nymph inside | Burst damage before it molts, slows for the fast stage, splash |
-| Brood carrier | Big monster that bursts into many babies on death | **Mantis egg case** (oothecae really hatch dozens of nymphs) | Splash and pools for the babies, burn spreading, killing it far from the queen |
+| Russian doll (molting; built) | Big shell breaks off; smaller, faster form inside. Your doc already plans "molting layers." | **Cicada**: hard shell, then a fast nymph inside | Burst damage before it molts, slows for the fast stage, splash |
+| Brood carrier (built as the Brood Mantis) | Big monster that bursts into many babies on death | **Mantis egg case** (oothecae really hatch dozens of nymphs) | Splash and pools for the babies, burn spreading, killing it far from the queen |
 | Flying | Ignores ground effects | Moth (built) | Stings, Fog, Wildfire, Spores, Ground combo |
 | Stealth (built, as a wasp trait) | Can't be targeted unless revealed | **Ghost moth** or a camouflaged **stick insect** | Scout reveal, revealing pools, splash that hits anything in an area |
 | Flying dropper | Flies over the path, dropping fast little enemies | **Dragonfly ferrying ant raiders** | Anti-air to kill the carrier early, splash for the drops |
@@ -149,7 +149,7 @@ These reuse code that already exists (zones, roots, spawning, damage over time),
 1. **Bomb hive** (splash delivery), which also makes Snare pay off without Shell.
 2. **Sniper (Scout) hive**, priced heavily, with detection, which sets up stealth.
 3. **Stealth** enemies and **revealing pools**. *(Built)*
-4. **Cicada** (molting) and **mantis egg case** (brood carrier), using the existing spawn system.
+4. **Cicada** (molting) and **mantis egg case** (brood carrier), using the existing spawn system. *(Built)*
 5. **Wax caltrops** as the first unlockable player ability.
 
 ## Open questions
