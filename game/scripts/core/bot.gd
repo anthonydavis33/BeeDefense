@@ -9,6 +9,8 @@
 ##   mixed     center and two ring cells in the fastest color, the rest in the others
 ##   split     two clusters: center + cells 1-3 in the fastest color, cells 4-6 in the
 ##             second color (if the hive has one), so the hive can hold two specials
+## A full 19-cell comb adds a third touching cluster to "split", so three specials can fuse
+## into a Bee God; the other layouts just carry on their pattern.
 ##
 ## Add "+<essence>" to infuse every cluster of 3+ cells once affordable:
 ##   +Fang, +Shell, +Wing, or +auto (whichever essence the bot holds most of).
@@ -18,7 +20,9 @@
 ## hive a Scout hive, on the worst free tree (its sting reaches everywhere; only
 ## its stealth reveal depends on the tree).
 ## "+mortar" makes every third hive (the 2nd, 5th...) a Mortar aimed at the best bend in
-## reach; "+swarm" makes every second hive a Swarm hive. Precedence: scout, mortar, bomb, swarm.
+## reach; "+swarm", "+burst" and "+lance" make every second hive that caste; "+nurse" makes
+## the third hive a Nurse. Precedence: scout, nurse, mortar, bomb, swarm, burst, lance.
+## "+ability" uses the player abilities during waves (act_wave).
 ##
 ## Every strategy except "plain" answers stealth: if it is coming and the bot has no Scout
 ## and fewer than two Toxic Pools, the next hive is a Scout. One pool leaves gaps.
@@ -32,12 +36,12 @@ const STRATEGIES: Array[String] = [
 	"plain+bomb", "plain+scout", "split+bomb", "split+scout", "split+auto+bomb+scout",
 	"split+auto+plant+bomb+scout",
 	"plain+mortar", "plain+swarm", "split+mortar", "split+swarm", "split+auto+plant+mortar+swarm",
+	"blue", "plain+burst", "split+burst", "plain+lance", "split+lance", "split+nurse", "plain+ability",
+	"split+auto+ability", "split+auto+plant+mortar+lance+nurse+ability",
 ]
-const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm"]
+const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "nurse", "ability"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
 const PLANT_MARGIN := 2.0
-## Fill order: center first, then a connected arc, so clusters grow from the center.
-const FILL_ORDER := [0, 1, 2, 3, 4, 5, 6]
 
 
 static func allowed_hives(b) -> int:
@@ -53,12 +57,15 @@ static func next_caste(b, parts: Array) -> String:
 		return "scout"
 	if "scout" in parts and n % 3 == 2:
 		return "scout"
+	if "nurse" in parts and n == 2:
+		return "nurse"
 	if "mortar" in parts and n % 3 == 1:
 		return "mortar"
 	if "bomb" in parts and n % 2 == 1:
 		return "bomb"
-	if "swarm" in parts and n % 2 == 1:
-		return "swarm"
+	for caste in ["swarm", "burst", "lance"]:
+		if caste in parts and n % 2 == 1:
+			return caste
 	return "sting"
 
 
@@ -105,6 +112,27 @@ static func act(b, strategy: String = "plain") -> void:
 			infuse(b, p)
 
 
+## Called a few times a second during a wave: spends abilities the way a careful player might.
+static func act_wave(b) -> void:
+	var front = null
+	for e in b.enemies:
+		if front == null or e.dist > front.dist:
+			front = e
+	if front == null:
+		return
+	for id in b.abilities:
+		var late: float = front.dist / b.path.length
+		match str(b.abilities[id].kind):
+			"trap":
+				b.use_ability(id, b.path.position_at(b.path.length - 4.0))
+			"smoke":
+				if late > 0.8:
+					b.use_ability(id, front.pos)
+			"strike":
+				if late > 0.6:
+					b.use_ability(id, front.pos)
+
+
 static func best_free_tree(b) -> int:
 	var best := -1
 	for i in b.trees.size():
@@ -125,13 +153,15 @@ static func worst_free_tree(b) -> int:
 	return worst
 
 
-## The color each cell should end up with for this hive, or "" to leave it empty.
+## The color each cell should end up with for this hive, or "" to leave it empty. Cells are
+## filled in order: center first, then around, so clusters grow from the center.
 static func plan_cells(b, i: int, strategy: String) -> Array:
 	var rates: Dictionary = b.pollen_rates(i)
 	var ranked: Array = rates.keys()
 	ranked.sort_custom(func(x, y): return rates[x] > rates[y])
+	var size: int = b.hives[i].cells.size()
 	var out: Array = []
-	out.resize(7)
+	out.resize(size)
 	out.fill("")
 	if ranked.is_empty() or strategy == "plain":
 		return out
@@ -139,12 +169,23 @@ static func plan_cells(b, i: int, strategy: String) -> Array:
 		"dominant":
 			out.fill(ranked[0])
 		"mixed":
-			for k in 7:
+			for k in size:
 				out[k] = ranked[0] if k <= 2 else ranked[(k - 2) % ranked.size()]
 		"split":
 			var second: String = ranked[1] if ranked.size() > 1 else ranked[0]
-			for k in 7:
+			for k in size:
 				out[k] = ranked[0] if k <= 3 else second
+			if size > 7:
+				# First color fills 7-10. The third cluster is 11-13, touching both others; with
+				# only two colors it's 14-16 in the first color, walled off by the second.
+				for k in [7, 8, 9, 10]:
+					out[k] = ranked[0]
+				if ranked.size() > 2:
+					for k in [11, 12, 13]:
+						out[k] = ranked[2]
+				else:
+					for k in [14, 15, 16]:
+						out[k] = ranked[0]
 		_:
 			if rates.has(strategy):
 				out.fill(strategy)
@@ -204,7 +245,7 @@ static func infuse(b, policy: String) -> void:
 static func paint(b, strategy: String) -> void:
 	for i in b.hives:
 		var want := plan_cells(b, i, strategy)
-		for cell in FILL_ORDER:
+		for cell in want.size():
 			if want[cell] != "" and b.hives[i].cells[cell] != want[cell]:
 				if not b.paint(i, cell, want[cell]):
 					break

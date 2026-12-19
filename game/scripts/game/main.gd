@@ -29,9 +29,10 @@ const COL_STING := Color(1, 0.95, 0.4)
 const STATUS_COLORS := {
 	"burn": Color("#d9452b"), "slow": Color("#8a4fd1"), "poison": Color("#4fb54a"),
 	"rot": Color("#8a8f2a"), "hex": Color("#e85fd8"), "root": Color("#ffffff"),
-	"reveal": Color("#7fe3e0"),
+	"reveal": Color("#7fe3e0"), "freeze": Color("#d5f3ff"), "chill": Color("#58c4f0"),
+	"crack": Color("#ff9d7a"), "turn": Color("#bdbdbd"),
 }
-const COMBO_COLORS := {"purple+red": Color("#ffb347"), "green+purple": Color("#fff59d")}
+const COL_GOD := Color("#ffe066")
 
 var data: Dictionary
 var battle
@@ -75,6 +76,11 @@ var btn_plant: Button
 ## Aim mode: click the map to set the selected Mortar hive's target spot
 var aiming := false
 var btn_aim: Button
+## Cast mode: click the map to use this player ability
+var casting := ""
+var ability_buttons: Dictionary = {}
+var lbl_new: Label  ## what's new in the next wave
+var beams: Array = []  ## Bee God strikes: {from, at, t, color}
 var combo_rings: Array = []  ## {pos, t, color}
 
 ## Tools that drive this scene set tool_run before adding it: no help screen and no log.
@@ -107,6 +113,10 @@ func _new_battle() -> void:
 	paused = false
 	accum = 0.0
 	flashes.clear()
+	beams.clear()
+	planting = false
+	aiming = false
+	casting = ""
 	wave_combos.clear()
 	wave_leaks.clear()
 	end_logged = false
@@ -142,8 +152,21 @@ func _process(delta: float) -> void:
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": Color(battle.enemy_types[ev.type].color).lightened(0.4), "r": 0.7})
 			"combo":
 				wave_combos[ev.combo] = wave_combos.get(ev.combo, 0) + 1
-				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COMBO_COLORS.get(ev.combo, Color.WHITE),
+				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": Color(battle.combos[ev.combo].color),
 					"r": float(battle.combos[ev.combo].get("radius", 0.5))})
+			"ability":
+				combo_rings.append({"pos": ev.pos, "t": 0.5, "color": Color(battle.abilities[ev.ability].color), "r": ev.radius})
+			"raid":
+				flashes.append({"from": ev.from, "to": ev.to, "t": 0.4, "max_t": 0.4, "color": Color("#ff5a1f"), "caste": "sting", "splash": 0.0})
+				combo_rings.append({"pos": ev.to, "t": 0.35, "color": Color("#ff5a1f"), "r": 0.7})
+			"leap":
+				flashes.append({"from": ev.from, "to": ev.to, "t": 0.3, "max_t": 0.3, "color": Color("#9fd14b"), "caste": "swarm", "splash": 0.0})
+			"god":
+				beams.append({"from": ev.from, "at": ev.at, "t": 0.5, "color": Color(battle.honey_types[ev.god].color)})
+			"crowned":
+				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COL_GOD, "r": 1.5})
+				_say("A Bee God is crowned: %s!" % battle.gods[ev.god].name)
+				_log("god", {"god": ev.god})
 	battle.events.clear()
 	if not battle.is_active() and not end_logged:
 		end_logged = true
@@ -157,6 +180,9 @@ func _process(delta: float) -> void:
 	for r in combo_rings:
 		r["t"] -= delta
 	combo_rings = combo_rings.filter(func(r): return r.t > 0.0)
+	for b in beams:
+		b["t"] -= delta
+	beams = beams.filter(func(b): return b.t > 0.0)
 	message_time = maxf(0.0, message_time - delta)
 
 	_refresh_ui()
@@ -186,6 +212,16 @@ func _unhandled_input(event: InputEvent) -> void:
 					_say("Out of this mortar's range")
 			else:
 				aiming = false
+			return
+		if casting != "":
+			if event.button_index == MOUSE_BUTTON_LEFT:
+				var why: String = battle.ability_problem(casting, plant_hover)
+				if why != "":
+					_say(why)
+					return
+				battle.use_ability(casting, plant_hover)
+				_log("ability", {"ability": casting, "x": snappedf(plant_hover.x, 0.1), "y": snappedf(plant_hover.y, 0.1)})
+			casting = ""
 			return
 		if planting:
 			if event.button_index == MOUSE_BUTTON_LEFT:
@@ -234,6 +270,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				selected_tree = -1
 				planting = false
 				aiming = false
+				casting = ""
+			_:
+				for id in battle.abilities:
+					if event.keycode == OS.find_keycode_from_string(battle.abilities[id].key):
+						_on_ability(id)
 
 
 func _tree_at(px: Vector2) -> int:
@@ -287,11 +328,21 @@ func _draw() -> void:
 			var rc: Color = STATUS_COLORS["reveal"]
 			rc.a = 0.8 if i == selected_tree else 0.35
 			_draw_area(_to_px(battle.trees[i]), float(caste.reveal_radius) * unit, Color.TRANSPARENT, rc)
+		if caste.has("boost_radius") and i == selected_tree:
+			_draw_area(_to_px(battle.trees[i]), float(caste.boost_radius) * unit, Color.TRANSPARENT, Color(1, 0.8, 0.9, 0.8))
 		for inf in battle.hives[i].infusions:
 			if battle.specials[inf.special].kind == "aura":
 				var col := _special_color(inf.special)
 				col.a = 0.12
 				_draw_area(_to_px(battle.trees[i]), battle.hive_range() * unit, col, Color.TRANSPARENT)
+
+	for t in battle.traps:
+		var c := _to_px(t.pos)
+		for k in 5:
+			var q := c + Vector2.from_angle(TAU * k / 5.0 + 0.4) * unit * 0.22
+			draw_line(q - Vector2(4, 3), q + Vector2(4, 3), COL_HIVE_EDGE, 2.5)
+			draw_line(q - Vector2(4, -3), q + Vector2(4, -3), COL_HIVE, 2.0)
+		_draw_label(c + Vector2(-6, 5), str(t.charges), Color.WHITE)
 
 	for i in battle.trees.size():
 		var c := _to_px(battle.trees[i])
@@ -328,7 +379,8 @@ func _draw() -> void:
 			wing.a = 0.8
 			draw_circle(p + Vector2(-r * 0.9, -2), r * 0.6, wing)
 			draw_circle(p + Vector2(r * 0.9, -2), r * 0.6, wing)
-		draw_circle(p, r, Color(et.color))
+		draw_circle(p, r, Color(et.color).lerp(STATUS_COLORS.freeze, 0.75 if e.freeze_t > 0.0 else 0.0))
+		_draw_creature_mark(e, et, p, r)
 		if et.has("hatches"):
 			# Show what's inside: a nymph under a cracked shell, or a clutch of eggs
 			var inner: Dictionary = battle.enemy_types[et.hatches.type]
@@ -344,8 +396,19 @@ func _draw() -> void:
 			draw_arc(p, r, 0, TAU, 16, plate, 4.0 if Effects.effective_armor(e) > 0.0 else 1.5)
 		else:
 			draw_arc(p, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5)
-		# Status rings, one per active effect
+		# Traits without a look of their own get a small colored diamond
+		var mark := p + Vector2(r * 0.8, r * 0.8)
+		for tr in e.traits:
+			if tr in ["regrowing", "fireproof", "toxinproof"]:
+				draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -6), mark + Vector2(6, 0),
+					mark + Vector2(0, 6), mark + Vector2(-6, 0)]), Color.WHITE)
+				draw_circle(mark, 3.0, Color(battle.trait_types[tr].color))
+				mark.x += 10.0
 		var ring := r + 3.0
+		if e.shield > 0.0:
+			draw_arc(p, ring, -PI / 2, -PI / 2 + TAU * e.shield / e.shield_max, 24, Color("#9ad8ff"), 3.5)
+			ring += 4.0
+		# Status rings, one per active effect
 		for status in Effects.active(e):
 			draw_arc(p, ring, 0, TAU, 20, STATUS_COLORS[status], 2.0)
 			ring += 3.0
@@ -359,6 +422,11 @@ func _draw() -> void:
 		if Effects.is_hidden(e):
 			var p := _to_px(e.pos + _lane_offset(e))
 			var r := float(battle.enemy_types[e.type].radius) * unit
+			if Effects.is_under(e):
+				# Burrowed: a mound of dirt
+				draw_circle(p, r * 0.9, COL_PATH_EDGE.darkened(0.25))
+				draw_circle(p + Vector2(-2, -2), r * 0.55, COL_PATH_EDGE)
+				continue
 			var ghost: Color = STATUS_COLORS["reveal"]
 			ghost.a = 0.3
 			draw_circle(p, r, ghost)
@@ -390,8 +458,23 @@ func _draw() -> void:
 				draw_circle(shell, 2.5, f.color if f.color != COL_STING else COL_WAX_BALL)
 			"swarm":
 				draw_line(a, b, f.color, 1.0)
+			"burst":
+				var k: float = 1.0 - f.t / f.max_t
+				var col: Color = f.color
+				col.a = 0.7 * (1.0 - k)
+				draw_arc(a, f.splash * unit * (0.3 + 0.7 * k), 0, TAU, 32, col, 3.0)
+			"lance":
+				draw_line(a, b, Color(0, 0, 0, 0.4), 5.0)
+				draw_line(a, b, f.color, 3.0)
 			_:
 				draw_line(a, b, f.color, 2.0)
+
+	for g in beams:
+		var col: Color = g.color.lightened(0.2)
+		col.a = g.t / 0.5
+		for at in g.at:
+			draw_line(_to_px(g.from), _to_px(at), col, 2.0)
+			draw_circle(_to_px(at), unit * 0.4 * (1.2 - g.t), Color(col, col.a * 0.6))
 
 	for r in combo_rings:
 		var col: Color = r.color
@@ -404,6 +487,16 @@ func _draw() -> void:
 			var col := Color(1, 0.85, 0.4, 0.9 if i == selected_tree else 0.45)
 			_draw_crosshair(battle.hives[i].aim, float(battle.caste_of(i).blast_radius), col)
 
+	_draw_boss_bars()
+
+	if casting != "":
+		var a: Dictionary = battle.abilities[casting]
+		var spot := plant_hover
+		if a.kind == "trap" and battle.path.distance_to(spot) <= 0.6:
+			spot = battle.path.position_at(battle.path.nearest_dist(spot))
+		_draw_crosshair(spot, float(a.get("radius", a.get("half_length", 0.5))),
+			Color(a.color) if battle.ability_problem(casting, plant_hover) == "" else Color(1, 0.4, 0.4))
+
 	if planting:
 		_draw_plant_ghost()
 	if aiming and battle.is_aimed(selected_tree):
@@ -412,6 +505,39 @@ func _draw() -> void:
 		_draw_area(c, battle.hive_range(selected_tree) * unit, Color.TRANSPARENT, Color(1, 0.85, 0.4, 0.6))
 		_draw_crosshair(plant_hover, float(battle.caste_of(selected_tree).blast_radius),
 			Color(0.6, 1, 0.6) if ok else Color(1, 0.4, 0.4))
+
+
+## What sets each newer creature apart at a glance.
+func _draw_creature_mark(e: Dictionary, et: Dictionary, p: Vector2, r: float) -> void:
+	if et.has("heals"):
+		draw_arc(p, float(et.heals.radius) * unit, 0, TAU, 32, Color(0.5, 1, 0.5, 0.3), 1.5)
+		draw_line(p - Vector2(r * 0.5, 0), p + Vector2(r * 0.5, 0), Color("#8dff8d"), 3.0)
+		draw_line(p - Vector2(0, r * 0.5), p + Vector2(0, r * 0.5), Color("#8dff8d"), 3.0)
+	elif et.has("raids"):
+		for k in [-0.35, 0.1, 0.55]:
+			draw_line(p + Vector2(-r * 0.75, r * k), p + Vector2(r * 0.75, r * k), Color(0, 0, 0, 0.75), 2.5)
+	elif et.has("leaps"):
+		for side in [-1, 1]:
+			draw_polyline(PackedVector2Array([p + Vector2(side * r * 0.6, r * 0.2), p + Vector2(side * r * 1.3, -r * 0.7),
+				p + Vector2(side * r * 1.5, r * 0.8)]), Color(et.color).darkened(0.4), 2.0)
+	elif et.has("drops") and e.drops_left > 0:
+		draw_circle(p + Vector2(0, r * 0.4), r * 0.35, Color(battle.enemy_types[et.drops.type].color))
+	if et.get("boss", false):
+		draw_arc(p, r * 0.75, 0, TAU, 24, COL_GOD, 2.0)
+
+
+func _draw_boss_bars() -> void:
+	var y := ORIGIN.y + 10.0
+	for e in battle.enemies:
+		var et: Dictionary = battle.enemy_types[e.type]
+		if not et.get("boss", false):
+			continue
+		var box := Rect2(ORIGIN.x + 360, y, 400, 16)
+		draw_rect(box, Color(0, 0, 0, 0.7))
+		draw_rect(Rect2(box.position, Vector2(box.size.x * clampf(e.hp / e.max_hp, 0.0, 1.0), box.size.y)), Color("#d9452b"))
+		draw_rect(box, COL_GOD, false, 1.5)
+		_draw_label(box.position + Vector2(8, 13), "%s  %d / %d" % [et.name, ceili(e.hp), int(e.max_hp)], Color.WHITE)
+		y += 22.0
 
 
 func _draw_crosshair(u: Vector2, radius: float, col: Color) -> void:
@@ -550,13 +676,34 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 				var bp := wc + Vector2(cos(TAU * k / 3.0), sin(TAU * k / 3.0)) * 5.0
 				draw_circle(bp, 2.8, Color("#ffd84a"))
 				draw_circle(bp, 1.2, Color.BLACK)
+		"burst":
+			for k in 6:
+				var dir := Vector2.from_angle(TAU * k / 6.0)
+				draw_line(c + dir * unit * 0.45, c + dir * unit * 0.62, Color("#3a2a1a"), 3.0)
+		"lance":
+			var lc := c + Vector2(unit * 0.42, -unit * 0.3)
+			draw_line(lc + Vector2(-6, 8), lc + Vector2(7, -9), Color.WHITE, 3.0)
+		"nurse":
+			var nc := c + Vector2(unit * 0.42, -unit * 0.3)
+			draw_circle(nc, unit * 0.15, Color("#ffc9dc"))
+			draw_line(nc - Vector2(4, 0), nc + Vector2(4, 0), Color("#c2185b"), 2.5)
+			draw_line(nc - Vector2(0, 4), nc + Vector2(0, 4), Color("#c2185b"), 2.5)
+	if h.god != "":
+		var top := c + Vector2(0, -unit * 0.36)
+		draw_colored_polygon(PackedVector2Array([top + Vector2(-12, 4), top + Vector2(-13, -9), top + Vector2(-6, -2),
+			top + Vector2(0, -12), top + Vector2(6, -2), top + Vector2(13, -9), top + Vector2(12, 4)]), COL_GOD)
+		draw_arc(c, unit * 0.52, 0, TAU, 32, COL_GOD, 2.5)
+	if h.stun_t > 0.0:
+		draw_circle(c, unit * 0.45, Color(0, 0, 0, 0.5))
+		draw_line(c + Vector2(-9, -9), c + Vector2(9, 9), Color("#ff5a1f"), 4.0)
+		draw_line(c + Vector2(-9, 9), c + Vector2(9, -9), Color("#ff5a1f"), 4.0)
 	for k in int(h.level):
 		draw_circle(c + Vector2((k - (battle.max_level() - 1) / 2.0) * 7.0, unit * 0.62), 2.5, Color.WHITE)
 	# Infused specials: essence initial in the special's honey color, above the hive
 	var x: float = -(h.infusions.size() - 1) * 7.0
 	for inf in h.infusions:
 		var kind: String = inf.special.get_slice("_", 1)
-		var badge := c + Vector2(x, -unit * 0.62)
+		var badge := c + Vector2(x, -unit * (0.85 if h.god != "" else 0.62))
 		draw_circle(badge, 6.5, Color(0, 0, 0, 0.7))
 		draw_string(ThemeDB.fallback_font, badge + Vector2(-4, 4), kind.substr(0, 1),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, _special_color(inf.special).lightened(0.35))
@@ -601,21 +748,36 @@ func _build_ui() -> void:
 	lbl_phase = _label(14)
 	lbl_phase.position = Vector2(16, 48)
 	layer.add_child(lbl_phase)
-	lbl_preview = _label(14)
-	lbl_preview.position = Vector2(16, 70)
+	lbl_preview = _wrapped_label(12, Vector2(16, 66), 1140)
 	layer.add_child(lbl_preview)
 
+	var powers := HBoxContainer.new()
+	powers.position = Vector2(1176, 56)
+	powers.add_theme_constant_override("separation", 5)
+	layer.add_child(powers)
+	for id in data.abilities:
+		if str(id).begins_with("_"):
+			continue
+		var b := _button("", _on_ability.bind(id))
+		b.toggle_mode = true
+		b.tooltip_text = data.abilities[id].desc
+		b.add_theme_font_size_override("font_size", 12)
+		powers.add_child(b)
+		ability_buttons[id] = b
+
+	lbl_selection = _wrapped_label(14, Vector2(16, 628), 1140)
+	layer.add_child(lbl_selection)
+	lbl_new = _wrapped_label(14, Vector2(16, 734), 1140)
+	lbl_new.add_theme_color_override("font_color", COL_GOD)
+	layer.add_child(lbl_new)
+
 	var bottom := HBoxContainer.new()
-	bottom.position = Vector2(16, 636)
-	bottom.size = Vector2(1120, 72)
+	bottom.position = Vector2(16, 690)
+	bottom.size = Vector2(1140, 36)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_theme_constant_override("separation", 10)
 	layer.add_child(bottom)
 
-	lbl_selection = _label(14)
-	lbl_selection.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl_selection.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bottom.add_child(lbl_selection)
 	for caste in data.castes:
 		if str(caste).begins_with("_"):
 			continue
@@ -658,7 +820,7 @@ func _build_honey_panel(layer: CanvasLayer) -> void:
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	hex_ctl = Control.new()
-	hex_ctl.custom_minimum_size = Vector2(128, 112)
+	hex_ctl.custom_minimum_size = Vector2(190, 168)
 	hex_ctl.draw.connect(_draw_honeycomb)
 	hex_ctl.gui_input.connect(_on_hex_input)
 	hex_ctl.mouse_exited.connect(func(): hover_cell = -1)
@@ -709,18 +871,14 @@ func battle_honey_ids() -> Array:
 
 
 func _cell_center(cell: int) -> Vector2:
-	var mid := hex_ctl.size / 2.0
-	if cell == 0:
-		return mid
-	var a := deg_to_rad(60.0 * (cell - 1) - 90.0 + 30.0)
-	return mid + Vector2(cos(a), sin(a)) * HEX_R * sqrt(3.0)
+	return hex_ctl.size / 2.0 + Honeycomb.POSITIONS[cell] * HEX_R * sqrt(3.0)
 
 
 func _draw_honeycomb() -> void:
 	if selected_tree < 0 or not battle.hives.has(selected_tree):
 		return
 	var h: Dictionary = battle.hives[selected_tree]
-	for cell in 7:
+	for cell in h.cells.size():
 		var c := _cell_center(cell)
 		var pts := PackedVector2Array()
 		for k in 6:
@@ -741,23 +899,27 @@ func _draw_honeycomb() -> void:
 			var kind: String = h.infusions[k].special.get_slice("_", 1)
 			hex_ctl.draw_string(ThemeDB.fallback_font, c + Vector2(-4, 5), kind.substr(0, 1),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
-	# Combo borders: the shared edge between two touching colors that make a combo
-	for cell in 7:
+	# Shared edges: gold where two specials fuse, the combo's color where two honeys react
+	for cell in h.cells.size():
 		for n in Honeycomb.NEIGHBORS[cell]:
-			if n <= cell:
+			if n <= cell or n >= h.cells.size():
 				continue
 			var a: String = h.cells[cell]
 			var b: String = h.cells[n]
 			if a == "" or b == "" or a == b:
 				continue
 			var key := (a + "+" + b) if a < b else (b + "+" + a)
-			if not battle.combos.has(key):
+			var fused: bool = battle.infusion_at(selected_tree, cell) >= 0 and battle.infusion_at(selected_tree, n) >= 0
+			if not battle.combos.has(key) and not fused:
 				continue
 			var ca := _cell_center(cell)
 			var cb := _cell_center(n)
 			var mid := (ca + cb) / 2.0
 			var perp := (cb - ca).normalized().orthogonal() * (HEX_R * 0.5)
-			hex_ctl.draw_line(mid - perp, mid + perp, COMBO_COLORS.get(key, Color.WHITE), 4.0)
+			if fused:
+				hex_ctl.draw_line(mid - perp * 1.2, mid + perp * 1.2, COL_GOD, 8.0)
+			if battle.combos.has(key):
+				hex_ctl.draw_line(mid - perp, mid + perp, Color(battle.combos[key].color), 4.0)
 
 
 func _on_hex_input(event: InputEvent) -> void:
@@ -787,7 +949,9 @@ func _on_hex_input(event: InputEvent) -> void:
 
 
 func _cell_at(p: Vector2) -> int:
-	for cell in 7:
+	if not battle.hives.has(selected_tree):
+		return -1
+	for cell in battle.hives[selected_tree].cells.size():
 		if _cell_center(cell).distance_to(p) <= HEX_R:
 			return cell
 	return -1
@@ -801,6 +965,16 @@ func _label(font_size: int) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", font_size)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _wrapped_label(font_size: int, pos: Vector2, width: float) -> Label:
+	var l := _label(font_size)
+	l.position = pos
+	l.size = Vector2(width, 0)
+	l.custom_minimum_size = Vector2(width, 0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_constant_override("line_spacing", 0)
 	return l
 
 
@@ -836,8 +1010,10 @@ func _refresh_ui() -> void:
 	var n: int = battle.wave + 1
 	if battle.is_active() and n <= battle.stage_waves():
 		lbl_preview.text = "Next: wave %d  %s" % [n, _describe_wave(n)]
+		lbl_new.text = _describe_new(n)
 	else:
 		lbl_preview.text = ""
+		lbl_new.text = ""
 
 	btn_start.disabled = battle.state != "build"
 	var pc: Dictionary = battle.plant_cost()
@@ -846,6 +1022,16 @@ func _refresh_ui() -> void:
 		pc_text.append("%d %s" % [pc[k], k])
 	btn_plant.text = "Plant tree (%s)" % ", ".join(pc_text)
 	btn_plant.set_pressed_no_signal(planting)
+	for id in ability_buttons:
+		var a: Dictionary = battle.abilities[id]
+		var note := ""
+		if not battle.is_ability_unlocked(id):
+			note = " (wave %d)" % int(a.unlock_wave)
+		elif battle.ability_cd[id] > 0.0:
+			note = " (%d s)" % ceili(battle.ability_cd[id])
+		ability_buttons[id].text = "%s: %s%s" % [a.key, a.name, note]
+		ability_buttons[id].disabled = note != "" or not battle.is_active()
+		ability_buttons[id].set_pressed_no_signal(casting == id)
 	btn_pause.text = "Resume" if paused else "Pause"
 	for k in speed_buttons.size():
 		speed_buttons[k].set_pressed_no_signal(SPEEDS[k] == speed)
@@ -868,16 +1054,26 @@ func _describe_wave(n: int) -> String:
 		traited[-1] += " " + battle.enemy_types[ty].name.to_lower()
 	if traited:
 		text += "  (" + ", ".join(traited) + ")"
+	return text
+
+
+## What the next wave brings for the first time, one wave early.
+func _describe_new(n: int) -> String:
+	var lines := []
 	for t in battle.new_types_in(n):
 		var et: Dictionary = battle.enemy_types[t]
-		text += "    NEW: %s (%d hp, speed %.1f, costs %d lives)" % [et.name, int(et.health), float(et.speed), int(et.lives)]
+		var line := "%s: %s (%d hp, speed %.1f, costs %d %s)" % ["BOSS" if et.get("boss", false) else "NEW", et.name,
+			int(et.health), float(et.speed), int(et.lives), "life" if int(et.lives) == 1 else "lives"]
 		if et.has("hatches"):
-			text = text.trim_suffix(")") + "; %s %d %s)" % [et.hatches.verb, int(et.hatches.count),
+			line = line.trim_suffix(")") + "; %s %d %s)" % [et.hatches.verb, int(et.hatches.count),
 				battle.enemy_types[et.hatches.type].name + ("s" if int(et.hatches.count) > 1 else "")]
+		if et.has("hint"):
+			line += ": " + et.hint
+		lines.append(line)
 	for tr in battle.new_traits_in(n):
 		var td: Dictionary = battle.trait_types[tr]
-		text += "    NEW: %s (%s)" % [td.name, td.hint]
-	return text
+		lines.append("NEW: %s: %s" % [td.name, td.hint])
+	return "\n".join(lines)
 
 
 func _refresh_selection() -> void:
@@ -893,7 +1089,7 @@ func _refresh_selection() -> void:
 		var costs := []
 		for caste in battle.castes:
 			costs.append("%s %d" % [battle.castes[caste].name, battle.hive_cost(caste)])
-		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar." % ", ".join(costs)
+		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E abilities, H help." % ", ".join(costs)
 		return
 	var cover: float = battle.tree_coverage[i]
 	if not battle.hives.has(i) and not battle.is_tree_ready(i):
@@ -905,7 +1101,7 @@ func _refresh_selection() -> void:
 		for caste in build_buttons:
 			var b: Button = build_buttons[caste]
 			b.visible = true
-			b.text = "%s hive (%d)" % [battle.castes[caste].name, battle.hive_cost(caste)]
+			b.text = "%s (%d)" % [battle.castes[caste].name, battle.hive_cost(caste)]
 			b.disabled = not battle.can_build(i, caste)
 		return
 	var h: Dictionary = battle.hives[i]
@@ -917,6 +1113,13 @@ func _refresh_selection() -> void:
 		next_rate = " (next level: %.2f/s)" % (battle.hive_rate(i) * float(data.balance.hive.level_rate_mult))
 	lbl_selection.text = "Hive level %d/%d: %.2f stings/s%s, %.1f damage each, %.1f DPS, range %.1f, covers %.1f units of path." % [
 		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(i), cover]
+	if h.stun_t > 0.0:
+		lbl_selection.text += " STOPPED by a Hornet Raider for %.1f s." % h.stun_t
+	elif battle.nurse_boost(i) > 1.0:
+		lbl_selection.text += " A Nurse is speeding it up."
+	if h.cells.size() < Honeycomb.FULL_CELLS:
+		lbl_selection.text += " At level %d its honeycomb grows to %d cells." % [
+			int(data.balance.honeycomb.full_comb_level), Honeycomb.FULL_CELLS]
 	btn_upgrade.visible = true
 	btn_sell.visible = true
 	btn_aim.visible = battle.is_aimed(i)
@@ -968,9 +1171,26 @@ func _on_start() -> void:
 
 func _on_plant() -> void:
 	planting = not planting and battle.is_active()
+	aiming = false
+	casting = ""
 	if planting:
 		selected_tree = -1
 		_say("Click open grass to plant; right-click cancels")
+
+
+func _on_ability(id: String) -> void:
+	if casting == id:
+		casting = ""
+		return
+	# Where it lands is checked on the click; everything else is checked now
+	var why: String = battle.ability_problem(id, battle.path.points[1])
+	if why != "":
+		_say(why)
+		return
+	casting = id
+	planting = false
+	aiming = false
+	_say("%s: click a spot; right-click cancels" % battle.abilities[id].name)
 
 
 func _on_pause() -> void:
@@ -1002,6 +1222,7 @@ func _on_upgrade() -> void:
 
 func _on_aim() -> void:
 	aiming = not aiming and battle.is_aimed(selected_tree) and battle.is_active()
+	casting = ""
 	if aiming:
 		planting = false
 		_say("Click a spot in range to shell; right-click cancels")

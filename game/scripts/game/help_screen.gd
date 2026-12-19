@@ -29,15 +29,15 @@ func setup(data: Dictionary, costs: Dictionary, log_path: String) -> void:
 	box.add_child(title)
 	var columns := HBoxContainer.new()
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	columns.add_theme_constant_override("separation", 32)
+	columns.add_theme_constant_override("separation", 24)
 	box.add_child(columns)
-	for text in [_basics(data), _hives(data, costs), _enemies(data)]:
+	for text in [_basics(data), _hives(data, costs), _honey(data), _enemies(data)]:
 		var l := RichTextLabel.new()
 		l.bbcode_enabled = true
 		l.text = text
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.add_theme_font_size_override("normal_font_size", 15)
-		l.add_theme_font_size_override("bold_font_size", 16)
+		l.add_theme_font_size_override("normal_font_size", 13)
+		l.add_theme_font_size_override("bold_font_size", 14)
 		columns.add_child(l)
 
 	var footer := HBoxContainer.new()
@@ -76,11 +76,13 @@ static func _basics(data: Dictionary) -> String:
 	t += "Each hive's bees bring pollen from nearby flowers. Select a hive, pick a color and click its cells to fill them (%d pollen each).\n" % int(hc.cell_cost)
 	t += "• The [b]center[/b] cell decides what the hive's attacks do.\n"
 	t += "• More same-color cells joined to the center make it stronger.\n"
-	t += "• Some colors react where they touch. Look for a bright border.\n\n"
+	t += "• Different colors react where they touch. Look for a bright border.\n"
+	t += "• At level %d a hive grows from 7 cells to 19.\n\n" % int(hc.full_comb_level)
 	t += _head("Essence")
-	t += "Insects drop essence. Pick one under Infuse and click a group of %d or more joined same-color cells to give the hive a special power. Essence can also plant new trees.\n\n" % int(hc.infuse_min_cluster)
+	t += "Insects drop essence. Pick one under Infuse and click a group of %d or more joined same-color cells to give the hive a special power. Essence can also plant new trees.\n" % int(hc.infuse_min_cluster)
+	t += "Specials that touch [b]fuse[/b] and get stronger. Fuse %d in one hive and a Bee God takes it over.\n\n" % int(hc.fusion.god_needs)
 	t += _head("Keys")
-	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim a Mortar\nEsc or right-click: cancel    H: this help"
+	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E: abilities\nEsc or right-click: cancel    H: this help"
 	return t
 
 
@@ -89,14 +91,28 @@ static func _hives(data: Dictionary, costs: Dictionary) -> String:
 	for id in costs:
 		var c: Dictionary = data.castes[id]
 		t += "[b]%s[/b] (%d wax): %s\n" % [c.name, costs[id], c.desc]
-	t += "\n" + _head("Honey colors")
+	t += "\n" + _head("Your abilities")
+	for id in data.abilities:
+		if str(id).begins_with("_"):
+			continue
+		var a: Dictionary = data.abilities[id]
+		t += "[b]%s: %s[/b] (from wave %d): %s\n" % [a.key, a.name, int(a.unlock_wave), a.desc]
+	return t
+
+
+static func _honey(data: Dictionary) -> String:
+	var t := _head("Honey colors")
 	var does := {"burn": "burns over time and ignores armor", "slow": "slows insects down",
-		"poison": "poison that stacks up with every hit"}
+		"poison": "poison that stacks up with every hit", "freeze": "chills; enough hits freeze an insect solid"}
 	for id in data.honey:
 		var h: Dictionary = data.honey[id]
 		t += "[color=%s][b]%s[/b][/color]: %s.\n" % ["#" + Color(h.color).lightened(0.3).to_html(false), h.name, does[h.effect]]
 	t += "\n" + _head("Essence types")
-	t += "[b]Fang[/b]: stronger stings.\n[b]Shell[/b]: pools on the path.\n[b]Wing[/b]: more reach, and hits flyers.\nEach one works differently with each color."
+	t += "[b]Fang[/b]: stronger stings.\n[b]Shell[/b]: pools on the path.\n[b]Wing[/b]: more reach, and hits flyers.\nEach one works differently with each color.\n\n"
+	t += _head("Special insects")
+	for id in data.traits:
+		var tr: Dictionary = data.traits[id]
+		t += "[b]%s[/b]: %s.\n" % [tr.name, tr.hint]
 	return t
 
 
@@ -104,18 +120,17 @@ static func _enemies(data: Dictionary) -> String:
 	var t := _head("Insects")
 	for id in data.enemies:
 		var e: Dictionary = data.enemies[id]
-		if int(e.cost) == 0:
+		var boss: bool = e.get("boss", false)
+		if int(e.cost) == 0 and not boss:
 			continue  # hatchlings are described by their parent
-		t += "[color=%s]●[/color] [b]%s[/b]: %d health" % [e.color, e.name, int(e.health)]
+		t += "[color=%s]●[/color] [b]%s[/b]: %s%d health" % [Color(e.color).lightened(0.15).to_html(false).insert(0, "#"), e.name, "boss, " if boss else "", int(e.health)]
 		if e.essence != "":
 			t += ", drops %s" % e.essence
 		if e.has("hatches"):
 			var n := int(e.hatches.count)
 			t += ". When killed, %s %d %s" % [e.hatches.verb, n, data.enemies[e.hatches.type].name + ("s" if n > 1 else "")]
+		if e.has("hint"):
+			t += "; " + e.hint
 		t += ".\n"
-	t += "\n" + _head("Special insects")
-	for id in data.traits:
-		var tr: Dictionary = data.traits[id]
-		t += "[b]%s[/b]: %s.\n" % [tr.name, tr.hint]
-	t += "\nThe line above the map warns you about the next wave."
+	t += "\nThe yellow text under the map warns you about new insects one wave early."
 	return t

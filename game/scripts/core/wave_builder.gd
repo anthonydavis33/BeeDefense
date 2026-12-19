@@ -30,6 +30,19 @@ static func counts(wcfg: Dictionary, enemies: Dictionary, n: int) -> Dictionary:
 		var c := floori(b * float(sh[t]) / float(enemies[t].cost))
 		if c > 0:
 			out[t] = c
+	for boss in bosses(wcfg, n):
+		out[boss.type] = out.get(boss.type, 0) + 1
+	return out
+
+
+## Bosses come on top of the budget, on a fixed wave and then every `repeat` waves. Repeat
+## visits (endless play only) have health scaled by the wave growth.
+static func bosses(wcfg: Dictionary, n: int) -> Array:
+	var out: Array = []
+	for b in wcfg.get("bosses", []):
+		var since := n - int(b.wave)
+		if since >= 0 and since % int(b.repeat) == 0:
+			out.append({"type": b.type, "traits": b.get("traits", []), "hp_mult": pow(float(wcfg.growth), since)})
 	return out
 
 
@@ -53,6 +66,8 @@ static func spawn_order(wcfg: Dictionary, enemies: Dictionary, n: int) -> Array:
 	var c := counts(wcfg, enemies, n)
 	var keyed: Array = []
 	var type_index := 0
+	for boss in bosses(wcfg, n):
+		c[boss.type] -= 1  # placed separately below
 	for t in c:
 		var total: int = c[t]
 		var shares := trait_shares(wcfg, t, n)
@@ -63,6 +78,8 @@ static func spawn_order(wcfg: Dictionary, enemies: Dictionary, n: int) -> Array:
 					traits.append(tr)
 			keyed.append([(i + 0.5) / total, type_index, {"type": t, "traits": traits}])
 		type_index += 1
+	for boss in bosses(wcfg, n):
+		keyed.append([0.5, -1, boss])
 	keyed.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	return keyed.map(func(k): return k[2])
 

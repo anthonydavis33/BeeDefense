@@ -1,5 +1,9 @@
 {
   "armored": { "name": "Armored", "armor": 4, "color": "#aab3bd", "hint": "armor cuts each sting; burn and poison ignore it, Rot strips it" },
   "flying":  { "name": "Flying",  "color": "#dcecff", "hint": "ignores pools and honey effects; plain stings, Fog, Wildfire and Spores still reach it" },
-  "stealth": { "name": "Stealth", "color": "#7fe3e0", "hint": "hives can't aim at it; Scouts and Toxic Pools reveal it, and splash still hits it" }
+  "stealth": { "name": "Stealth", "color": "#7fe3e0", "hint": "hives can't aim at it; Scouts and Toxic Pools reveal it, and splash still hits it" },
+  "regrowing":  { "name": "Regrowing", "color": "#f28ca8", "regen": 0.06, "hint": "heals over time; burn and poison stop it, or kill it fast" },
+  "burrowing":  { "name": "Burrowing", "color": "#7a5a3a", "burrow_up": 2.5, "burrow_down": 2.0, "hint": "safe while underground; pools and Scouts bring it up" },
+  "fireproof":  { "name": "Fireproof", "color": "#d9452b", "resist": "burn", "hint": "can't burn; use another color or plain stings" },
+  "toxinproof": { "name": "Toxin-proof", "color": "#4fb54a", "resist": "poison", "hint": "can't be poisoned; use another color or plain stings" }
 }

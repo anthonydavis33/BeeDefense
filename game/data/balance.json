@@ -21,7 +21,12 @@
     "_infuse_note": "Each infusion of an essence costs infuse_cost x infuse_cost_growth^(infusions of that essence made so far).",
     "infuse_cost": { "Fang": 40, "Shell": 20, "Wing": 30 },
     "infuse_cost_growth": 1.6,
-    "zone_tick": 0.5
+    "zone_tick": 0.5,
+    "zone_max_hit": 15,
+    "_full_note": "A hive at this level grows a second ring: 19 cells instead of 7.",
+    "full_comb_level": 4,
+    "_fusion_note": "Specials whose clusters touch fuse: each gets power_per_link per special it touches (up to max_links) on the numbers in scales, and reaches flyers. god_needs fused specials crown a Bee God (gods.json).",
+    "fusion": { "power_per_link": 0.25, "max_links": 2, "god_needs": 3, "scales": ["dps", "dps_per_stack", "slow", "bonus", "freeze"] }
   },
   "planting": {
     "_note": "Plant a sapling with essence; it can hold a hive grow_waves waves later. Cost grows per tree planted.",
@@ -48,12 +53,24 @@
     "spike_every": 5,
     "spike_mult": 1.3,
     "breather_mult": 0.85,
+    "_mix_note": "One new thing per wave, so the preview can teach it.",
     "mix": [
-      { "from_wave": 1, "shares": { "wasp": 1.0 } },
-      { "from_wave": 4, "shares": { "wasp": 0.6, "beetle": 0.4 } },
-      { "from_wave": 7, "shares": { "wasp": 0.45, "beetle": 0.35, "moth": 0.2 } },
-      { "from_wave": 9, "shares": { "wasp": 0.4, "beetle": 0.3, "moth": 0.17, "cicada": 0.13 } },
-      { "from_wave": 13, "shares": { "wasp": 0.37, "beetle": 0.25, "moth": 0.15, "cicada": 0.12, "mantis": 0.11 } }
+      { "from_wave": 1,  "shares": { "wasp": 1.0 } },
+      { "from_wave": 4,  "shares": { "wasp": 0.6, "beetle": 0.4 } },
+      { "from_wave": 7,  "shares": { "wasp": 0.45, "beetle": 0.35, "moth": 0.2 } },
+      { "from_wave": 8,  "shares": { "wasp": 0.45, "beetle": 0.3, "moth": 0.18, "herder": 0.07 } },
+      { "from_wave": 9,  "shares": { "wasp": 0.4, "beetle": 0.25, "moth": 0.15, "cicada": 0.13, "herder": 0.07 } },
+      { "from_wave": 11, "shares": { "wasp": 0.36, "beetle": 0.23, "moth": 0.13, "cicada": 0.12, "herder": 0.06, "hopper": 0.1 } },
+      { "from_wave": 12, "shares": { "wasp": 0.33, "beetle": 0.2, "moth": 0.12, "cicada": 0.1, "herder": 0.06, "hopper": 0.08, "shellback": 0.11 } },
+      { "from_wave": 13, "shares": { "wasp": 0.3, "beetle": 0.17, "moth": 0.12, "cicada": 0.09, "herder": 0.06, "hopper": 0.07, "shellback": 0.09, "mantis": 0.1 } },
+      { "from_wave": 14, "shares": { "wasp": 0.27, "beetle": 0.15, "moth": 0.12, "cicada": 0.08, "herder": 0.06, "hopper": 0.07, "shellback": 0.08, "mantis": 0.1, "raider": 0.07 } },
+      { "from_wave": 15, "shares": { "wasp": 0.25, "beetle": 0.14, "moth": 0.11, "cicada": 0.08, "herder": 0.06, "hopper": 0.06, "shellback": 0.08, "mantis": 0.09, "raider": 0.06, "cricket": 0.07 } },
+      { "from_wave": 16, "shares": { "wasp": 0.23, "beetle": 0.13, "moth": 0.08, "cicada": 0.08, "herder": 0.05, "hopper": 0.06, "shellback": 0.08, "mantis": 0.09, "raider": 0.06, "cricket": 0.07, "dragonfly": 0.07 } }
+    ],
+    "_bosses_note": "On top of the budget, on `wave` and then every `repeat` waves with health scaled by growth.",
+    "bosses": [
+      { "wave": 10, "repeat": 20, "type": "badger", "traits": ["armored"] },
+      { "wave": 20, "repeat": 20, "type": "hornet_queen", "traits": ["flying"] }
     ],
     "_traits_note": "Each rule gives `share` of that enemy type the trait from `from_wave`; a later rule for the same trait and type replaces an earlier one.",
     "traits": [
@@ -62,7 +79,12 @@
       { "trait": "stealth", "type": "wasp",   "from_wave": 12, "share": 0.05 },
       { "trait": "armored", "type": "beetle", "from_wave": 14, "share": 1.0 },
       { "trait": "armored", "type": "wasp",   "from_wave": 16, "share": 0.25 },
-      { "trait": "stealth", "type": "wasp",   "from_wave": 16, "share": 0.1 }
+      { "trait": "stealth", "type": "wasp",   "from_wave": 16, "share": 0.1 },
+      { "trait": "burrowing",  "type": "cricket",   "from_wave": 1, "share": 1.0 },
+      { "trait": "flying",     "type": "dragonfly", "from_wave": 1, "share": 1.0 },
+      { "trait": "regrowing",  "type": "beetle", "from_wave": 17, "share": 0.4 },
+      { "trait": "fireproof",  "type": "cicada", "from_wave": 18, "share": 0.5 },
+      { "trait": "toxinproof", "type": "wasp",   "from_wave": 19, "share": 0.2 }
     ]
   },
   "sim": {

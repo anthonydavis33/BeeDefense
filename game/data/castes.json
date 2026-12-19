@@ -59,5 +59,40 @@
     "rate_mult": 3.0,
     "air": true,
     "targeting": "first"
+  },
+  "burst": {
+    "name": "Burst",
+    "desc": "Stings up to 6 enemies close around it at once, hidden ones too. Very short range: build it beside the path.",
+    "cost_mult": 1.4,
+    "range": 2.4,
+    "damage_mult": 1.2,
+    "rate_mult": 0.5,
+    "ring_max": 6,
+    "air": true,
+    "targeting": "first"
+  },
+  "lance": {
+    "name": "Lance",
+    "desc": "A stinger that flies straight through its target, hitting up to 3 more enemies in the line.",
+    "cost_mult": 1.5,
+    "range": 4.5,
+    "damage_mult": 2.0,
+    "rate_mult": 0.42,
+    "pierce": 3,
+    "pierce_width": 0.35,
+    "air": true,
+    "targeting": "first"
+  },
+  "nurse": {
+    "name": "Nurse",
+    "desc": "Hives within 5.5 units attack 40% faster. Its own sting is weak, and Nurses don't stack.",
+    "cost_mult": 1.2,
+    "range": 3.0,
+    "damage_mult": 0.5,
+    "rate_mult": 0.5,
+    "boost_radius": 5.5,
+    "boost_rate": 1.4,
+    "air": true,
+    "targeting": "first"
   }
 }

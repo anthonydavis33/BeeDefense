@@ -1,13 +1,37 @@
-## The hive's hex grid. Cell 0 is the center; cells 1-6 ring it, going around.
+## The hive's hex grid. Cell 0 is the center; cells 1-6 ring it, going around. A fully
+## grown hive adds a second ring, cells 7-18: 7 is outside 1, 8 lies between 1 and 2, and so on.
 ## A cell holds a honey color id ("red", ...) or "" when empty.
-## The 19-cell hive later adds a second ring; only the 7-cell layout exists so far.
 extends RefCounted
 
 const CELLS := 7
-const NEIGHBORS: Array = [
-	[1, 2, 3, 4, 5, 6],
-	[0, 2, 6], [0, 1, 3], [0, 2, 4], [0, 3, 5], [0, 4, 6], [0, 5, 1],
-]
+const FULL_CELLS := 19
+## Cell centers, in units of the distance between touching cells.
+static var POSITIONS: Array = _make_positions()
+## Touching cells for the full comb; smaller combs ignore cells they don't have.
+static var NEIGHBORS: Array = _make_neighbors()
+
+
+static func _make_positions() -> Array:
+	var dirs: Array = []
+	for k in 6:
+		dirs.append(Vector2.from_angle(deg_to_rad(60.0 * k - 60.0)))
+	var out: Array = [Vector2.ZERO]
+	out.append_array(dirs)
+	for k in 6:
+		out.append(dirs[k] * 2.0)
+		out.append(dirs[k] + dirs[(k + 1) % 6])
+	return out
+
+
+static func _make_neighbors() -> Array:
+	var out: Array = []
+	for a in FULL_CELLS:
+		var near: Array = []
+		for b in FULL_CELLS:
+			if a != b and POSITIONS[a].distance_to(POSITIONS[b]) < 1.1:
+				near.append(b)
+		out.append(near)
+	return out
 
 
 static func empty_cells() -> Array:
@@ -27,7 +51,7 @@ static func cluster_cells(cells: Array, start: int) -> Array:
 	while not stack.is_empty():
 		var c: int = stack.pop_back()
 		for n in NEIGHBORS[c]:
-			if not seen.has(n) and cells[n] == color:
+			if n < cells.size() and not seen.has(n) and cells[n] == color:
 				seen[n] = true
 				stack.append(n)
 	var out: Array = seen.keys()
@@ -43,7 +67,7 @@ static func cluster_size(cells: Array, start: int) -> int:
 static func all_clusters(cells: Array) -> Array:
 	var done := {}
 	var out: Array = []
-	for c in CELLS:
+	for c in cells.size():
 		if cells[c] == "" or done.has(c):
 			continue
 		var group := cluster_cells(cells, c)
@@ -73,9 +97,9 @@ static func analyze(cells: Array, tiers: Array) -> Dictionary:
 ## Shared edges between two different honey colors: {"purple+red": 2}, colors sorted.
 static func borders(cells: Array) -> Dictionary:
 	var out: Dictionary = {}
-	for c in CELLS:
+	for c in cells.size():
 		for n in NEIGHBORS[c]:
-			if n <= c:
+			if n <= c or n >= cells.size():
 				continue
 			var a: String = cells[c]
 			var b: String = cells[n]
@@ -84,3 +108,14 @@ static func borders(cells: Array) -> Dictionary:
 			var key := (a + "+" + b) if a < b else (b + "+" + a)
 			out[key] = out.get(key, 0) + 1
 	return out
+
+
+## Whether two groups of cells share a cell or touch.
+static func touching(a: Array, b: Array) -> bool:
+	for c in a:
+		if c in b:
+			return true
+		for n in NEIGHBORS[c]:
+			if n in b:
+				return true
+	return false

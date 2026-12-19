@@ -59,6 +59,8 @@ def report(game):
           + f"; triggers: {counts(triggers)}")
     print(f"  Specials: {counts(Counter(e['special'] for e in of('infuse')))}; trees planted: {len(of('plant'))}"
           f"; Mortars re-aimed: {len(of('aim'))}; help opened: {len(of('help_open'))}")
+    gods = ", ".join(f"{g['god']} (wave {int(g['wave'])})" for g in of("god")) or "none"
+    print(f"  Abilities used: {counts(Counter(e['ability'] for e in of('ability')))}; Bee Gods: {gods}")
     for w in of("wave_end"):
         if w["leaks"]:
             print(f"    Wave {int(w['wave'])}: {counts(Counter(w['leaks']))} got through, {int(w['lives'])} lives left")

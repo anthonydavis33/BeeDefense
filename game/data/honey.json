@@ -16,5 +16,11 @@
     "dps_per_stack": 2, "max_stacks": 5, "duration": 4.0,
     "tier2_scales": "dps",
     "tier3": "spread_on_death", "spread_radius": 1.5
+  },
+  "blue": {
+    "name": "Blue", "color": "#58c4f0", "effect": "freeze",
+    "stacks": 4, "duration": 1.5, "immune": 2.5,
+    "tier2_scales": "duration",
+    "tier3": "chill_splash", "splash_radius": 1.0, "splash_max": 3
   }
 }

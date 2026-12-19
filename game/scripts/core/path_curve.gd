@@ -37,6 +37,18 @@ func distance_to(p: Vector2) -> float:
 	return best
 
 
+## Distance along the path of the point on it nearest to `p`.
+func nearest_dist(p: Vector2) -> float:
+	var best := INF
+	var out := 0.0
+	for i in range(1, points.size()):
+		var q := Geometry2D.get_closest_point_to_segment(p, points[i - 1], points[i])
+		if p.distance_to(q) < best:
+			best = p.distance_to(q)
+			out = cum[i - 1] + points[i - 1].distance_to(q)
+	return out
+
+
 ## Length of path (in units) within `radius` of `center`, by sampling.
 func coverage(center: Vector2, radius: float, step: float = 0.05) -> float:
 	var covered := 0.0

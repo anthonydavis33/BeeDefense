@@ -23,6 +23,10 @@ Two rules from the design doc still apply to everything below:
 
 ---
 
+**Also built since this list was written:** Burst, Lance and Nurse hives; the Swarm Strike ability; Herder Ant, Grasshopper, Shellback, Hornet Raider, Mole Cricket and Dragonfly; the Honey Badger and Hornet Queen bosses; and the Regrowing, Burrowing and color-resistant traits.
+
+---
+
 ## Attack types
 
 ### Your list, mapped
@@ -33,8 +37,8 @@ Two rules from the design doc still apply to everything below:
 | AoE bomb | Delivery | **Bomb hive**: lobs a wax ball that bursts on impact | **Built** |
 | Poison that stays on the ground, shows stealth | Element + shape | Toxic Pool already exists; it also reveals stealth inside it | **Built** |
 | Damage-over-time fire | Element | Red honey burn | **Built** |
-| Ice that freezes | Element | New **frost honey** (a fourth color, e.g. white or blue flowers) that freezes solid; purple stays the slow | New |
-| Tack-generator-style track items | Player ability | **Wax caltrops**: drop sticky stingers onto the path; each pops a few enemies, then is spent | New |
+| Ice that freezes | Element | **Frost honey** (blue flowers) freezes solid; purple stays the slow | **Built** |
+| Tack-generator-style track items | Player ability | **Wax caltrops**: drop sticky stingers onto the path; each pops a few enemies, then is spent | **Built** |
 | Sniper across the map | Delivery | **Scout hive**: one heavy sting at any range, slow to reload | **Built** |
 | Mortar you aim | Delivery | **Mortar hive**: you set a target point; it shells that spot on a timer | **Built** |
 | Fast attack speed | Delivery | **Swarm hive**: many weak stings very fast; best against crowds of small enemies | **Built** |
@@ -69,16 +73,16 @@ Two rules from the design doc still apply to everything below:
 | Ground flyers | Pulls flyers down | Anti-air nets | Ground combo | **Built** |
 | Vulnerable | Takes more damage | Mark/debuff towers | Hex | **Built** |
 | Armor shred | Lowers armor | Acid, corrosion | Rot | **Built** |
-| Freeze | Frozen solid; can shatter for bonus damage | Ice towers | Frost honey | New |
+| Freeze | Frozen solid; can shatter for bonus damage | Ice towers | Frost honey, Shatter | **Built** |
 | Stun | Stops everything briefly, including abilities | Blast towers | Concussive bomb | New |
 | Sticky / glue | Slow that lasts until it wears off, spreads by contact | Glue towers | **Amber honey** (propolis is the real bee glue) | New |
-| Knockback | Pushes enemies back along the path | Wind and gust towers | Wing gust | New |
+| Knockback | Pushes enemies back along the path | Wind and gust towers | Gust combo | **Built** |
 | Pull / gather | Drags enemies together | Vortex towers | **Pheromone lure**: clumps enemies for bombs | New |
-| Confuse | Enemies walk backward briefly | Charm effects | **Royal jelly** scent | New |
+| Confuse | Enemies walk backward briefly | Charm effects | Smoke ability | **Built** |
 | Reveal | Lets stealth enemies be targeted | Radar and detector towers | Scout hive, Toxic Pool | **Built** |
 | Execute | Instantly kills enemies below a health % | Finisher towers | **Coup sting** | New |
 | Bounty | Extra currency from kills | Bounty towers | **Harvest**: extra essence or wax per kill | New |
-| Shatter / reaction | Bonus when two effects meet (frozen + bomb, burning + poison) | Element combo TDs | More border combos | Partly built (Snare, Ground) |
+| Shatter / reaction | Bonus when two effects meet (frozen + bomb, burning + poison) | Element combo TDs | All six color pairs have a border combo | **Built** |
 
 ### Support, economy and player abilities
 
@@ -155,8 +159,8 @@ These reuse code that already exists (zones, roots, spawning, damage over time),
 ## Open questions
 
 - [x] Delivery as a hive caste chosen at build, or unlocked through levels or essence? *Decided: picked when building.*
-- [ ] Ice: a new frost honey color (new flowers), or a stronger purple tier?
-- [ ] How are player abilities unlocked: by wave, by spending essence, or between stages?
+- [x] Ice: a new frost honey color (new flowers), or a stronger purple tier? *Built as a new color, blue.*
+- [ ] How are player abilities unlocked: by wave, by spending essence, or between stages? *Trying: by wave.*
 - [ ] Do hive-attacking enemies (hornet raider, wax moth) fit the puzzle, or make losing cells feel unfair?
 
 ## Sources

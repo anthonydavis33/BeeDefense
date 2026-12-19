@@ -1,0 +1,7 @@
+{
+  "_note": "Bee Gods. A hive with enough fused specials becomes the god of its center color; one of each at a time. Every cooldown seconds it acts on the max_hit enemies nearest the queen, anywhere, flying or hidden. Capped so it doesn't scale with crowds.",
+  "red":    { "name": "Ember Queen",   "cooldown": 8.0, "max_hit": 8,  "damage": 30, "burn_dps": 12, "duration": 3.0, "desc": "scorches the 8 enemies nearest your queen" },
+  "purple": { "name": "Dusk Matron",   "cooldown": 8.0, "max_hit": 10, "damage": 20, "slow": 0.5, "hex": 0.4, "duration": 4.0, "desc": "slows and weakens the 10 enemies nearest your queen" },
+  "green":  { "name": "Blight Mother", "cooldown": 8.0, "max_hit": 10, "damage": 10, "rot_stacks": 5, "rot_dps": 2, "duration": 4.0, "desc": "rots the 10 enemies nearest your queen and strips their armor" },
+  "blue":   { "name": "Winter Queen",  "cooldown": 8.0, "max_hit": 8,  "damage": 30, "freeze": 1.5, "desc": "freezes the 8 enemies nearest your queen" }
+}

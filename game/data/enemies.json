@@ -9,5 +9,23 @@
 
   "mantis":   { "name": "Brood Mantis", "health": 140, "speed": 0.7, "cost": 14, "wax": 14, "lives": 5, "essence": "Shell", "joins_at": 13, "color": "#6fae3f", "radius": 0.42,
                 "hatches": { "type": "mantling", "count": 8, "spacing": 0.2, "verb": "bursts into" } },
-  "mantling": { "name": "Mantling", "health": 10, "speed": 1.9, "cost": 0, "wax": 1, "lives": 1, "essence": "", "color": "#b7e08a", "radius": 0.13 }
+  "mantling": { "name": "Mantling", "health": 10, "speed": 1.9, "cost": 0, "wax": 1, "lives": 1, "essence": "", "color": "#b7e08a", "radius": 0.13 },
+
+  "herder":    { "name": "Herder Ant", "health": 45, "speed": 1.2, "cost": 5, "wax": 8, "lives": 1, "essence": "Fang", "joins_at": 8, "color": "#8c3b2a", "radius": 0.26,
+                 "hint": "heals insects near it", "heals": { "radius": 1.5, "per_second": 5, "max_hit": 4 } },
+  "hopper":    { "name": "Grasshopper", "health": 45, "speed": 1.1, "cost": 4, "wax": 7, "lives": 1, "essence": "Wing", "joins_at": 11, "color": "#9fd14b", "radius": 0.26,
+                 "hint": "leaps ahead unless slowed or held", "leaps": { "distance": 2.5, "every": 4.0 } },
+  "shellback": { "name": "Shellback", "health": 50, "speed": 0.9, "cost": 7, "wax": 12, "lives": 2, "essence": "Shell", "joins_at": 12, "color": "#4a6f8c", "radius": 0.34,
+                 "hint": "its shield grows back if nothing hurts it for 2 seconds", "shield": { "health": 40, "per_second": 20, "delay": 2.0 } },
+  "raider":    { "name": "Hornet Raider", "health": 70, "speed": 1.2, "cost": 8, "wax": 12, "lives": 2, "essence": "Fang", "joins_at": 14, "color": "#e07a1f", "radius": 0.3,
+                 "hint": "stings a nearby hive, stopping its attacks for 3 seconds", "raids": { "range": 2.5, "seconds": 3.0, "guard": 6.0, "every": 6.0, "first": 1.0 } },
+  "cricket":   { "name": "Mole Cricket", "health": 60, "speed": 1.1, "cost": 6, "wax": 10, "lives": 2, "essence": "Shell", "joins_at": 15, "color": "#7a5a3a", "radius": 0.28 },
+  "dragonfly": { "name": "Dragonfly", "health": 90, "speed": 1.3, "cost": 9, "wax": 12, "lives": 2, "essence": "Wing", "joins_at": 16, "color": "#3fa7b5", "radius": 0.34,
+                 "hint": "drops Raider Ants as it flies", "drops": { "type": "ant", "count": 4, "every": 3.0 } },
+  "ant":       { "name": "Raider Ant", "health": 12, "speed": 2.2, "cost": 0, "wax": 1, "lives": 1, "essence": "", "color": "#c2452d", "radius": 0.14 },
+
+  "badger":       { "name": "Honey Badger", "boss": true, "health": 1200, "speed": 0.6, "cost": 0, "wax": 100, "lives": 10, "essence": "Shell", "essence_count": 15, "joins_at": 10, "color": "#3b3b3b", "radius": 0.6, "cc": 0.35,
+                    "hint": "a huge armored boss that shrugs off most slows and holds" },
+  "hornet_queen": { "name": "Hornet Queen", "boss": true, "health": 1800, "speed": 0.6, "cost": 0, "wax": 200, "lives": 10, "essence": "Wing", "essence_count": 20, "joins_at": 20, "color": "#d1521f", "radius": 0.6, "cc": 0.35,
+                    "hint": "a flying boss that drops Hornet Raiders", "drops": { "type": "raider", "count": 5, "every": 6.0 } }
 }

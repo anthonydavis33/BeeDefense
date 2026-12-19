@@ -114,6 +114,8 @@ func _process(_delta: float) -> bool:
 			_click(_cell(0))
 			_check("cluster is infused", b.hives[tree].infusions.size() == 1)
 			_key(KEY_U)
+			_key(KEY_Q)
+			_check("caltrops are locked on wave 1", main.casting == "")
 			_key(KEY_SPACE)
 		14:
 			_check("Space starts the wave", b.state == "wave")
@@ -128,16 +130,26 @@ func _process(_delta: float) -> bool:
 			pass
 		18:
 			_check("wave ends", b.state == "build")
+			while b.hives[tree].level < b.max_level():
+				b.upgrade(tree)
+		19:
+			_click_control(main.brush_buttons["green"])
+			_click(_cell(18))
+			_check("the outer ring can be clicked", b.hives[tree].cells.size() == 19 and b.hives[tree].cells[18] == "green")
+			_key(KEY_Q)
+			_check("Q picks caltrops", main.casting == "caltrops")
+			_click(main._to_px(Vector2(5, 3)))
+			_check("a click drops them", b.traps.size() == 1 and main.casting == "")
 			b.start_wave()
 			b.lives = 1
 			b.spawn_queue.clear()
 			b._spawn({"type": "wasp", "traits": []}, b.path.length - 0.01)
-		19, 20, 21:
+		20, 21, 22:
 			pass
-		22:
+		23:
 			_check("stage is lost", b.state == "lost")
 			_key(KEY_R)
-		23:
+		24:
 			_check("R restarts", b != main.battle or main.battle.wave == 0)
 			_check_log()
 			print("UI OK" if failures == 0 else "UI FAIL: %d" % failures)
@@ -157,7 +169,7 @@ func _check_log() -> void:
 				seen[d.event] = []
 			seen[d.event].append(d)
 	var want := {"session_start": 1, "game_start": 2, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
-		"paint": 6, "infuse": 1, "upgrade": 1, "wave_start": 1, "wave_end": 2, "game_end": 1}
+		"paint": 7, "infuse": 1, "upgrade": 1, "ability": 1, "wave_start": 1, "wave_end": 2, "game_end": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()
 		_check("log has %d %s, got %d" % [want[k], k, n], n == want[k])

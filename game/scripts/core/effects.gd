@@ -1,4 +1,5 @@
-## Status effects on a single enemy: armor, damage taken, burn, poison, Rot, slow and Hex.
+## Status effects on a single enemy: armor, shields, damage taken, burn, poison, Rot, slow,
+## Hex, chill and freeze, and what hides an enemy (stealth, burrowing).
 ## Pure functions over the enemy dictionary; battle.gd decides who gets what.
 ##
 ## `air`: Flying enemies ignore an effect unless it is marked air (Fog, Wildfire, Spores).
@@ -14,6 +15,11 @@ static func new_status() -> Dictionary:
 		"rot_stacks": 0, "rot_dps": 0.0, "rot_t": 0.0, "rot_strip": 0.0,
 		"vuln": 0.0, "vuln_t": 0.0,
 		"root_t": 0.0, "grounded_t": 0.0, "reveal_t": 0.0,
+		"chill": 0, "chill_t": 0.0, "freeze_t": 0.0, "thaw_t": 0.0,
+		"crack_t": 0.0, "turn_t": 0.0,
+		"resist": "", "regen": 0.0, "cc": 1.0,
+		"shield": 0.0, "shield_max": 0.0, "shield_rate": 0.0, "shield_delay": 0.0, "unhurt_t": 0.0,
+		"burrows": false, "burrow_up": 0.0, "burrow_down": 0.0, "burrow_clock": 0.0, "surface_t": 0.0,
 	}
 
 
@@ -23,16 +29,27 @@ static func is_airborne(e: Dictionary) -> bool:
 
 
 static func reaches(e: Dictionary, air: bool) -> bool:
-	return air or not is_airborne(e)
+	return (air or not is_airborne(e)) and not is_under(e)
+
+
+## Burrowing: underground part of the time. Nothing reaches it there, but pools on the path
+## and anything that reveals it force it up.
+static func is_under(e: Dictionary) -> bool:
+	return e.burrows and e.burrow_clock >= e.burrow_up and e.surface_t <= 0.0 and e.reveal_t <= 0.0
+
+
+static func surface(e: Dictionary, duration: float) -> void:
+	if e.burrows:
+		e["surface_t"] = maxf(e.surface_t, duration)
 
 
 ## Stealth: hives can't aim at a hidden enemy, but area effects still hit it.
 static func is_hidden(e: Dictionary) -> bool:
-	return e.stealth and e.reveal_t <= 0.0
+	return (e.stealth and e.reveal_t <= 0.0) or is_under(e)
 
 
 static func reveal(e: Dictionary, duration: float, air: bool) -> bool:
-	if not e.stealth or not reaches(e, air):
+	if not (e.stealth or e.burrows) or (is_airborne(e) and not air):
 		return false
 	e["reveal_t"] = maxf(e.reveal_t, duration)
 	return true
@@ -40,9 +57,9 @@ static func reveal(e: Dictionary, duration: float, air: bool) -> bool:
 
 ## Snare: a ground enemy stops moving. Airborne flyers can't be snared.
 static func root(e: Dictionary, duration: float) -> bool:
-	if is_airborne(e):
+	if not reaches(e, false):
 		return false
-	e["root_t"] = maxf(e.root_t, duration)
+	e["root_t"] = maxf(e.root_t, duration * e.cc)
 	return true
 
 
@@ -54,30 +71,76 @@ static func ground(e: Dictionary, duration: float) -> bool:
 	return true
 
 
-## Fraction of normal speed this step (0 while rooted).
+static func is_held(e: Dictionary) -> bool:
+	return e.root_t > 0.0 or e.freeze_t > 0.0
+
+
+## Fraction of normal speed this step: 0 while held, negative while smoke turns it around.
+## `cc` is below 1 for bosses, which shrug off most crowd control.
 static func speed_factor(e: Dictionary) -> float:
-	return 0.0 if e.root_t > 0.0 else 1.0 - e.slow
+	if is_held(e):
+		return 0.0
+	var f: float = 1.0 - e.slow * e.cc
+	return -f if e.turn_t > 0.0 else f
 
 
-## Armor left after Rot strips some.
+## Chill: `stacks` chills freeze an enemy solid; then it can't be chilled for `immune` seconds.
+static func chill(e: Dictionary, stacks: int, duration: float, immune: float, air: bool) -> bool:
+	if not reaches(e, air) or e.resist == "freeze" or e.freeze_t > 0.0 or e.thaw_t > 0.0:
+		return false
+	e["chill"] += 1
+	e["chill_t"] = 4.0
+	if e.chill >= stacks:
+		freeze(e, duration, immune)
+	return true
+
+
+static func freeze(e: Dictionary, duration: float, immune: float) -> void:
+	if e.resist == "freeze":
+		return
+	e["chill"] = 0
+	e["freeze_t"] = maxf(e.freeze_t, duration * e.cc)
+	e["thaw_t"] = e.freeze_t + immune
+
+
+## Crack: armor and shield are gone while it lasts.
+static func crack(e: Dictionary, duration: float) -> bool:
+	if (e.armor <= 0.0 and e.shield_max <= 0.0) or is_under(e):
+		return false
+	e["crack_t"] = maxf(e.crack_t, duration)
+	e["shield"] = 0.0
+	return true
+
+
+## Smoke: walks back the way it came.
+static func turn(e: Dictionary, duration: float) -> void:
+	e["turn_t"] = maxf(e.turn_t, duration * e.cc)
+
+
+## Armor left after Crack or Rot strips some.
 static func effective_armor(e: Dictionary) -> float:
+	if e.crack_t > 0.0:
+		return 0.0
 	var stripped: float = e.rot_stacks * e.rot_strip if e.rot_t > 0.0 else 0.0
 	return maxf(0.0, e.armor - stripped)
 
 
-## Applies damage and returns what landed. Armor only reduces stings; burn and poison ignore it.
+## Applies damage (shield first) and returns what landed. Armor only reduces stings; burn and poison ignore it.
 ## Hex raises all damage taken.
 static func deal(e: Dictionary, amount: float, is_sting: bool) -> float:
 	if is_sting:
 		amount = maxf(1.0, amount - effective_armor(e))
 	if e.vuln_t > 0.0:
 		amount *= 1.0 + e.vuln
-	e["hp"] -= amount
+	e["unhurt_t"] = 0.0
+	var soaked := minf(e.shield, amount)
+	e["shield"] -= soaked
+	e["hp"] -= amount - soaked
 	return amount
 
 
 static func burn(e: Dictionary, dps: float, duration: float, air: bool) -> bool:
-	if not reaches(e, air):
+	if not reaches(e, air) or e.resist == "burn":
 		return false
 	if e.burn_t <= 0.0 or dps >= e.burn_dps:
 		e["burn_dps"] = dps
@@ -86,7 +149,7 @@ static func burn(e: Dictionary, dps: float, duration: float, air: bool) -> bool:
 
 
 static func poison(e: Dictionary, dps_per_stack: float, max_stacks: int, duration: float, air: bool) -> bool:
-	if not reaches(e, air):
+	if not reaches(e, air) or e.resist == "poison":
 		return false
 	# A source only adds stacks up to its own cap, so a weak area effect can't pump
 	# every enemy to a strong single-target poison's cap.
@@ -98,7 +161,7 @@ static func poison(e: Dictionary, dps_per_stack: float, max_stacks: int, duratio
 
 
 static func rot(e: Dictionary, dps_per_stack: float, max_stacks: int, duration: float, armor_per_stack: float, air: bool) -> bool:
-	if not reaches(e, air):
+	if not reaches(e, air) or e.resist == "poison":
 		return false
 	e["rot_stacks"] = mini(e.rot_stacks + 1, max_stacks)
 	e["rot_dps"] = maxf(e.rot_dps, dps_per_stack)
@@ -109,7 +172,7 @@ static func rot(e: Dictionary, dps_per_stack: float, max_stacks: int, duration: 
 
 ## Slows from different sources add up (to the cap); the same source refreshes.
 static func slow(e: Dictionary, source: String, amount: float, duration: float, air: bool) -> bool:
-	if not reaches(e, air):
+	if not reaches(e, air) or e.resist == "slow":
 		return false
 	var cur: Array = e.slows.get(source, [0.0, 0.0])
 	e.slows[source] = [maxf(cur[0], amount), maxf(cur[1], duration)]
@@ -121,8 +184,25 @@ static func hex(e: Dictionary, bonus: float, duration: float) -> void:
 	e["vuln_t"] = maxf(e.vuln_t, duration)
 
 
+## Regrowing enemies heal unless something is eating at them.
+static func is_festering(e: Dictionary) -> bool:
+	return e.burn_t > 0.0 or e.poison_t > 0.0 or e.rot_t > 0.0
+
+
 ## Advance timers and apply damage over time.
 static func tick(e: Dictionary, dt: float, slow_cap: float) -> void:
+	e["unhurt_t"] += dt
+	if e.regen > 0.0 and e.hp > 0.0 and not is_festering(e):
+		e["hp"] = minf(e.max_hp, e.hp + e.regen * dt)
+	if e.shield_max > 0.0 and e.unhurt_t >= e.shield_delay and e.crack_t <= 0.0:
+		e["shield"] = minf(e.shield_max, e.shield + e.shield_rate * dt)
+	if e.burrows and not is_held(e):
+		e["burrow_clock"] = fmod(e.burrow_clock + dt, e.burrow_up + e.burrow_down)
+	for key in ["chill_t", "freeze_t", "thaw_t", "crack_t", "turn_t", "surface_t"]:
+		if e[key] > 0.0:
+			e[key] -= dt
+	if e.chill_t <= 0.0:
+		e["chill"] = 0
 	if e.burn_t > 0.0:
 		deal(e, e.burn_dps * minf(dt, e.burn_t), false)
 		e["burn_t"] -= dt
@@ -171,6 +251,14 @@ static func active(e: Dictionary) -> Array:
 		out.append("hex")
 	if e.root_t > 0.0:
 		out.append("root")
-	if e.stealth and e.reveal_t > 0.0:
+	if (e.stealth or e.burrows) and e.reveal_t > 0.0:
 		out.append("reveal")
+	if e.freeze_t > 0.0:
+		out.append("freeze")
+	elif e.chill > 0:
+		out.append("chill")
+	if e.crack_t > 0.0:
+		out.append("crack")
+	if e.turn_t > 0.0:
+		out.append("turn")
 	return out

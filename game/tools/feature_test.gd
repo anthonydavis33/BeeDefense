@@ -1,0 +1,320 @@
+## Checks the late game, frost, combos, new creatures, castes and abilities with the real data.
+##   godot --headless --path game --script res://tools/feature_test.gd    # must print FEATURE OK
+extends SceneTree
+
+const Battle = preload("res://scripts/core/battle.gd")
+const Effects = preload("res://scripts/core/effects.gd")
+const GameData = preload("res://scripts/core/game_data.gd")
+const Honeycomb = preload("res://scripts/core/honeycomb.gd")
+
+const DT := 0.05
+
+var failures := 0
+
+
+func _initialize() -> void:
+	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
+			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities"]:
+		call(test)
+	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
+	quit(0 if failures == 0 else 1)
+
+
+func _check(label: String, ok: bool) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL ", label)
+
+
+## A battle in an empty wave, with plenty of everything. A far-off enemy keeps the wave going.
+func _battle(wave: int = 19):
+	var b = Battle.new(GameData.load_all())
+	b.wax = 100000
+	b.lives = 1000
+	for k in b.essence:
+		b.essence[k] = 100000
+	b.wave = wave
+	b.start_wave()
+	b.spawn_queue.clear()
+	return b
+
+
+func _add(b, type: String, dist: float, traits: Array = []) -> Dictionary:
+	b._spawn({"type": type, "traits": traits}, dist)
+	return b.enemies[-1]
+
+
+func _run(b, seconds: float) -> void:
+	for k in roundi(seconds / DT):
+		b.step(DT)
+
+
+## A hive on tree 0 with the given cells, grown to the full comb if more than 7 are given.
+func _hive(b, tree: int, caste: String, cells: Array) -> Dictionary:
+	b.build_hive(tree, caste)
+	if cells.size() > 7:
+		while b.hives[tree].level < b.max_level():
+			b.upgrade(tree)
+	for c in b.hives[tree].pollen:
+		b.hives[tree].pollen[c] = 10000.0
+	for k in cells.size():
+		b.paint(tree, k, cells[k])
+	return b.hives[tree]
+
+
+const R := "red"
+const P := "purple"
+const G := "green"
+const B := "blue"
+## Center cluster 0-3 plus 7-9; second 4-6 plus 15-17; third 11-13.
+const THREE := [R, R, R, R, P, P, P, R, R, R, "", G, G, G, "", P, P, P, ""]
+
+
+func _test_comb() -> void:
+	var inner := [[1, 2, 3, 4, 5, 6], [0, 2, 6], [0, 1, 3], [0, 2, 4], [0, 3, 5], [0, 4, 6], [0, 1, 5]]
+	for c in 7:
+		_check("inner neighbors of %d" % c, Honeycomb.NEIGHBORS[c].filter(func(n): return n < 7) == inner[c])
+	for c in 19:
+		var want := 6 if c < 7 else (3 if c % 2 == 1 else 4)
+		_check("cell %d has %d neighbors" % [c, want], Honeycomb.NEIGHBORS[c].size() == want)
+	var b = _battle()
+	_hive(b, 0, "sting", [])
+	_check("starts with 7 cells", b.hives[0].cells.size() == 7 and not b.can_paint(0, 7, ""))
+	for k in int(b.cfg.honeycomb.full_comb_level):
+		b.upgrade(0)
+	_check("grows to 19 cells", b.hives[0].cells.size() == 19)
+
+
+func _test_fusion() -> void:
+	var b = _battle()
+	var h := _hive(b, 0, "sting", [R, R, R, R, P, P, P])
+	b.infuse(0, 0, "Fang")
+	var base: float = b.specials.red_Fang.dps
+	_check("one special isn't fused", h.infusions[0].links == 0 and is_equal_approx(h.infusions[0].data.dps, base))
+	b.infuse(0, 4, "Shell")
+	_check("touching specials fuse", h.infusions[0].links == 1 and h.infusions[0].data.dps > base and h.infusions[1].data.air)
+	b.paint(0, 4, "")
+	_check("breaking one ends the fusion", h.infusions.size() == 1 and is_equal_approx(h.infusions[0].data.dps, base))
+
+
+func _test_gods() -> void:
+	var b = _battle()
+	for t in 2:
+		var h := _hive(b, t, "sting", THREE)
+		for cell in [0, 4, 12]:
+			_check("infuse %d" % cell, b.infuse(t, cell, "Fang"))
+		_check("three specials fuse", h.fused == 3)
+	_check("first hive is the red god", b.hives[0].god == "red")
+	_check("only one of each god", b.hives[1].god == "")
+	var e := _add(b, "beetle", 30.0)
+	var hidden := _add(b, "wasp", 25.0, ["stealth"])
+	_run(b, 4.2)
+	_check("the god reaches across the map", e.hp < e.max_hp)
+	_check("the god reaches hidden enemies", hidden.hp < hidden.max_hp)
+	b.sell(0)
+	_check("selling the god passes the title on", b.hives[1].god == "red")
+	b.paint(1, 12, "")
+	_check("losing a special loses the title", b.hives[1].god == "")
+	for c in [P, G, B]:
+		var b2 = _battle()
+		_hive(b2, 0, "sting", THREE.map(func(x): return c if x == R else (R if x == c else x)))
+		for cell in [0, 4, 12]:
+			b2.infuse(0, cell, "Shell")
+		_check(c + " god", b2.hives[0].god == c)
+		var e2 := _add(b2, "badger", 30.0)
+		_run(b2, 4.2)
+		_check(c + " god acts", e2.hp < e2.max_hp)
+
+
+func _test_freeze() -> void:
+	var b = _battle()
+	_hive(b, 0, "swarm", [B, B, B, B])
+	_check("chill reads well", "freeze" in b.describe_attack(0))
+	var e := _add(b, "badger", 4.0)
+	e["cc"] = 1.0
+	_run(b, 2.2)
+	_check("stings freeze", e.freeze_t > 0.0)
+	var at: float = e.dist
+	b.step(DT)
+	_check("frozen means still", e.dist == at)
+	for kind in b.essence_kinds():
+		var b2 = _battle()
+		_hive(b2, 0, "sting", [R, "", "", "", B, B, B])
+		b2.infuse(0, 4, kind)
+		var t := _add(b2, "badger", 3.5)
+		t["cc"] = 1.0
+		var froze := false
+		for k in 160:
+			b2.step(DT)
+			froze = froze or t.freeze_t > 0.0
+		_check("blue %s freezes" % kind, froze)
+
+
+func _test_combos() -> void:
+	for key in ["green+red", "blue+purple", "blue+red", "blue+green"]:
+		var b = _battle()
+		var colors: PackedStringArray = key.split("+")
+		_hive(b, 0, "sting", [colors[0], colors[1]])
+		var e := _add(b, "shellback", 4.5, ["armored"])
+		var shy := _add(b, "wasp", 4.0, ["stealth"])
+		shy["hp"] = 1000.0
+		var fired := false
+		for k in 40:
+			b.step(DT)
+			for ev in b.events:
+				if ev.kind == "combo" and ev.combo == key:
+					fired = true
+					match key:
+						"blue+red":
+							_check("Crack breaks armor and shield", Effects.effective_armor(e) == 0.0 and e.shield == 0.0)
+						"blue+green":
+							_check("Scent reveals", not Effects.is_hidden(shy))
+						"green+red":
+							_check("Blast hits both", shy.hp < 1000.0)
+			b.events.clear()
+		_check(key + " fires", fired)
+
+
+func _test_traits() -> void:
+	var b = _battle()
+	var e := _add(b, "beetle", 1.0, ["regrowing"])
+	e["hp"] = 20.0
+	_run(b, 1.0)
+	_check("regrowing heals", e.hp > 20.0)
+	Effects.burn(e, 0.1, 2.0, false)
+	var before: float = e.hp
+	_run(b, 1.0)
+	_check("burn stops regrowing", e.hp < before)
+	var f := _add(b, "cicada", 1.0, ["fireproof"])
+	_check("fireproof", not Effects.burn(f, 5.0, 1.0, true) and Effects.poison(f, 1.0, 5, 1.0, true))
+	var t := _add(b, "wasp", 1.0, ["toxinproof"])
+	_check("toxin-proof", not Effects.poison(t, 5.0, 5, 1.0, true) and Effects.burn(t, 1.0, 1.0, true))
+
+	var b2 = _battle()
+	_hive(b2, 0, "sting", [])
+	var c := _add(b2, "cricket", 4.0, ["burrowing"])
+	c["speed"] = 0.0
+	c["hp"] = 1000.0
+	c["burrow_clock"] = c.burrow_up
+	_run(b2, 1.0)
+	_check("nothing hits it underground", c.hp == 1000.0 and Effects.is_under(c))
+	Effects.surface(c, 1.0)
+	_run(b2, 0.5)
+	_check("surfacing exposes it", c.hp < 1000.0)
+	b2.build_hive(7, "scout")
+	c["surface_t"] = 0.0
+	c["burrow_clock"] = c.burrow_up
+	b2.sell(0)
+	before = c.hp
+	_run(b2, 0.2)
+	_check("a Scout digs it up", c.hp < before)
+
+
+func _test_creatures() -> void:
+	var b = _battle()
+	var herder := _add(b, "herder", 2.0)
+	var hurt := _add(b, "badger", 2.0)
+	hurt["hp"] = 100.0
+	_run(b, 1.0)
+	_check("herder heals others", hurt.hp > 104.0 and herder.hp == herder.max_hp)
+
+	b = _battle()
+	var hop := _add(b, "hopper", 0.0)
+	_run(b, 4.1)
+	_check("grasshopper leaps", hop.dist > 4.1 * hop.speed + 2.0)
+	b = _battle()
+	hop = _add(b, "hopper", 0.0)
+	for k in 90:
+		Effects.slow(hop, "t", 0.1, 1.0, true)
+		b.step(DT)
+	_check("slow stops leaps", hop.dist < 4.5 * hop.speed)
+
+	b = _battle()
+	var sb := _add(b, "shellback", 0.0)
+	Effects.deal(sb, 30.0, true)
+	_check("shield soaks", sb.hp == sb.max_hp and is_equal_approx(sb.shield, 10.0))
+	_run(b, 4.5)
+	_check("shield grows back", sb.shield == sb.shield_max)
+
+	b = _battle()
+	_hive(b, 0, "sting", [])
+	_add(b, "raider", 4.0)
+	_run(b, 1.1)
+	_check("raider stops a hive", b.hives[0].stun_t > 0.0)
+	for k in 5:
+		_add(b, "raider", 3.0)
+	_run(b, 3.5)
+	_check("the hive recovers, and more raiders can't stop it right away", b.hives[0].stun_t <= 0.0)
+
+	b = _battle()
+	_add(b, "dragonfly", 0.0, ["flying"])
+	_run(b, 13.0)
+	_check("dragonfly drops 4 ants", b.enemies.size() == 5)
+
+
+func _test_bosses() -> void:
+	for pair in [[10, "badger"], [20, "hornet_queen"], [30, "badger"]]:
+		var b = Battle.new(GameData.load_all())
+		b.wave = pair[0] - 1
+		b.start_wave()
+		var found: Array = b.spawn_queue.filter(func(s): return s.type == pair[1])
+		_check("one %s on wave %d" % [pair[1], pair[0]], found.size() == 1)
+		if pair[0] == 30:
+			_check("repeat bosses are tougher", found[0].hp_mult > 5.0)
+	var b2 = _battle()
+	var boss := _add(b2, "badger", 5.0)
+	Effects.root(boss, 1.0)
+	_check("bosses shrug off holds", boss.root_t < 0.5)
+	var had: int = b2.essence.Shell
+	boss["hp"] = 0.0
+	b2.step(DT)
+	_check("bosses drop extra essence", b2.essence.Shell == had + int(b2.enemy_types.badger.essence_count))
+
+
+func _test_castes() -> void:
+	var b = _battle()
+	_hive(b, 0, "burst", [])
+	var crowd := []
+	for k in 9:
+		crowd.append(_add(b, "badger", 4.5, ["stealth"]))
+	b.step(DT)
+	_check("burst hits 6, hidden or not", crowd.filter(func(e): return e.hp < e.max_hp).size() == 6)
+
+	b = _battle()
+	_hive(b, 1, "lance", [])  # tree 1 sits just above the first straight
+	crowd = []
+	for k in 8:
+		crowd.append(_add(b, "badger", 9.9, ["flying"]))
+	b.step(DT)
+	_check("lance pierces 3 more", crowd.filter(func(e): return e.hp < e.max_hp).size() == 4)
+
+	b = _battle()
+	_hive(b, 0, "sting", [])
+	var rate: float = b.hive_rate(0)
+	for t in b.trees.size():
+		if t > 0 and b.trees[t].distance_to(b.trees[0]) <= float(b.castes.nurse.boost_radius):
+			b.build_hive(t, "nurse")
+	_check("a tree is close enough to nurse", b.hives.size() > 1)
+	_check("nurse speeds up neighbors", is_equal_approx(b.hive_rate(0), rate * float(b.castes.nurse.boost_rate)))
+
+
+func _test_abilities() -> void:
+	var b = Battle.new(GameData.load_all())
+	_check("locked at first", not b.use_ability("caltrops", Vector2(5, 3)))
+	b = _battle()
+	_check("caltrops need the path", not b.use_ability("caltrops", Vector2(5, 6)))
+	_check("caltrops drop", b.use_ability("caltrops", Vector2(5, 3.2)))
+	_check("caltrops cool down", not b.use_ability("caltrops", Vector2(6, 3)))
+	for k in 15:
+		_add(b, "beetle", 4.0)
+	_run(b, 2.0)
+	var hit: Array = b.enemies.filter(func(e): return e.hp < e.max_hp)
+	_check("caltrops hit 12 and are spent", hit.size() == 12 and b.traps.is_empty())
+
+	var e := _add(b, "beetle", 15.0)
+	b.use_ability("smoke", e.pos)
+	_run(b, 1.0)
+	_check("smoke turns enemies back", e.dist < 15.0)
+	var moth := _add(b, "badger", 20.0, ["flying"])
+	b.use_ability("strike", moth.pos)
+	_check("strike hits flyers", moth.hp < moth.max_hp)

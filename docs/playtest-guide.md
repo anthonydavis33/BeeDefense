@@ -24,7 +24,10 @@ Note the wave when each of these first happens:
 | Makes a combo, and whether they noticed | | |
 | Infuses a special | | |
 | Builds a hive type other than Sting | | |
-| Meets stealth wasps (wave 12), and how they respond | | |
+| Uses an ability (the first unlocks on wave 2) | | |
+| Meets the Honey Badger (wave 10) and stealth wasps (wave 12), and how they respond | | |
+| Grows a hive to 19 cells, and what they do with the space | | |
+| Fuses specials or crowns a Bee God, and whether they meant to | | |
 | Gets confused, bored or frustrated | | |
 
 ## After (10 minutes)
@@ -34,12 +37,13 @@ Ask these in order. The first ones are open so they don't give anything away.
 1. What was going on in that game? Explain it as if to a friend.
 2. What did you change during the game, and why?
 3. What does the honeycomb do?
-4. Did you see a bright line between two cells? What do you think it does? (**Goal 2.** Correct means something like "holds them in place" for purple and red, or "pulls flyers down" for purple and green.)
+4. Did you see a bright line between two cells? What do you think it does? (**Goal 2.** Correct means something like: purple and red holds them in place, purple and green pulls flyers down, red and green explodes, blue and purple blows them back, blue and red breaks armor, blue and green reveals hidden ones. Only count combos they made.)
 5. Which hive type did you like most? Was there one you never used? Why?
 6. How did you lose, or come closest to losing? Did it feel fair?
 7. Did pollen come in too slowly, too fast, or about right?
 8. Was the game too long, too short, or about right?
-9. Would you play again right now? What would you try?
+9. Were there too many new things at once, too few, or about right? When did you lose track?
+10. Would you play again right now? What would you try?
 
 ## Reading the results
 
@@ -57,6 +61,7 @@ For each game it lists how far they got, filled cells they changed, combos, spec
 | Goal 2: explain a combo | Most testers answer question 4 correctly | Make the effect more visible before adding more combos |
 | Sudden losses | Testers leak a little for a few waves before losing | The bot usually loses on the wave it first leaks, so soften the jump |
 | Unused hive types | Each type is built by at least one tester | Rework or cut it |
+| Pace of new things | Testers can name what most insects do | Version 0.2 adds something nearly every wave; spread it out or cut some |
 | Stage length | Testers want another go | Try a shorter stage before a longer one |
 
 With 3–5 people, look for problems that several of them share. The numbers are too small to mean much alone.

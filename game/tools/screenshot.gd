@@ -46,8 +46,13 @@ func _process(_delta: float) -> bool:
 		return false
 	main.speed = 3
 	if b.state == "build":
-		Bot.act(b, "split+auto+plant+mortar+swarm")
+		Bot.act(b, "split+auto+plant+mortar+lance+nurse+ability")
 		b.start_wave()
+	elif b.wave < target_wave:  # skip ahead without drawing every step
+		for k in 200:
+			if k % 10 == 0:
+				Bot.act_wave(b)
+			b.step(0.05)
 	elif b.wave >= target_wave and b.enemies.size() >= 25 and _stealth_ready(b) and _enemy_ready(b):
 		main.speed = 1
 		main.paused = true
@@ -57,7 +62,7 @@ func _process(_delta: float) -> bool:
 				if b.combos.has(key):
 					main.selected_tree = i
 		for i in b.hives:  # --caste=bomb selects a hive of that caste
-			if b.hives[i].caste == select_caste:
+			if b.hives[i].caste == select_caste or (select_caste == "god" and b.hives[i].god != ""):
 				main.selected_tree = i
 		if show_plant:
 			main.planting = true

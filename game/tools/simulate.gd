@@ -82,6 +82,7 @@ func run(data: Dictionary, max_waves: int, verbose: bool, strategy: String = "pl
 	var dt := float(b.cfg.sim.dt)
 	var combo_counts := {}
 	var hidden_leaks := 0
+	var gods := []
 	if verbose:
 		print("[%s] wave | budget | enemies | leaks | lives |  wax | essence F/S/W | hives | level+center/cluster+specials" % strategy)
 	while b.state == "build" and b.wave < max_waves:
@@ -92,11 +93,15 @@ func run(data: Dictionary, max_waves: int, verbose: bool, strategy: String = "pl
 		while b.state == "wave" and guard < 200000:
 			b.step(dt)
 			guard += 1
+			if guard % 10 == 0 and "ability" in strategy:
+				Bot.act_wave(b)
 			for ev in b.events:
 				if ev.kind == "combo":
 					combo_counts[ev.combo] = combo_counts.get(ev.combo, 0) + 1
 				elif ev.kind == "leak" and ev.hidden:
 					hidden_leaks += 1
+				elif ev.kind == "crowned":
+					gods.append("%s w%d" % [ev.god, b.wave])
 			b.events.clear()
 		if verbose:
 			var levels := []
@@ -117,7 +122,7 @@ func run(data: Dictionary, max_waves: int, verbose: bool, strategy: String = "pl
 		"first_leak": b.first_leak_wave,
 		"lost_on": lost_on,
 		"held": b.wave - (1 if lost_on > 0 else 0),
-		"notes": _notes(b, combo_counts, hidden_leaks),
+		"notes": _notes(b, combo_counts, hidden_leaks) + ("; gods: " + ", ".join(gods) if gods else ""),
 	}
 
 

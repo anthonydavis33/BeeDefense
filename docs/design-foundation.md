@@ -49,7 +49,7 @@ Published advice points to readable information, several counters per threat, an
 | Flying | Direct stings, Fog slow, Wildfire |
 | Stealth | Scout (sees and reveals), Toxic Pool (reveals), Bomb and Mortar splash |
 | Regrowing | Burn, poison, high burst |
-| Burrowing | A detector upgrade, pools on the path |
+| Burrowing | Scout, any pool on the path, Scent combo |
 | Resistant to one color | Either of the other two colors, plain stings |
 
 ## Reference numbers
@@ -134,6 +134,47 @@ Essence sets the shape and the honey color sets the element. Spend essence on an
 
 Traits so far: Armored (counters: Rot, Inferno, any burn or poison), Flying (counters: plain stings, Fog, Wildfire, Spores) and Stealth (below). Effects that cover the whole path win forever, because waves grow by adding enemies rather than health, so pools and clouds are kept short and local.
 
+## Late game and the second batch (greybox)
+
+All numbers are in `game/data`. Built before the first playtest results, so expect changes.
+
+**Full honeycomb:** a hive at level 4 grows from 7 cells to 19.
+
+**Fusion:** specials whose clusters touch fuse. Each gets 25% stronger per special it touches (up to two) and also reaches flyers.
+
+**Bee Gods:** three fused specials crown a hive as the god of its center color. There is one of each at a time. Every 8 seconds a god acts on the few enemies nearest the queen, anywhere on the map, even flying or hidden.
+
+| Center | Bee God | Power |
+| --- | --- | --- |
+| Red | Ember Queen | Scorches 8 enemies |
+| Purple | Dusk Matron | Slows 10 enemies and makes them take 40% more damage |
+| Green | Blight Mother | Rots 10 enemies and strips their armor |
+| Blue | Winter Queen | Freezes 8 enemies |
+
+**Frost honey (blue flowers):** stings chill, and 4 chills freeze an enemy for 1.5 s; it then can't be chilled for 2.5 s. Specials: Shatter (Fang; hits frozen enemies for double), Frost Pool (Shell) and Blizzard (Wing; chills everything in range).
+
+**New border combos:** Blast (red and green: area damage), Gust (blue and purple: pushes enemies back), Crack (blue and red: breaks armor and shields) and Scent (blue and green: reveals hidden and burrowed enemies).
+
+**New creatures and traits,** about one per wave:
+
+| From wave | What | Counters |
+| --- | --- | --- |
+| 8 | Herder Ant: heals insects near it | Scout, burst damage, splash |
+| 10 | **Boss: Honey Badger** (1,200 health, armored, resists slows and holds) | Burn, poison, Rot, Crack, Hex |
+| 11 | Grasshopper: leaps 2.5 units every 4 s | Any slow or hold, even coverage |
+| 12 | Shellback: a shield that grows back after 2 s without damage | Damage over time, fast stings, Crack |
+| 14 | Hornet Raider: stops a nearby hive for 3 s; the hive then can't be stopped for 6 s | Kill it at range, Snare, spreading hives out |
+| 15 | Mole Cricket: burrows (Burrowing) | Any pool, Scout, Scent |
+| 16 | Dragonfly: flies and drops Raider Ants | Anti-air early, splash for the ants |
+| 17 | Some beetles Regrow | Burn, poison, burst |
+| 18 | Some cicadas are Fireproof | Other colors, plain stings |
+| 19 | Some wasps are Toxin-proof | Other colors, plain stings |
+| 20 | **Boss: Hornet Queen** (1,800 health, flies, drops Hornet Raiders) | Stings, Wing or fused specials, Ground |
+
+**Player abilities:** free, unlocked by wave, with cooldowns that only run during waves. Caltrops (wave 2) hit the next 12 ground enemies to cross them, Smoke (wave 5) turns up to 15 enemies around for 2.5 s, and Swarm Strike (wave 8) deals 60 damage to up to 12 enemies.
+
+**What tuning showed:** fused pools never lost until each pool was capped at 15 enemies per tick, the same lesson as Bomb splash. Hornet Raiders needed a cap too, because a crowd of them could keep one hive stopped forever.
+
 ## Build plan and open questions
 
 **Stealth (greybox):** hives can't aim at a stealth enemy until it is revealed. 5% of wasps have it from wave 12, and 10% from wave 16.
@@ -163,9 +204,12 @@ Candidate attack types and creatures for later steps are collected in [attack-an
 | Bomb | 130 | 3.0 | 20 | 0.5/s | Splash: 20% damage plus honey to up to 4 more ground enemies within 0.8 units; can't hit flyers |
 | Scout | 150 | whole map | 30 | 0.33/s | Targets strongest; sees stealth, and reveals it within 3.5 units of its tree |
 | Mortar | 140 | 7.0 (aim point) | 13 | 0.4/s | Shells the aim point you choose; 0.8 s flight; hits up to 7 ground enemies within 1.0; can't hit flyers |
+| Burst | 140 | 2.4 | 12 | 0.5/s | Hits up to 6 enemies around it at once, hidden ones too |
+| Lance | 150 | 4.5 | 20 | 0.42/s | Pierces up to 3 more enemies in a line |
+| Nurse | 120 | 3.0 | 5 | 0.5/s | Hives within 5.5 units attack 40% faster; doesn't stack |
 | Swarm | 120 | 3.0 | 4 | 3/s | Applies honey three times as often; armor (4) cuts most of each sting |
 
-Bomb's single-target damage matches a Sting, so it isn't weak on thin early waves; splash is the tuning knob. Splash has to be capped: waves grow by adding enemies, so uncapped splash grew with the crowd and the bot never lost. In the simulator, plain Bomb builds hold to about wave 17 (plain stings about 15), honey plus Bomb about 23 (honey alone about 20), and everything combined 28–30. Scout adds about four waves to a plain build and is neutral with honey; its main job is answering stealth. Mortar holds to about wave 19 plain and 24 with honey; its strength comes from aiming at a bend, so it rewards reading the map. Swarm is the mirror of Scout: no gain without honey (wave 15), about three waves with it (23), because it applies honey effects three times as often. Armored enemies are its weakness.
+Bomb's single-target damage matches a Sting, so it isn't weak on thin early waves; splash is the tuning knob. Splash has to be capped: waves grow by adding enemies, so uncapped splash grew with the crowd and the bot never lost. In the simulator (before the second batch; current numbers are in CLAUDE.md), plain Bomb builds hold to about wave 17 (plain stings about 15), honey plus Bomb about 23 (honey alone about 20), and everything combined 28–30. Scout adds about four waves to a plain build and is neutral with honey; its main job is answering stealth. Mortar holds to about wave 19 plain and 24 with honey; its strength comes from aiming at a bend, so it rewards reading the map. Swarm is the mirror of Scout: no gain without honey (wave 15), about three waves with it (23), because it applies honey effects three times as often. Armored enemies are its weakness.
 
 Prove the hex puzzle is fun before making art or adding late-game content.
 
@@ -180,5 +224,7 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 - [ ] How much pollen does each hex cost, and how fast do workers deliver it? *Greybox: 15 pollen a cell. One worker per flower, each carrying 5 pollen per trip at 1.5 units/s with 1 s gathering, which works out to about 1–2 pollen/s per flower. Hives forage from the 3 nearest flowers within 4.5 units, and only while a wave runs.*
 - [ ] Can hexes be rearranged during a paused wave, or only between waves? *Greybox: any time, including while paused (`honeycomb.paint_during_wave`). Clearing a cell refunds nothing.*
 - [x] Do essences come from every kill, or as drops you collect? *Decided: every kill, balanced by escalating infusion costs, which are easier to tune than random drops.*
+- [ ] Are player abilities best unlocked by wave? *Greybox: yes, and free to use.*
+- [ ] What should wax buy late in a stage? The bot finishes with thousands unspent.
 - [ ] How long is one stage: 20, 30 or 40 waves?
 - [ ] Which platform comes first, PC or mobile?
