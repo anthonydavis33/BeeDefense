@@ -6,6 +6,8 @@ const GameData = preload("res://scripts/core/game_data.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Effects = preload("res://scripts/core/effects.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
+const HelpScreen = preload("res://scripts/game/help_screen.gd")
+const PlaytestLog = preload("res://scripts/game/playtest_log.gd")
 
 const FIXED_DT := 0.05
 const ORIGIN := Vector2(40, 100)
@@ -75,12 +77,28 @@ var aiming := false
 var btn_aim: Button
 var combo_rings: Array = []  ## {pos, t, color}
 
+## Tools that drive this scene set tool_run before adding it: no help screen and no log.
+var tool_run := false
+var ui_layer: CanvasLayer
+var help: HelpScreen
+var playtest_log: PlaytestLog
+var log_dirs: Array = PlaytestLog.default_dirs()
+var wave_combos := {}  ## combo triggers this wave, for the log
+var wave_leaks := {}  ## enemy type -> leaks this wave, for the log
+var end_logged := false
+
 
 func _ready() -> void:
 	data = GameData.load_all()
 	unit = float(data.map.unit_px)
 	_build_ui()
+	if not tool_run:
+		playtest_log = PlaytestLog.new(log_dirs)
+		_log("session_start", {"version": ProjectSettings.get_setting("application/config/version", "?"),
+			"date": Time.get_datetime_string_from_system()})
 	_new_battle()
+	if not tool_run:
+		_show_help()
 
 
 func _new_battle() -> void:
@@ -89,10 +107,14 @@ func _new_battle() -> void:
 	paused = false
 	accum = 0.0
 	flashes.clear()
+	wave_combos.clear()
+	wave_leaks.clear()
+	end_logged = false
+	_log("game_start", {"lives": battle.lives, "wax": battle.wax})
 
 
 func _process(delta: float) -> void:
-	if battle.state == "wave" and not paused:
+	if battle.state == "wave" and not paused and help == null:
 		accum += delta * speed
 		while accum >= FIXED_DT and battle.state == "wave":
 			battle.step(FIXED_DT)
@@ -110,15 +132,24 @@ func _process(delta: float) -> void:
 					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0))})
 			"wave_cleared":
 				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
+				_log_wave_end()
+			"leak":
+				wave_leaks[ev.type] = wave_leaks.get(ev.type, 0) + 1
 			"shell":
 				var sc: Color = COL_WAX_BALL if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": sc, "r": float(ev.radius)})
 			"hatch":
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": Color(battle.enemy_types[ev.type].color).lightened(0.4), "r": 0.7})
 			"combo":
+				wave_combos[ev.combo] = wave_combos.get(ev.combo, 0) + 1
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COMBO_COLORS.get(ev.combo, Color.WHITE),
 					"r": float(battle.combos[ev.combo].get("radius", 0.5))})
 	battle.events.clear()
+	if not battle.is_active() and not end_logged:
+		end_logged = true
+		if battle.state == "lost":
+			_log_wave_end()
+		_log("game_end", {"result": battle.state})
 
 	for f in flashes:
 		f["t"] -= delta
@@ -135,6 +166,11 @@ func _process(delta: float) -> void:
 # --- Input -------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if help != null:
+		if event is InputEventKey and event.pressed and not event.echo \
+				and event.keycode in [KEY_H, KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
+			_close_help()
+		return
 	if event is InputEventMouseMotion:
 		hover_tree = _tree_at(event.position)
 		plant_hover = (event.position - ORIGIN) / unit
@@ -145,6 +181,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if battle.set_aim(selected_tree, plant_hover):
 					aiming = false
 					_say("Mortar aimed")
+					_log("aim", {"tree": selected_tree, "x": snappedf(plant_hover.x, 0.1), "y": snappedf(plant_hover.y, 0.1)})
 				else:
 					_say("Out of this mortar's range")
 			else:
@@ -158,6 +195,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					selected_tree = battle.plant(plant_hover)
 					planting = false
+					_log("plant", {"tree": selected_tree})
 					_say("Planted: holds a hive from wave %d" % battle.tree_ready[selected_tree])
 			else:
 				planting = false
@@ -190,6 +228,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_plant()
 			KEY_A:
 				_on_aim()
+			KEY_H:
+				_show_help()
 			KEY_ESCAPE:
 				selected_tree = -1
 				planting = false
@@ -543,6 +583,7 @@ func _build_ui() -> void:
 	lbl_status = _label(18)
 	lbl_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(lbl_status)
+	top.add_child(_button("Help", _show_help))
 	btn_start = _button("Start wave", _on_start)
 	top.add_child(btn_start)
 	btn_plant = _button("Plant tree", _on_plant)
@@ -594,11 +635,12 @@ func _build_ui() -> void:
 	opt_target = OptionButton.new()
 	for mode in Battle.TARGETING:
 		opt_target.add_item("Target: " + mode)
-	opt_target.item_selected.connect(func(idx): battle.set_targeting(selected_tree, Battle.TARGETING[idx]))
+	opt_target.item_selected.connect(_on_target)
 	opt_target.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bottom.add_child(opt_target)
 
 	_build_honey_panel(layer)
+	ui_layer = layer
 
 
 func _build_honey_panel(layer: CanvasLayer) -> void:
@@ -732,8 +774,12 @@ func _on_hex_input(event: InputEvent) -> void:
 				_say(problem)
 			else:
 				battle.infuse(selected_tree, cell, color)
+				_log("infuse", {"tree": selected_tree, "special": battle.hives[selected_tree].infusions[-1].special})
 			return
-		if not battle.paint(selected_tree, cell, color):
+		var old: String = battle.hives[selected_tree].cells[cell]
+		if battle.paint(selected_tree, cell, color):
+			_log("paint", {"tree": selected_tree, "cell": cell, "color": color, "was": old, "combos": _combos_on(selected_tree)})
+		else:
 			if battle.state == "wave" and not bool(data.balance.honeycomb.paint_during_wave):
 				_say("Cells can only change between waves")
 			elif color != "" and battle.hives[selected_tree].cells[cell] != color:
@@ -915,6 +961,9 @@ func _say(text: String) -> void:
 func _on_start() -> void:
 	if battle.start_wave():
 		paused = false
+		wave_combos.clear()
+		wave_leaks.clear()
+		_log("wave_start", {"wax": battle.wax, "hives": _hive_summary()})
 
 
 func _on_plant() -> void:
@@ -934,12 +983,20 @@ func _set_speed(s: int) -> void:
 
 
 func _on_build(caste: String = "sting") -> void:
-	if selected_tree >= 0 and not battle.build_hive(selected_tree, caste):
-		_say("Not enough wax")
+	if selected_tree < 0 or battle.hives.has(selected_tree):
+		return
+	if battle.build_hive(selected_tree, caste):
+		_log("build", {"tree": selected_tree, "caste": caste})
+	else:
+		_say("This sapling is still growing" if not battle.is_tree_ready(selected_tree) else "Not enough wax")
 
 
 func _on_upgrade() -> void:
-	if selected_tree >= 0 and battle.hives.has(selected_tree) and not battle.upgrade(selected_tree):
+	if selected_tree < 0 or not battle.hives.has(selected_tree):
+		return
+	if battle.upgrade(selected_tree):
+		_log("upgrade", {"tree": selected_tree, "level": battle.hives[selected_tree].level})
+	else:
 		_say("Can't upgrade")
 
 
@@ -951,5 +1008,66 @@ func _on_aim() -> void:
 
 
 func _on_sell() -> void:
-	if selected_tree >= 0:
-		battle.sell(selected_tree)
+	if selected_tree >= 0 and battle.hives.has(selected_tree):
+		var caste: String = battle.hives[selected_tree].caste
+		if battle.sell(selected_tree):
+			_log("sell", {"tree": selected_tree, "caste": caste})
+
+
+func _on_target(idx: int) -> void:
+	battle.set_targeting(selected_tree, Battle.TARGETING[idx])
+	_log("target", {"tree": selected_tree, "mode": Battle.TARGETING[idx]})
+
+
+# --- Help and playtest log ---------------------------------------------------
+
+func _show_help() -> void:
+	if help != null:
+		return
+	var costs := {}
+	for caste in battle.castes:
+		costs[caste] = battle.hive_cost(caste)
+	help = HelpScreen.new()
+	help.setup(data, costs, playtest_log.path if playtest_log != null else "")
+	help.closed.connect(_close_help)
+	ui_layer.add_child(help)
+	_log("help_open")
+
+
+func _close_help() -> void:
+	if help != null:
+		help.queue_free()
+		help = null
+		_log("help_close")
+
+
+func _log(event: String, fields: Dictionary = {}) -> void:
+	if playtest_log == null:
+		return
+	var line := {"wave": battle.wave, "state": battle.state} if battle != null else {}
+	line.merge(fields)
+	playtest_log.add(event, line)
+
+
+func _log_wave_end() -> void:
+	_log("wave_end", {"lives": battle.lives, "wax": battle.wax, "essence": battle.essence.duplicate(),
+		"leaks": wave_leaks.duplicate(), "combo_triggers": wave_combos.duplicate()})
+
+
+## The border combos a hive's honeycomb currently has.
+func _combos_on(tree: int) -> Array:
+	return battle.hives[tree].honey.borders.keys().filter(func(k): return battle.combos.has(k))
+
+
+func _hive_summary() -> Array:
+	var out := []
+	for i in battle.hives:
+		var h: Dictionary = battle.hives[i]
+		out.append({"tree": i, "caste": h.caste, "level": h.level, "cells": h.cells.duplicate(),
+			"specials": h.infusions.map(func(inf): return inf.special), "combos": _combos_on(i)})
+	return out
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_log("quit")

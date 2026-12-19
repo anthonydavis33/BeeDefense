@@ -1,0 +1,172 @@
+## Plays the real scene with simulated clicks and keys, then checks the playtest log.
+##   godot --headless --path game --script res://tools/ui_test.gd    # must print UI OK
+extends SceneTree
+
+const LOG_DIR := "user://ui_test_logs"
+
+var main: Node
+var step := 0
+var wait := 0
+var failures := 0
+var tree := 0
+var goal := Vector2.ZERO
+
+
+func _initialize() -> void:
+	root.size = Vector2i(1600, 800)
+	main = load("res://scenes/main.tscn").instantiate()
+	main.log_dirs = [LOG_DIR]
+	root.add_child(main)
+
+
+func _check(label: String, ok: bool) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL ", label)
+
+
+func _click(p: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = p
+	m.global_position = p
+	root.push_input(m, true)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = button
+		e.pressed = down
+		e.position = p
+		e.global_position = p
+		root.push_input(e, true)
+
+
+func _click_control(c: Control) -> void:
+	_click(c.get_global_rect().get_center())
+
+
+func _key(code: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.pressed = down
+		root.push_input(e, true)
+
+
+func _cell(cell: int) -> Vector2:
+	return main.hex_ctl.get_global_rect().position + main._cell_center(cell)
+
+
+func _process(_delta: float) -> bool:
+	wait += 1
+	if wait < 3:  # give the UI a few frames to lay out after each step
+		return false
+	wait = 0
+	step += 1
+	var b = main.battle
+	match step:
+		1:
+			_check("help opens at launch", main.help != null)
+			_click(main._to_px(b.trees[tree]))
+		2:
+			_check("help blocks clicks on the map", main.selected_tree == -1)
+			_key(KEY_SPACE)
+		3:
+			_check("Space closes help without starting the wave", main.help == null and b.state == "build")
+			_key(KEY_H)
+		4:
+			_check("H opens help", main.help != null)
+			_click_control(main.help.close_button())
+		5:
+			_check("Play button closes help", main.help == null)
+			b.wax = 1000
+			_click(main._to_px(b.trees[tree]))
+		6:
+			_check("click selects a tree", main.selected_tree == tree)
+			_click_control(main.build_buttons["mortar"])
+		7:
+			_check("build button builds", b.hives.has(tree) and b.hives[tree].caste == "mortar")
+			_key(KEY_B)
+			_check("building on a full tree does nothing", b.hives[tree].caste == "mortar" and b.hives.size() == 1)
+			_click_control(main.btn_aim)
+		8:
+			goal = b.hives[tree].aim
+			_click(main._to_px(b.trees[tree] + Vector2(9, 0)))
+		9:
+			_check("aim out of range is refused", b.hives[tree].aim == goal and main.aiming)
+			goal = b.trees[tree] + Vector2(2, 1.5)
+			_click(main._to_px(goal))
+		10:
+			_check("click aims the Mortar", b.hives[tree].aim.distance_to(goal) < 0.05 and not main.aiming)
+			for c in b.hives[tree].pollen:
+				b.hives[tree].pollen[c] = 500.0
+			for k in b.essence:
+				b.essence[k] = 500
+			_click_control(main.brush_buttons["green"])
+		11:
+			for k in 4:
+				_click(_cell(k))
+			_click_control(main.brush_buttons["purple"])
+		12:
+			_click(_cell(4))
+			_check("cells are painted", b.hives[tree].cells[0] == "green" and b.hives[tree].cells[4] == "purple")
+			_click(_cell(4), MOUSE_BUTTON_RIGHT)
+			_click_control(main.brush_buttons["Shell"])
+		13:
+			_click(_cell(0))
+			_check("cluster is infused", b.hives[tree].infusions.size() == 1)
+			_key(KEY_U)
+			_key(KEY_SPACE)
+		14:
+			_check("Space starts the wave", b.state == "wave")
+			_key(KEY_H)
+			goal = Vector2(b.spawn_timer, 0)
+		15:
+			_check("help pauses the wave", is_equal_approx(b.spawn_timer, goal.x))
+			_key(KEY_ESCAPE)
+			b.spawn_queue.clear()
+			b.enemies.clear()
+		16, 17:
+			pass
+		18:
+			_check("wave ends", b.state == "build")
+			b.start_wave()
+			b.lives = 1
+			b.spawn_queue.clear()
+			b._spawn({"type": "wasp", "traits": []}, b.path.length - 0.01)
+		19, 20, 21:
+			pass
+		22:
+			_check("stage is lost", b.state == "lost")
+			_key(KEY_R)
+		23:
+			_check("R restarts", b != main.battle or main.battle.wave == 0)
+			_check_log()
+			print("UI OK" if failures == 0 else "UI FAIL: %d" % failures)
+			quit(0 if failures == 0 else 1)
+			return true
+	return false
+
+
+func _check_log() -> void:
+	var lines := FileAccess.get_file_as_string(main.playtest_log.path).strip_edges().split("\n")
+	var seen := {}
+	for l in lines:
+		var d: Variant = JSON.parse_string(l)
+		_check("log line is JSON: " + l, d is Dictionary)
+		if d is Dictionary:
+			if not seen.has(d.event):
+				seen[d.event] = []
+			seen[d.event].append(d)
+	var want := {"session_start": 1, "game_start": 2, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
+		"paint": 6, "infuse": 1, "upgrade": 1, "wave_start": 1, "wave_end": 2, "game_end": 1}
+	for k in want:
+		var n: int = seen.get(k, []).size()
+		_check("log has %d %s, got %d" % [want[k], k, n], n == want[k])
+	if failures == 0:
+		_check("log records the combo", seen.paint[4].combos == ["green+purple"])
+		_check("log records what a cell was", seen.paint[5].was == "purple" and seen.paint[5].color == "")
+		_check("log records the leak", seen.wave_end[1].leaks == {"wasp": 1.0})
+	if failures == 0:
+		main.playtest_log._file.close()
+		DirAccess.remove_absolute(main.playtest_log.path)
+	else:
+		print("log kept: ", main.playtest_log.path)

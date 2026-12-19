@@ -173,7 +173,7 @@ Prove the hex puzzle is fun before making art or adding late-game content.
 2. A headless simulator using the same data files. Done when it reports the first-leak wave for any build.
 3. Three flowers and the 7-cell hive. Done when different layouts give visibly different attacks.
 4. Essence and the nine specials. Done when at least two builds can reach wave 20.
-5. Playtest with 3–5 people. Watch whether they change layouts unprompted and can say what a combo does.
+5. Playtest with 3–5 people. Watch whether they change layouts unprompted and can say what a combo does. See the [playtest guide](playtest-guide.md).
 
 Open questions (provisional greybox answers are in `game/data`; playtests should confirm or change them):
 

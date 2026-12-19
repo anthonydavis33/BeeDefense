@@ -15,6 +15,7 @@ func _initialize() -> void:
 		if a.begins_with("--waves="):
 			max_waves = int(a.substr(8))
 	main = load("res://scenes/main.tscn").instantiate()
+	main.tool_run = true
 	root.add_child(main)
 
 

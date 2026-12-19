@@ -4,3 +4,7 @@ game/.godot/
 
 # Python
 __pycache__/
+
+# Playtest builds and collected logs
+build/
+playtest_logs/
