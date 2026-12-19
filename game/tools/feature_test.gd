@@ -14,7 +14,8 @@ var failures := 0
 
 func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
-			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps"]:
+			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps",
+			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless"]:
 		call(test)
 	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -359,3 +360,102 @@ func _test_maps() -> void:
 			_check("%s flower %s is off the path" % [id, f.pos], b.path.distance_to(f.pos) >= 0.75)
 			for p in b.trees:
 				_check("%s flower %s isn't in a tree" % [id, f.pos], p.distance_to(f.pos) >= 0.8)
+
+
+func _test_chain_and_focus() -> void:
+	var b = _battle()
+	_hive(b, 0, "static", [])
+	var crowd := []
+	for k in 8:
+		crowd.append(_add(b, "badger", 4.5 + 0.1 * k))
+	b.step(DT)
+	_check("static hits its target and 4 more", crowd.filter(func(e): return e.hp < e.max_hp).size() == 5)
+
+	b = _battle()
+	_hive(b, 0, "focus", [])
+	var e := _add(b, "badger", 4.0)
+	e["speed"] = 0.0
+	b.step(DT)
+	var first: float = e.max_hp - e.hp
+	_run(b, 15.0)
+	_check("focus ramps up to its limit", is_equal_approx(b.ramp_mult(0), float(b.castes.focus.ramp_max)))
+	var before: float = e.hp
+	_run(b, 0.5)
+	_check("a later sting hurts more", before - e.hp > first * 3.0)
+	var bigger := _add(b, "hornet_queen", 4.0)
+	_run(b, 1.0)
+	_check("focus stays on its target", bigger.hp == bigger.max_hp)
+	e["hp"] = 0.0
+	_run(b, 0.55)
+	_check("focus starts over on a new target", b.ramp_mult(0) < 2.0 and bigger.hp < bigger.max_hp)
+
+
+func _test_guards() -> void:
+	var b = _battle()
+	_check("guards stand on the path", b.use_ability("guards", b.path.position_at(10.0)))
+	var wasp := _add(b, "wasp", 9.5)
+	var flyer := _add(b, "moth", 9.5, ["flying"])
+	var ahead := _add(b, "wasp", 10.5)
+	_run(b, 3.0)
+	_check("guards stop walkers", is_equal_approx(wasp.dist, 10.0))
+	_check("guards don't stop flyers or those past them", flyer.dist > 12.0 and ahead.dist > 12.0)
+	for k in 30:
+		_add(b, "beetle", 10.0)
+	_run(b, 1.0)
+	_check("a crowd tires them out", b.guards.is_empty() and wasp.dist > 10.0)
+
+
+func _test_orchard_creatures() -> void:
+	var b = _battle()
+	var slug := _add(b, "slug", 5.0)
+	var near := _add(b, "beetle", 4.0)
+	var far := _add(b, "beetle", 1.0)
+	_run(b, 1.0)
+	_check("slime speeds up those just behind", near.dist - 4.0 > (far.dist - 1.0) * 1.3)
+	Effects.burn(slug, 1.0, 5.0, true)
+	_run(b, 0.2)
+	_check("burning dries the slime", near.haste_t <= 0.0)
+
+	b = _battle()
+	var rhino := _add(b, "rhino", 0.0)
+	var slowed := _add(b, "rhino", 0.0)
+	for k in 110:
+		Effects.slow(slowed, "t", 0.01, 1.0, true)
+		b.step(DT)
+	_check("rhino charges", rhino.dist > 5.5 * rhino.speed + 1.5)
+	_check("slow stops charges", slowed.dist < 5.5 * rhino.speed + 0.1)
+
+	for frozen in [false, true]:
+		b = _battle()
+		_hive(b, 0, "sting", [])
+		var bomb := _add(b, "bombardier", 4.5)
+		if frozen:
+			Effects.freeze(bomb, 2.0, 1.0)
+		bomb["hp"] = 0.0
+		b.step(DT)
+		_check("bombardier stops hives unless frozen", (b.hives[0].stun_t > 0.0) != frozen)
+
+	var meadow = Battle.new(GameData.load_all("meadow"))
+	var orchard = Battle.new(GameData.load_all("orchard"))
+	for id in ["gnat", "slug", "rhino", "bombardier"]:
+		_check(id + " only lives in the Orchard", orchard.wave_counts(20).has(id) and not meadow.wave_counts(20).has(id))
+	for m in [meadow, orchard]:
+		for rule in m.cfg.waves.mix:
+			var total := 0.0
+			for t in rule.shares:
+				total += rule.shares[t]
+			_check("wave %d shares add to 1" % rule.from_wave, is_equal_approx(total, 1.0))
+
+
+func _test_endless() -> void:
+	var b = Battle.new(GameData.load_all())
+	_check("endless needs a win", not b.keep_going())
+	b.wave = b.stage_waves() - 1
+	b.start_wave()
+	b.spawn_queue.clear()
+	b.step(DT)
+	_check("the last wave wins", b.state == "won")
+	_check("then play can go on", b.keep_going() and b.start_wave() and b.wave == b.stage_waves() + 1)
+	b.spawn_queue.clear()
+	b.step(DT)
+	_check("endless waves end in a build phase", b.state == "build")

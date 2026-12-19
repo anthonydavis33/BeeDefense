@@ -21,7 +21,8 @@
 ## its stealth reveal depends on the tree).
 ## "+mortar" makes every third hive (the 2nd, 5th...) a Mortar aimed at the best bend in
 ## reach; "+swarm", "+burst" and "+lance" make every second hive that caste; "+nurse" makes
-## the third hive a Nurse. Precedence: scout, nurse, mortar, bomb, swarm, burst, lance.
+## the third hive a Nurse; "+static" and "+focus" also make every second hive that caste.
+## Precedence: scout, nurse, mortar, bomb, swarm, burst, lance, static, focus.
 ## "+colony" buys the cheapest colony upgrade once no hive or level is left to buy.
 ## "+ability" uses the player abilities during waves (act_wave).
 ##
@@ -38,9 +39,10 @@ const STRATEGIES: Array[String] = [
 	"split+auto+plant+bomb+scout",
 	"plain+mortar", "plain+swarm", "split+mortar", "split+swarm", "split+auto+plant+mortar+swarm",
 	"blue", "plain+burst", "split+burst", "plain+lance", "split+lance", "split+nurse", "plain+ability",
+	"plain+static", "split+static", "plain+focus", "split+focus",
 	"plain+colony", "split+colony", "split+auto+colony", "split+auto+plant+colony", "split+auto+ability", "split+auto+plant+mortar+lance+nurse+ability",
 ]
-const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "nurse", "ability", "colony"]
+const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "static", "focus", "nurse", "ability", "colony"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
 const PLANT_MARGIN := 2.0
 
@@ -64,7 +66,7 @@ static func next_caste(b, parts: Array) -> String:
 		return "mortar"
 	if "bomb" in parts and n % 2 == 1:
 		return "bomb"
-	for caste in ["swarm", "burst", "lance"]:
+	for caste in ["swarm", "burst", "lance", "static", "focus"]:
 		if caste in parts and n % 2 == 1:
 			return caste
 	return "sting"
@@ -137,6 +139,9 @@ static func act_wave(b) -> void:
 		match str(b.abilities[id].kind):
 			"trap":
 				b.use_ability(id, b.path.position_at(b.path.length - 4.0))
+			"guard":
+				if late > 0.6 and late < 0.9:
+					b.use_ability(id, b.path.position_at(front.dist + 0.5))
 			"smoke":
 				if late > 0.8:
 					b.use_ability(id, front.pos)

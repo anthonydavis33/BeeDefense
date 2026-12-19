@@ -5,5 +5,7 @@
   "smoke":    { "name": "Smoke", "key": "W", "kind": "smoke", "unlock_wave": 5, "cooldown": 35.0, "radius": 2.0, "max_hit": 15, "duration": 2.5, "color": "#d8d8d8",
                 "desc": "Up to 15 insects turn around and walk back for 2.5 seconds." },
   "strike":   { "name": "Swarm Strike", "key": "E", "kind": "strike", "unlock_wave": 8, "cooldown": 45.0, "radius": 1.5, "max_hit": 12, "damage": 60, "color": "#ffd84a",
-                "desc": "The colony dives on one spot: 60 damage to up to 12 insects, flying and hidden ones too." }
+                "desc": "The colony dives on one spot: 60 damage to up to 12 insects, flying and hidden ones too." },
+  "guards":   { "name": "Guard Bees", "key": "R", "kind": "guard", "unlock_wave": 11, "cooldown": 50.0, "stamina": 30, "half_length": 0.4, "color": "#ffb84a",
+                "desc": "Guards block the path. Walking insects stop until the guards tire; big insects and crowds tire them sooner. Flyers pass over." }
 }

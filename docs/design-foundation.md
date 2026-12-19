@@ -183,12 +183,32 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | Swarm drills | Abilities recharge 10% sooner | 4 | 250 |
 | Royal jelly | 2 more lives | No limit | 300 |
 
+**Two more hive types:**
+
+| Hive | What it does | Best against |
+| --- | --- | --- |
+| Static | Its charge jumps to up to 4 more insects, 25% weaker each time | Tight groups |
+| Focus | Stays on one insect; each sting in a row hurts more, up to 5 times as much | Bosses and tanks |
+
+**Guard Bees (fourth ability, key R, from wave 11):** they block the path until they tire. Each insect they hold tires them by the lives it would cost, so a crowd or a boss gets through quickly. Flyers pass over.
+
+**Endless mode:** after winning, players can keep going for as long as their hives hold. The game remembers the best wave on each map.
+
+**Orchard creatures:** these take the place of the Meadow's Herder Ants, Cicadas, Grasshoppers and Hornet Raiders, so the second map teaches new answers.
+
+| Creature | What it does | Counters |
+| --- | --- | --- |
+| Gnat | Tiny and weak, comes in clouds | Swarm, Static, pools |
+| Slug | Its slime speeds up insects just behind it by 50% | Burn dries the slime; kill it early |
+| Rhino Beetle | Charges at triple speed every few seconds | Any slow or hold; even coverage |
+| Bombardier | Explodes when killed, stopping hives within 2.5 units for 3 seconds | Freeze it first; kill it from far away (Scout, Mortar) |
+
 **Maps:** players pick one before the first wave.
 
 | Map | Path | What's different |
 | --- | --- | --- |
 | Meadow | 40 units, one S-bend | The original |
-| Orchard | 56 units, spiraling inward | Middle trees cover two or three stretches of path, but most flowers grow around the outside. Waves are 1.4 times the size |
+| Orchard | 56 units, spiraling inward | Middle trees cover two or three stretches of path, but most flowers grow around the outside. It has its own creatures, and its waves grow 22% each instead of 18% |
 
 **What tuning showed:** fused pools never lost until each pool was capped at 15 enemies per tick, the same lesson as Bomb splash. Hornet Raiders needed a cap too, because a crowd of them could keep one hive stopped forever.
 

@@ -16,6 +16,7 @@ func _initialize() -> void:
 	root.size = Vector2i(1600, 800)
 	main = load("res://scenes/main.tscn").instantiate()
 	main.log_dirs = [LOG_DIR]
+	main.record_path = LOG_DIR + "/records_%d.json" % Time.get_unix_time_from_system()
 	root.add_child(main)
 
 
@@ -159,6 +160,26 @@ func _process(_delta: float) -> bool:
 			_click_control(main.map_buttons["orchard"])
 		26:
 			_check("the map button changes map", main.battle.path.length > 50.0 and main.battle.colony.brood == 0)
+			_check("the best wave is remembered", main.records.get("meadow") == 1 and not main.records.has("orchard"))
+			b = main.battle
+			b.wave = b.stage_waves() - 1
+			b.start_wave()
+			b.spawn_queue.clear()
+			main._load_records()
+			_check("and saved", int(main.records.get("meadow", 0)) == 1)
+			_key(KEY_R)
+			_check("R picks Guard Bees during a game", main.casting == "guards" and main.battle == b)
+			_click(main._to_px(b.path.position_at(8.0)))
+			_check("a click posts guards", b.guards.size() == 1)
+		27, 28:
+			pass
+		29:
+			_check("holding the last wave wins", b.state == "won" and int(main.records.get("orchard", 0)) == 20)
+			_click_control(main.btn_start)
+		30:
+			_check("Keep going carries on", b.state == "build" and b.endless)
+			_click_control(main.btn_start)
+			_check("wave 21 starts", b.state == "wave" and b.wave == 21)
 			_check_log()
 			print("UI OK" if failures == 0 else "UI FAIL: %d" % failures)
 			quit(0 if failures == 0 else 1)
@@ -177,7 +198,7 @@ func _check_log() -> void:
 				seen[d.event] = []
 			seen[d.event].append(d)
 	var want := {"session_start": 1, "game_start": 3, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
-		"paint": 7, "infuse": 1, "upgrade": 1, "ability": 1, "wave_start": 1, "wave_end": 2, "game_end": 1}
+		"paint": 7, "infuse": 1, "upgrade": 1, "ability": 2, "wave_start": 2, "wave_end": 3, "game_end": 2, "endless": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()
 		_check("log has %d %s, got %d" % [want[k], k, n], n == want[k])
@@ -188,5 +209,6 @@ func _check_log() -> void:
 	if failures == 0:
 		main.playtest_log._file.close()
 		DirAccess.remove_absolute(main.playtest_log.path)
+		DirAccess.remove_absolute(main.record_path)
 	else:
 		print("log kept: ", main.playtest_log.path)

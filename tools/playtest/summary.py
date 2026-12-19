@@ -50,7 +50,10 @@ def report(game):
         triggers.update(w["combo_triggers"])
 
     print(f"  Map: {game[0].get('map', 'meadow')}")
-    print(f"  Result: {end[0]['result'] if end else 'stopped early'}, reached wave {last_wave}, {minutes:.0f} min")
+    result = end[0]["result"] if end else "stopped early"
+    if of("endless"):
+        result += ", then played on (endless)"
+    print(f"  Result: {result}, reached wave {last_wave}, {minutes:.0f} min")
     print(f"  Hives built: {counts(Counter(e['caste'] for e in of('build')))}"
           f"; {len(of('upgrade'))} upgrades, {len(of('sell'))} sold")
     waves = sorted({int(p["wave"]) for p in changed})

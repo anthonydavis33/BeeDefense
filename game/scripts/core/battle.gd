@@ -23,6 +23,7 @@ var ability_cd: Dictionary = {}  ## ability id -> seconds left; runs down during
 var colony_types: Dictionary = {}  ## colony upgrades bought with wax, shared by every hive
 var colony: Dictionary = {}  ## colony upgrade id -> levels bought
 var traps: Array = []  ## caltrops on the path: {dist, pos, charges, hit}; they last between waves
+var guards: Array = []  ## Guard Bees on the path: {ability, dist, pos, stamina}
 var path
 var map_size := Vector2.ZERO
 var trees: Array[Vector2] = []
@@ -334,7 +335,7 @@ func ability_problem(id: String, p: Vector2) -> String:
 		return "%s unlocks on wave %d" % [a.name, int(a.unlock_wave)]
 	if ability_cd[id] > 0.0:
 		return "%s is ready in %d s of wave time" % [a.name, ceili(ability_cd[id])]
-	if a.kind == "trap":
+	if a.kind in ["trap", "guard"]:
 		if path.distance_to(p) > 0.6:
 			return "Drop it on the path"
 	elif state != "wave":
@@ -553,6 +554,8 @@ func build_hive(i: int, caste: String = "sting") -> bool:
 		"combo_cd": {},
 		"stun_t": 0.0,  # a Hornet Raider stung it: no attacks
 		"guard_t": 0.0,  # on guard after a raid: can't be raided again yet
+		"focus_id": -1,  # the enemy it stung last, and how many times in a row
+		"focus_n": 0,
 		"fused": 0,  # most specials joined in one group
 		"god": "",  # its color key in gods.json once enough specials fuse
 		"god_cd": 0.0,
@@ -705,6 +708,9 @@ func use_ability(id: String, p: Vector2) -> bool:
 		"trap":
 			var d: float = path.nearest_dist(p)
 			traps.append({"ability": id, "dist": d, "pos": path.position_at(d), "charges": int(a.charges), "hit": {}})
+		"guard":
+			var d: float = path.nearest_dist(p)
+			guards.append({"ability": id, "dist": d, "pos": path.position_at(d), "stamina": float(a.stamina)})
 		"smoke":
 			for e in _within(p, float(a.radius), int(a.max_hit)):
 				Effects.turn(e, float(a.duration))
@@ -734,6 +740,15 @@ func plant(p: Vector2) -> int:
 	planted += 1
 	_add_tree(p, _upcoming_wave() + (1 if state == "wave" else 0) + int(cfg.planting.grow_waves), "planted")
 	return trees.size() - 1
+
+
+## After winning the stage, keep playing for as long as the hives hold.
+func keep_going() -> bool:
+	if state != "won":
+		return false
+	endless = true
+	state = "build"
+	return true
 
 
 func start_wave() -> bool:
@@ -775,7 +790,12 @@ func step(dt: float) -> void:
 
 	var alive: Array = []
 	for e in enemies:
-		e["dist"] = maxf(0.0, e.dist + e.speed * Effects.speed_factor(e) * dt)
+		var to := maxf(0.0, e.dist + e.speed * Effects.speed_factor(e) * dt)
+		for g in guards:
+			if g.stamina > 0.0 and e.dist <= g.dist and to >= g.dist and Effects.reaches(e, false):
+				to = g.dist
+				g["stamina"] -= float(enemy_types[e.type].lives) * dt
+		e["dist"] = to
 		if e.dist >= path.length:
 			lives -= int(enemy_types[e.type].lives)
 			leaks_this_wave += 1
@@ -786,6 +806,7 @@ func step(dt: float) -> void:
 			e["pos"] = path.position_at(e.dist)
 			alive.append(e)
 	enemies = alive
+	guards = guards.filter(func(g): return g.stamina > 0.0)
 	_spring_traps()
 
 	for i in hives:
@@ -810,13 +831,15 @@ func step(dt: float) -> void:
 			_sting_ring(i)
 			continue
 		while h.cooldown <= 0.0:
-			var target = _pick_target(trees[i], h.targeting, hive_range(i), bool(caste.air),
-				bool(caste.get("sees_stealth", false)))
+			var target = _focused_target(i) if caste.has("ramp") else null
+			if target == null:
+				target = _pick_target(trees[i], h.targeting, hive_range(i), bool(caste.air),
+					bool(caste.get("sees_stealth", false)))
 			if target == null:
 				h["cooldown"] = 0.0
 				break
 			Effects.surface(target, 0.5)  # only a Scout can pick an underground one; it digs it up
-			Effects.deal(target, hive_damage(i), true)
+			Effects.deal(target, hive_damage(i) * _ramp_up(i, target), true)
 			_apply_honey(i, target)
 			_apply_specials(i, target)
 			_apply_combos(i, target)
@@ -827,9 +850,10 @@ func step(dt: float) -> void:
 			if caste.has("pierce"):
 				tip = trees[i] + (target.pos - trees[i]).normalized() * hive_range(i)
 				_pierce(i, tip, target)
+			var jumps := _chain(i, target) if caste.has("chain") else []
 			h["cooldown"] += 1.0 / hive_rate(i)
 			events.append({"kind": "sting", "from": trees[i], "to": tip, "color": h.honey.center,
-				"caste": h.caste, "splash": splash,
+				"caste": h.caste, "splash": splash, "jumps": jumps, "power": ramp_mult(i),
 				"target": {"type": target.type, "id": target.id, "dist": target.dist}})
 			_remove_dead()  # so no other sting this step lands on a corpse
 
@@ -881,6 +905,53 @@ func _pierce(i: int, tip: Vector2, skip: Dictionary) -> void:
 			Effects.deal(e, hive_damage(i), true)
 			_apply_honey(i, e)
 			left -= 1
+
+
+## A Static hive's charge jumps to the nearest enemy not hit yet, weaker each time, and
+## carries the hive's honey. Returns the positions it jumped to.
+func _chain(i: int, target: Dictionary) -> Array:
+	var caste: Dictionary = castes[hives[i].caste]
+	var skip: Array = [target]
+	var at: Vector2 = target.pos
+	var power := 1.0
+	var out: Array = []
+	while out.size() < int(caste.chain):
+		var n = _nearest_enemy_excluding(at, float(caste.chain_radius), skip)
+		if n == null:
+			break
+		skip.append(n)
+		if n.hp <= 0.0 or not Effects.reaches(n, bool(caste.air)):
+			continue
+		power *= float(caste.chain_falloff)
+		Effects.deal(n, hive_damage(i) * power, true)
+		_apply_honey(i, n)
+		at = n.pos
+		out.append(at)
+	return out
+
+
+## The enemy a Focus hive is already stinging, if it can still reach it.
+func _focused_target(i: int):
+	for e in enemies:
+		if e.id == hives[i].focus_id:
+			if trees[i].distance_to(e.pos) <= hive_range(i) and not Effects.is_hidden(e) and e.hp > 0.0:
+				return e
+			break
+	return null
+
+
+## How many times its base damage hive i's last sting did (1 for castes that don't ramp).
+func ramp_mult(i: int) -> float:
+	var caste: Dictionary = castes[hives[i].caste]
+	return minf(float(caste.get("ramp_max", 1.0)), 1.0 + float(caste.get("ramp", 0.0)) * hives[i].focus_n)
+
+
+## Counts stings in a row on the same enemy and returns the damage multiplier for this one.
+func _ramp_up(i: int, target: Dictionary) -> float:
+	var h: Dictionary = hives[i]
+	h["focus_n"] = h.focus_n + 1 if h.focus_id == target.id else 0
+	h["focus_id"] = target.id
+	return ramp_mult(i)
 
 
 ## A Burst hive stings everything around it at once, up to ring_max, without aiming, so
@@ -935,7 +1006,14 @@ func _gods(dt: float) -> void:
 		events.append({"kind": "god", "god": h.god, "from": trees[i], "at": hit.map(func(e): return e.pos)})
 
 
-## What some creatures do besides walking: raid hives, heal others, leap, drop passengers.
+## Stop hive i for a while; then it's on guard and can't be stopped again for `guard` seconds.
+func _stun_hive(i: int, how: Dictionary, from: Vector2) -> void:
+	hives[i]["stun_t"] = float(how.seconds)
+	hives[i]["guard_t"] = float(how.seconds) + float(how.guard)
+	events.append({"kind": "raid", "from": from, "to": trees[i]})
+
+
+## What some creatures do besides walking: raid hives, heal others, slime, charge, leap, drop passengers.
 func _behave(dt: float) -> void:
 	for e in enemies.duplicate():
 		if not e.has("act_cd") or e.hp <= 0.0 or Effects.is_held(e):
@@ -949,6 +1027,13 @@ func _behave(dt: float) -> void:
 					other["hp"] = minf(other.max_hp, other.hp + float(et.heals.per_second) * dt)
 					left -= 1
 			continue
+		if et.has("slimes"):
+			if e.burn_t <= 0.0:
+				for other in enemies:
+					if other.dist < e.dist and e.dist - other.dist <= float(et.slimes.length) and other.type != e.type \
+							and Effects.reaches(other, false):
+						Effects.hasten(other, float(et.slimes.haste), dt * 2.0)
+			continue
 		e["act_cd"] -= dt
 		if e.act_cd > 0.0:
 			continue
@@ -960,10 +1045,12 @@ func _behave(dt: float) -> void:
 						and (prey < 0 or d < trees[prey].distance_to(e.pos)):
 					prey = i
 			if prey >= 0:
-				hives[prey]["stun_t"] = float(et.raids.seconds)
-				hives[prey]["guard_t"] = float(et.raids.seconds) + float(et.raids.guard)
+				_stun_hive(prey, et.raids, e.pos)
 				e["act_cd"] = float(et.raids.every)
-				events.append({"kind": "raid", "from": e.pos, "to": trees[prey]})
+		elif et.has("charges"):
+			if e.slow <= 0.0 and e.turn_t <= 0.0:
+				Effects.hasten(e, float(et.charges.haste), float(et.charges.seconds))
+				e["act_cd"] = float(et.charges.every)
 		elif et.has("leaps"):
 			if e.slow <= 0.0 and e.turn_t <= 0.0:
 				var from: Vector2 = e.pos
@@ -1131,6 +1218,12 @@ func _remove_dead() -> void:
 				n["poison_t"] = maxf(n.poison_t, e.poison_t)
 				n["poison_spread"] = true
 				n["poison_spread_radius"] = e.poison_spread_radius
+		# A Bombardier goes off when it dies, unless it's frozen
+		if et.has("blast") and e.freeze_t <= 0.0:
+			events.append({"kind": "blast", "pos": e.pos, "radius": float(et.blast.range)})
+			for i in hives:
+				if hives[i].guard_t <= 0.0 and trees[i].distance_to(e.pos) <= float(et.blast.range):
+					_stun_hive(i, et.blast, e.pos)
 		if et.has("hatches"):
 			_hatch(e, et.hatches)
 
@@ -1327,7 +1420,7 @@ func _spawn(entry: Dictionary, dist: float = 0.0) -> void:
 		status["shield_rate"] = float(et.shield.per_second)
 		status["shield_delay"] = float(et.shield.delay)
 	e.merge(status)
-	for key in ["heals", "raids", "leaps", "drops"]:
+	for key in ["heals", "raids", "leaps", "drops", "slimes", "charges"]:
 		if et.has(key):
 			e["act_cd"] = float(et[key].get("first", et[key].get("every", 0.0)))
 			e["drops_left"] = int(et[key].get("count", 0))

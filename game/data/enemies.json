@@ -24,6 +24,16 @@
                  "hint": "drops Raider Ants as it flies", "drops": { "type": "ant", "count": 4, "every": 3.0 } },
   "ant":       { "name": "Raider Ant", "health": 12, "speed": 2.2, "cost": 0, "wax": 1, "lives": 1, "essence": "", "color": "#c2452d", "radius": 0.14 },
 
+  "_orchard_note": "gnat, slug, rhino and bombardier only appear in the Orchard (see waves.mix in map_orchard.json).",
+  "gnat":       { "name": "Gnat", "health": 9, "speed": 1.9, "cost": 1, "wax": 1, "lives": 1, "essence": "", "color": "#5a5668", "radius": 0.11,
+                  "hint": "weak, but comes in clouds" },
+  "slug":       { "name": "Slug", "health": 120, "speed": 0.65, "cost": 8, "wax": 12, "lives": 2, "essence": "Shell", "color": "#b59a5a", "radius": 0.36,
+                  "hint": "its slime speeds up insects behind it; burning dries the slime", "slimes": { "length": 3.0, "haste": 0.5 } },
+  "rhino":      { "name": "Rhino Beetle", "health": 90, "speed": 0.9, "cost": 7, "wax": 12, "lives": 3, "essence": "Shell", "color": "#5a2f3f", "radius": 0.36,
+                  "hint": "charges at triple speed unless slowed or held", "charges": { "every": 4.0, "seconds": 1.2, "haste": 2.0 } },
+  "bombardier": { "name": "Bombardier", "health": 60, "speed": 1.1, "cost": 7, "wax": 12, "lives": 2, "essence": "Fang", "color": "#c98a1b", "radius": 0.3,
+                  "hint": "explodes when killed, stopping nearby hives for 3 seconds; freeze it or kill it from far away", "blast": { "range": 2.5, "seconds": 3.0, "guard": 6.0 } },
+
   "badger":       { "name": "Honey Badger", "boss": true, "health": 1200, "speed": 0.6, "cost": 0, "wax": 100, "lives": 10, "essence": "Shell", "essence_count": 15, "joins_at": 10, "color": "#3b3b3b", "radius": 0.6, "cc": 0.35,
                     "hint": "a huge armored boss that shrugs off most slows and holds" },
   "hornet_queen": { "name": "Hornet Queen", "boss": true, "health": 1800, "speed": 0.6, "cost": 0, "wax": 200, "lives": 10, "essence": "Wing", "essence_count": 20, "joins_at": 20, "color": "#d1521f", "radius": 0.6, "cc": 0.35,

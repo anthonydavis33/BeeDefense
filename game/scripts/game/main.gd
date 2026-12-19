@@ -31,6 +31,7 @@ const STATUS_COLORS := {
 	"rot": Color("#8a8f2a"), "hex": Color("#e85fd8"), "root": Color("#ffffff"),
 	"reveal": Color("#7fe3e0"), "freeze": Color("#d5f3ff"), "chill": Color("#58c4f0"),
 	"crack": Color("#ff9d7a"), "turn": Color("#bdbdbd"),
+	"haste": Color("#ffb03a"),
 }
 const COL_GOD := Color("#ffe066")
 
@@ -68,6 +69,9 @@ var colony_buttons: Dictionary = {}
 var map_row: HBoxContainer
 var map_buttons: Dictionary = {}
 var map_id := "meadow"
+## Best wave cleared on each map, kept between sessions
+var record_path := "user://records.json"
+var records: Dictionary = {}
 var hex_ctl: Control
 var lbl_pollen: Label
 var lbl_attack: Label
@@ -85,6 +89,7 @@ var btn_aim: Button
 ## Cast mode: click the map to use this player ability
 var casting := ""
 var ability_buttons: Dictionary = {}
+var preview_for: Array = []  ## which battle and wave the preview text is for
 var lbl_new: Label  ## what's new in the next wave
 var beams: Array = []  ## Bee God strikes: {from, at, t, color}
 var combo_rings: Array = []  ## {pos, t, color}
@@ -105,6 +110,7 @@ func _ready() -> void:
 	unit = float(data.map.unit_px)
 	_build_ui()
 	if not tool_run:
+		_load_records()
 		playtest_log = PlaytestLog.new(log_dirs)
 		_log("session_start", {"version": ProjectSettings.get_setting("application/config/version", "?"),
 			"date": Time.get_datetime_string_from_system()})
@@ -145,10 +151,14 @@ func _process(delta: float) -> void:
 				var caste: String = ev.get("caste", "sting")
 				var ft: float = float(ev.get("flight", 0.3 if caste == "bomb" else 0.12))
 				flashes.append({"from": ev.from, "to": ev.to + _lane_offset(ev.target) if ev.has("target") else ev.to, "t": ft, "max_t": ft,
-					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0))})
+					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0)),
+					"jumps": ev.get("jumps", []), "power": float(ev.get("power", 1.0))})
 			"wave_cleared":
 				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
 				_log_wave_end()
+				_save_record(ev.wave)
+			"blast":
+				combo_rings.append({"pos": ev.pos, "t": 0.4, "color": Color("#ff8a1f"), "r": ev.radius})
 			"leak":
 				wave_leaks[ev.type] = wave_leaks.get(ev.type, 0) + 1
 			"shell":
@@ -249,7 +259,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:
-				if battle.state == "build":
+				if battle.state in ["build", "won"]:
 					_on_start()
 				else:
 					_on_pause()
@@ -263,9 +273,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_upgrade()
 			KEY_S:
 				_on_sell()
-			KEY_R:
-				if not battle.is_active():
-					_new_battle()
+			KEY_R when not battle.is_active():
+				_new_battle()
 			KEY_T:
 				_on_plant()
 			KEY_A:
@@ -349,6 +358,24 @@ func _draw() -> void:
 			draw_line(q - Vector2(4, 3), q + Vector2(4, 3), COL_HIVE_EDGE, 2.5)
 			draw_line(q - Vector2(4, -3), q + Vector2(4, -3), COL_HIVE, 2.0)
 		_draw_label(c + Vector2(-6, 5), str(t.charges), Color.WHITE)
+
+	for g in battle.guards:
+		var c := _to_px(g.pos)
+		for k in 6:
+			var q := c + Vector2.from_angle(TAU * k / 6.0) * unit * 0.3
+			draw_circle(q, 5.0, Color("#ffd84a"))
+			draw_line(q - Vector2(0, 4), q + Vector2(0, 4), Color.BLACK, 2.0)
+		var full: float = float(battle.abilities[g.ability].stamina)
+		draw_arc(c, unit * 0.5, -PI / 2, -PI / 2 + TAU * g.stamina / full, 24, Color(battle.abilities[g.ability].color), 3.0)
+
+	# Slug slime on the path, unless it's burning
+	for e in battle.enemies:
+		var st: Dictionary = battle.enemy_types[e.type]
+		if st.has("slimes") and e.burn_t <= 0.0:
+			var d: float = maxf(0.0, e.dist - float(st.slimes.length))
+			while d < e.dist:
+				draw_circle(_to_px(battle.path.position_at(d)), unit * 0.24, Color(0.85, 0.95, 0.5, 0.3))
+				d += 0.25
 
 	for i in battle.trees.size():
 		var c := _to_px(battle.trees[i])
@@ -472,6 +499,17 @@ func _draw() -> void:
 			"lance":
 				draw_line(a, b, Color(0, 0, 0, 0.4), 5.0)
 				draw_line(a, b, f.color, 3.0)
+			"static":
+				var from := a
+				for to in [b] + f.jumps.map(func(p): return _to_px(p)):
+					var mid: Vector2 = (from + to) / 2.0 + (to - from).orthogonal() * 0.18
+					draw_polyline(PackedVector2Array([from, mid, to]), f.color, 2.5)
+					draw_circle(to, 3.0, Color.WHITE)
+					from = to
+			"focus":
+				# The beam thickens as the damage ramps up
+				draw_line(a, b, Color(f.color, 0.4), 2.0 + 2.0 * f.power)
+				draw_line(a, b, Color.WHITE, 1.5)
 			_:
 				draw_line(a, b, f.color, 2.0)
 
@@ -498,7 +536,7 @@ func _draw() -> void:
 	if casting != "":
 		var a: Dictionary = battle.abilities[casting]
 		var spot := plant_hover
-		if a.kind == "trap" and battle.path.distance_to(spot) <= 0.6:
+		if a.kind in ["trap", "guard"] and battle.path.distance_to(spot) <= 0.6:
 			spot = battle.path.position_at(battle.path.nearest_dist(spot))
 		_draw_crosshair(spot, float(a.get("radius", a.get("half_length", 0.5))),
 			Color(a.color) if battle.ability_problem(casting, plant_hover) == "" else Color(1, 0.4, 0.4))
@@ -526,6 +564,14 @@ func _draw_creature_mark(e: Dictionary, et: Dictionary, p: Vector2, r: float) ->
 		for side in [-1, 1]:
 			draw_polyline(PackedVector2Array([p + Vector2(side * r * 0.6, r * 0.2), p + Vector2(side * r * 1.3, -r * 0.7),
 				p + Vector2(side * r * 1.5, r * 0.8)]), Color(et.color).darkened(0.4), 2.0)
+	elif et.has("charges"):
+		var ahead: Vector2 = (battle.path.position_at(e.dist + 0.3) - battle.path.position_at(e.dist - 0.3)).normalized()
+		draw_line(p + ahead * r * 0.6, p + ahead * r * 1.6, Color("#e8dcc0"), 4.0)
+	elif et.has("slimes"):
+		draw_arc(p, r * 0.6, 0, TAU * 0.8, 20, Color(et.color).darkened(0.45), 2.5)
+	elif et.has("blast"):
+		draw_circle(p, r * 0.55, Color("#ff5a1f"))
+		draw_circle(p, r * 0.25, Color("#ffe066"))
 	elif et.has("drops") and e.drops_left > 0:
 		draw_circle(p + Vector2(0, r * 0.4), r * 0.35, Color(battle.enemy_types[et.drops.type].color))
 	if et.get("boss", false):
@@ -689,6 +735,14 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 		"lance":
 			var lc := c + Vector2(unit * 0.42, -unit * 0.3)
 			draw_line(lc + Vector2(-6, 8), lc + Vector2(7, -9), Color.WHITE, 3.0)
+		"static":
+			var sx := c + Vector2(unit * 0.42, -unit * 0.3)
+			draw_polyline(PackedVector2Array([sx + Vector2(3, -9), sx + Vector2(-4, 1), sx + Vector2(4, 0), sx + Vector2(-3, 9)]),
+				Color("#fff27a"), 3.0)
+		"focus":
+			var fc := c + Vector2(unit * 0.42, -unit * 0.3)
+			draw_circle(fc, unit * 0.15, Color(0, 0, 0, 0.7))
+			draw_circle(fc, unit * 0.08, Color("#ff5a5a"))
 		"nurse":
 			var nc := c + Vector2(unit * 0.42, -unit * 0.3)
 			draw_circle(nc, unit * 0.15, Color("#ffc9dc"))
@@ -757,9 +811,11 @@ func _build_ui() -> void:
 	lbl_preview = _wrapped_label(12, Vector2(16, 66), 1140)
 	layer.add_child(lbl_preview)
 
-	var powers := HBoxContainer.new()
-	powers.position = Vector2(1176, 56)
-	powers.add_theme_constant_override("separation", 5)
+	var powers := GridContainer.new()
+	powers.columns = 2
+	powers.position = Vector2(1176, 48)
+	powers.add_theme_constant_override("h_separation", 5)
+	powers.add_theme_constant_override("v_separation", 3)
 	layer.add_child(powers)
 	for id in data.abilities:
 		if str(id).begins_with("_"):
@@ -814,7 +870,7 @@ func _build_ui() -> void:
 
 func _build_colony_panel(layer: CanvasLayer) -> void:
 	colony_panel = PanelContainer.new()
-	colony_panel.position = Vector2(1176, 100)
+	colony_panel.position = Vector2(1176, 116)
 	colony_panel.custom_minimum_size = Vector2(408, 0)
 	layer.add_child(colony_panel)
 	var box := VBoxContainer.new()
@@ -849,7 +905,7 @@ func _build_colony_panel(layer: CanvasLayer) -> void:
 
 func _build_honey_panel(layer: CanvasLayer) -> void:
 	honey_panel = PanelContainer.new()
-	honey_panel.position = Vector2(1176, 100)
+	honey_panel.position = Vector2(1176, 116)
 	honey_panel.custom_minimum_size = Vector2(408, 0)
 	layer.add_child(honey_panel)
 	var box := VBoxContainer.new()
@@ -1033,8 +1089,8 @@ func _refresh_ui() -> void:
 	var ess := []
 	for k in battle.essence:
 		ess.append("%s %d" % [k, battle.essence[k]])
-	lbl_status.text = "Wave %d/%d    Lives %d    Wax %d    %s" % [
-		battle.wave, battle.stage_waves(), battle.lives, battle.wax, "  ".join(ess)]
+	lbl_status.text = "Wave %s    Lives %d    Wax %d    %s" % [
+		"%d (endless)" % battle.wave if battle.endless else "%d/%d" % [battle.wave, battle.stage_waves()], battle.lives, battle.wax, "  ".join(ess)]
 
 	match battle.state:
 		"build":
@@ -1043,21 +1099,27 @@ func _refresh_ui() -> void:
 			lbl_phase.text = "Wave %d: %d still to spawn, %d on the path%s" % [
 				battle.wave, battle.spawn_queue.size(), battle.enemies.size(), "   (PAUSED)" if paused else ""]
 		"lost":
-			lbl_phase.text = "The hive was overrun on wave %d. Press R to restart." % battle.wave
+			lbl_phase.text = "The hive was overrun on wave %d%s. Press R to restart." % [battle.wave,
+				", after holding the whole stage" if battle.endless else ""]
 		"won":
-			lbl_phase.text = "All %d waves held! Press R to play again." % battle.stage_waves()
+			lbl_phase.text = "All %d waves held! Keep going to see how long your hives last, or press R for a new game." % battle.stage_waves()
 	if message_time > 0.0:
 		lbl_phase.text += "      " + message
 
 	var n: int = battle.wave + 1
-	if battle.is_active() and n <= battle.stage_waves():
-		lbl_preview.text = "Next: wave %d  %s" % [n, _describe_wave(n)]
-		lbl_new.text = _describe_new(n)
+	if battle.is_active() and (battle.endless or n <= battle.stage_waves()):
+		# Building the whole next wave is slow, so only do it when the wave changes
+		if preview_for != [battle.get_instance_id(), n]:
+			preview_for = [battle.get_instance_id(), n]
+			lbl_preview.text = "Next: wave %d  %s" % [n, _describe_wave(n)]
+			lbl_new.text = _describe_new(n)
 	else:
+		preview_for = []
 		lbl_preview.text = ""
 		lbl_new.text = ""
 
-	btn_start.disabled = battle.state != "build"
+	btn_start.disabled = not battle.state in ["build", "won"]
+	btn_start.text = "Keep going" if battle.state == "won" else "Start wave"
 	var pc: Dictionary = battle.plant_cost()
 	var pc_text := []
 	for k in pc:
@@ -1132,6 +1194,7 @@ func _refresh_selection() -> void:
 	map_row.visible = battle.wave == 0 or not battle.is_active()
 	for id in map_buttons:
 		map_buttons[id].set_pressed_no_signal(id == map_id)
+		map_buttons[id].text = str(id).capitalize() + (" (best: wave %d)" % int(records[id]) if records.has(id) else "")
 	for id in colony_buttons:
 		var ct: Dictionary = battle.colony_types[id]
 		var cost: int = battle.colony_cost(id)
@@ -1142,7 +1205,7 @@ func _refresh_selection() -> void:
 		var costs := []
 		for caste in battle.castes:
 			costs.append("%s %d" % [battle.castes[caste].name, battle.hive_cost(caste)])
-		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E abilities, H help." % ", ".join(costs)
+		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R abilities, H help." % ", ".join(costs)
 		return
 	var cover: float = battle.tree_coverage[i]
 	if not battle.hives.has(i) and not battle.is_tree_ready(i):
@@ -1167,7 +1230,7 @@ func _refresh_selection() -> void:
 	lbl_selection.text = "Hive level %d/%d: %.2f stings/s%s, %.1f damage each, %.1f DPS, range %.1f, covers %.1f units of path." % [
 		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(i), cover]
 	if h.stun_t > 0.0:
-		lbl_selection.text += " STOPPED by a Hornet Raider for %.1f s." % h.stun_t
+		lbl_selection.text += " STOPPED for %.1f s." % h.stun_t
 	elif battle.nurse_boost(i) > 1.0:
 		lbl_selection.text += " A Nurse is speeding it up."
 	if h.cells.size() < Honeycomb.FULL_CELLS:
@@ -1215,6 +1278,10 @@ func _say(text: String) -> void:
 # --- Actions -----------------------------------------------------------------
 
 func _on_start() -> void:
+	if battle.keep_going():
+		end_logged = false
+		_log("endless")
+		return
 	if battle.start_wave():
 		paused = false
 		wave_combos.clear()
@@ -1304,6 +1371,22 @@ func _on_sell() -> void:
 func _on_target(idx: int) -> void:
 	battle.set_targeting(selected_tree, Battle.TARGETING[idx])
 	_log("target", {"tree": selected_tree, "mode": Battle.TARGETING[idx]})
+
+
+func _load_records() -> void:
+	if FileAccess.file_exists(record_path):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(record_path))
+		if d is Dictionary:
+			records = d
+
+
+func _save_record(wave: int) -> void:
+	if tool_run or wave <= int(records.get(map_id, 0)):
+		return
+	records[map_id] = wave
+	var f := FileAccess.open(record_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(records))
 
 
 # --- Help and playtest log ---------------------------------------------------

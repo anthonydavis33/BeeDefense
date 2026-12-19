@@ -14,12 +14,15 @@ var want_stealth := false
 var want_enemy := ""
 var select_caste := ""  ## "none" shows the colony panel
 var map := "meadow"
+var strategy := "split+auto+plant+mortar+lance+nurse+ability"  ## --strategy= for another bot
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--map="):
 			map = a.substr(6)
+		elif a.begins_with("--strategy="):
+			strategy = a.substr(11)
 		elif a.begins_with("--out="):
 			out_path = a.substr(6)
 		elif a.begins_with("--wave="):
@@ -50,7 +53,7 @@ func _process(_delta: float) -> bool:
 		return false
 	main.speed = 3
 	if b.state == "build":
-		Bot.act(b, "split+auto+plant+mortar+lance+nurse+ability")
+		Bot.act(b, strategy)
 		b.start_wave()
 	elif b.wave < target_wave:  # skip ahead without drawing every step
 		for k in 200:

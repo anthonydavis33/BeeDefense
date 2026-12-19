@@ -36,8 +36,10 @@ func setup(data: Dictionary, costs: Dictionary, log_path: String) -> void:
 		l.bbcode_enabled = true
 		l.text = text
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.add_theme_font_size_override("normal_font_size", 13)
-		l.add_theme_font_size_override("bold_font_size", 14)
+		l.add_theme_font_size_override("normal_font_size", 12)
+		l.add_theme_font_size_override("bold_font_size", 13)
+		if columns.get_child_count() == 1:
+			l.size_flags_stretch_ratio = 1.4  # the hive column has the most to say
 		columns.add_child(l)
 
 	var footer := HBoxContainer.new()
@@ -69,7 +71,7 @@ static func _head(text: String) -> String:
 static func _basics(data: Dictionary) -> String:
 	var hc: Dictionary = data.balance.honeycomb
 	var t := _head("Goal")
-	t += "Stop the insects from reaching your queen. Hold all %d waves.\n\n" % int(data.balance.stage_waves)
+	t += "Stop the insects from reaching your queen. Hold all %d waves, then keep going if you like.\n\n" % int(data.balance.stage_waves)
 	t += _head("Hives")
 	t += "Click a tree, then pick a hive to build. Killing insects and clearing waves earns wax for more hives and upgrades. Pale saplings grow into usable trees.\n\n"
 	t += _head("Honeycomb")
@@ -82,7 +84,7 @@ static func _basics(data: Dictionary) -> String:
 	t += "Insects drop essence. Pick one under Infuse and click a group of %d or more joined same-color cells to give the hive a special power. Essence can also plant new trees.\n" % int(hc.infuse_min_cluster)
 	t += "Specials that touch [b]fuse[/b] and get stronger. Fuse %d in one hive and a Bee God takes it over.\n\n" % int(hc.fusion.god_needs)
 	t += _head("Keys")
-	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E: abilities\nEsc or right-click: cancel    H: this help"
+	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R: abilities\nEsc or right-click: cancel    H: this help"
 	return t
 
 
@@ -119,9 +121,14 @@ static func _honey(data: Dictionary) -> String:
 
 
 static func _enemies(data: Dictionary) -> String:
-	var t := _head("Insects")
+	var t := _head("Insects on this map")
+	var here := {}  # each map has its own mix of creatures
+	for rule in data.balance.waves.mix:
+		here.merge(rule.shares)
 	for id in data.enemies:
 		var e: Dictionary = data.enemies[id]
+		if not here.has(id) and not e.get("boss", false):
+			continue
 		var boss: bool = e.get("boss", false)
 		if int(e.cost) == 0 and not boss:
 			continue  # hatchlings are described by their parent

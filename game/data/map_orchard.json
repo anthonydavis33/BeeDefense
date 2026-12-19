@@ -1,7 +1,24 @@
 {
   "name": "Orchard",
   "_note": "The path spirals in, so trees in the middle cover two or three stretches of it, but most flowers grow around the outside. budget_mult scales every wave for this map.",
-  "budget_mult": 1.4,
+  "budget_mult": 1.0,
+  "_waves_note": "Keys here replace the same keys in balance.json waves. Gnats, Slugs, Rhino Beetles and Bombardiers stand in for the Meadow's Herder Ants, Cicadas, Grasshoppers and Hornet Raiders.",
+  "waves": {
+    "growth": 1.22,
+    "mix": [
+      { "from_wave": 1,  "shares": { "wasp": 1.0 } },
+      { "from_wave": 4,  "shares": { "wasp": 0.6, "beetle": 0.4 } },
+      { "from_wave": 6,  "shares": { "wasp": 0.5, "beetle": 0.35, "gnat": 0.15 } },
+      { "from_wave": 7,  "shares": { "wasp": 0.4, "beetle": 0.3, "moth": 0.18, "gnat": 0.12 } },
+      { "from_wave": 9,  "shares": { "wasp": 0.36, "beetle": 0.25, "moth": 0.15, "gnat": 0.1, "slug": 0.14 } },
+      { "from_wave": 11, "shares": { "wasp": 0.32, "beetle": 0.2, "moth": 0.13, "gnat": 0.1, "slug": 0.12, "rhino": 0.13 } },
+      { "from_wave": 12, "shares": { "wasp": 0.3, "beetle": 0.17, "moth": 0.12, "gnat": 0.09, "slug": 0.1, "rhino": 0.11, "shellback": 0.11 } },
+      { "from_wave": 13, "shares": { "wasp": 0.27, "beetle": 0.15, "moth": 0.12, "gnat": 0.08, "slug": 0.09, "rhino": 0.1, "shellback": 0.09, "mantis": 0.1 } },
+      { "from_wave": 14, "shares": { "wasp": 0.25, "beetle": 0.13, "moth": 0.12, "gnat": 0.08, "slug": 0.08, "rhino": 0.1, "shellback": 0.07, "mantis": 0.09, "bombardier": 0.08 } },
+      { "from_wave": 15, "shares": { "wasp": 0.23, "beetle": 0.12, "moth": 0.11, "gnat": 0.08, "slug": 0.08, "rhino": 0.09, "shellback": 0.07, "mantis": 0.08, "bombardier": 0.07, "cricket": 0.07 } },
+      { "from_wave": 16, "shares": { "wasp": 0.21, "beetle": 0.11, "moth": 0.08, "gnat": 0.08, "slug": 0.08, "rhino": 0.09, "shellback": 0.07, "mantis": 0.08, "bombardier": 0.07, "cricket": 0.06, "dragonfly": 0.07 } }
+    ]
+  },
   "unit_px": 40,
   "size": [28, 13],
   "path": [[0, 10], [21, 10], [21, 3], [6, 3], [6, 7], [15, 7]],

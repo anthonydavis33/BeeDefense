@@ -17,6 +17,7 @@ static func new_status() -> Dictionary:
 		"root_t": 0.0, "grounded_t": 0.0, "reveal_t": 0.0,
 		"chill": 0, "chill_t": 0.0, "freeze_t": 0.0, "thaw_t": 0.0,
 		"crack_t": 0.0, "turn_t": 0.0,
+		"haste": 0.0, "haste_t": 0.0,
 		"resist": "", "regen": 0.0, "cc": 1.0,
 		"shield": 0.0, "shield_max": 0.0, "shield_rate": 0.0, "shield_delay": 0.0, "unhurt_t": 0.0,
 		"burrows": false, "burrow_up": 0.0, "burrow_down": 0.0, "burrow_clock": 0.0, "surface_t": 0.0,
@@ -81,6 +82,8 @@ static func speed_factor(e: Dictionary) -> float:
 	if is_held(e):
 		return 0.0
 	var f: float = 1.0 - e.slow * e.cc
+	if e.haste_t > 0.0:
+		f *= 1.0 + e.haste
 	return -f if e.turn_t > 0.0 else f
 
 
@@ -115,6 +118,12 @@ static func crack(e: Dictionary, duration: float) -> bool:
 ## Smoke: walks back the way it came.
 static func turn(e: Dictionary, duration: float) -> void:
 	e["turn_t"] = maxf(e.turn_t, duration * e.cc)
+
+
+## Slug slime and Rhino Beetle charges. The strongest counts; they don't add up.
+static func hasten(e: Dictionary, amount: float, duration: float) -> void:
+	e["haste"] = maxf(e.haste if e.haste_t > 0.0 else 0.0, amount)
+	e["haste_t"] = maxf(e.haste_t, duration)
 
 
 ## Armor left after Crack or Rot strips some.
@@ -198,7 +207,7 @@ static func tick(e: Dictionary, dt: float, slow_cap: float) -> void:
 		e["shield"] = minf(e.shield_max, e.shield + e.shield_rate * dt)
 	if e.burrows and not is_held(e):
 		e["burrow_clock"] = fmod(e.burrow_clock + dt, e.burrow_up + e.burrow_down)
-	for key in ["chill_t", "freeze_t", "thaw_t", "crack_t", "turn_t", "surface_t"]:
+	for key in ["chill_t", "freeze_t", "thaw_t", "crack_t", "turn_t", "surface_t", "haste_t"]:
 		if e[key] > 0.0:
 			e[key] -= dt
 	if e.chill_t <= 0.0:
@@ -261,4 +270,6 @@ static func active(e: Dictionary) -> Array:
 		out.append("crack")
 	if e.turn_t > 0.0:
 		out.append("turn")
+	if e.haste_t > 0.0:
+		out.append("haste")
 	return out
