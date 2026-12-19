@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 				var col: Color = COL_STING if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				var caste: String = ev.get("caste", "sting")
 				var ft: float = float(ev.get("flight", 0.3 if caste == "bomb" else 0.12))
-				flashes.append({"from": ev.from, "to": ev.to, "t": ft, "max_t": ft,
+				flashes.append({"from": ev.from, "to": ev.to + _lane_offset(ev.target) if ev.has("target") else ev.to, "t": ft, "max_t": ft,
 					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0))})
 			"wave_cleared":
 				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
@@ -136,9 +136,10 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		hover_tree = _tree_at(get_global_mouse_position())
-		plant_hover = (get_global_mouse_position() - ORIGIN) / unit
+		hover_tree = _tree_at(event.position)
+		plant_hover = (event.position - ORIGIN) / unit
 	elif event is InputEventMouseButton and event.pressed:
+		plant_hover = (event.position - ORIGIN) / unit
 		if aiming:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				if battle.set_aim(selected_tree, plant_hover):
@@ -162,7 +163,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				planting = false
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			selected_tree = _tree_at(get_global_mouse_position())
+			selected_tree = _tree_at(event.position)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			selected_tree = -1
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -245,12 +246,12 @@ func _draw() -> void:
 		if caste.has("reveal_radius"):
 			var rc: Color = STATUS_COLORS["reveal"]
 			rc.a = 0.8 if i == selected_tree else 0.35
-			draw_arc(_to_px(battle.trees[i]), float(caste.reveal_radius) * unit, 0, TAU, 64, rc, 1.5)
+			_draw_area(_to_px(battle.trees[i]), float(caste.reveal_radius) * unit, Color.TRANSPARENT, rc)
 		for inf in battle.hives[i].infusions:
 			if battle.specials[inf.special].kind == "aura":
 				var col := _special_color(inf.special)
 				col.a = 0.12
-				draw_circle(_to_px(battle.trees[i]), battle.hive_range() * unit, col)
+				_draw_area(_to_px(battle.trees[i]), battle.hive_range() * unit, col, Color.TRANSPARENT)
 
 	for i in battle.trees.size():
 		var c := _to_px(battle.trees[i])
@@ -274,9 +275,9 @@ func _draw() -> void:
 			draw_circle(wp, 3.0, Color("#ffd84a"))
 			draw_circle(wp, 1.2, Color.BLACK)
 
-	for e in battle.enemies:
+	for e in _draw_order():
 		var et: Dictionary = battle.enemy_types[e.type]
-		var p := _to_px(e.pos)
+		var p := _to_px(e.pos + _lane_offset(e))
 		var r := float(et.radius) * unit
 		if Effects.is_hidden(e):
 			continue  # drawn last, on top of the crowd
@@ -316,7 +317,7 @@ func _draw() -> void:
 	# Hidden stealth enemies: a pale see-through body and a broken outline, with no health bar
 	for e in battle.enemies:
 		if Effects.is_hidden(e):
-			var p := _to_px(e.pos)
+			var p := _to_px(e.pos + _lane_offset(e))
 			var r := float(battle.enemy_types[e.type].radius) * unit
 			var ghost: Color = STATUS_COLORS["reveal"]
 			ghost.a = 0.3
@@ -368,7 +369,7 @@ func _draw() -> void:
 	if aiming and battle.is_aimed(selected_tree):
 		var ok: bool = battle.can_aim(selected_tree, plant_hover)
 		var c := _to_px(battle.trees[selected_tree])
-		draw_arc(c, battle.hive_range(selected_tree) * unit, 0, TAU, 64, Color(1, 0.85, 0.4, 0.6), 1.5)
+		_draw_area(c, battle.hive_range(selected_tree) * unit, Color.TRANSPARENT, Color(1, 0.85, 0.4, 0.6))
 		_draw_crosshair(plant_hover, float(battle.caste_of(selected_tree).blast_radius),
 			Color(0.6, 1, 0.6) if ok else Color(1, 0.4, 0.4))
 
@@ -387,8 +388,8 @@ func _draw_plant_ghost() -> void:
 	var c := _to_px(plant_hover)
 	var ok: bool = battle.plant_problem(plant_hover) == ""
 	var r: float = battle.hive_range() * unit
-	draw_circle(c, r, Color(0.6, 1, 0.6, 0.10) if ok else Color(1, 0.4, 0.4, 0.10))
-	draw_arc(c, r, 0, TAU, 64, Color(0.6, 1, 0.6, 0.7) if ok else Color(1, 0.4, 0.4, 0.7), 1.5)
+	_draw_area(c, r, Color(0.6, 1, 0.6, 0.10) if ok else Color(1, 0.4, 0.4, 0.10),
+		Color(0.6, 1, 0.6, 0.7) if ok else Color(1, 0.4, 0.4, 0.7))
 	draw_circle(c, unit * 0.22, COL_SAPLING if ok else Color(1, 0.4, 0.4))
 	_draw_label(c + Vector2(14, -10), "covers %.1f" % battle.path_coverage_at(plant_hover), Color.WHITE)
 
@@ -414,13 +415,60 @@ func _draw_dashed(a: Vector2, b: Vector2, col: Color) -> void:
 		s += 12.0
 
 
+## A filled circle with an edge, cut off at the edge of the map so it never covers the panels.
+func _draw_area(c: Vector2, r: float, fill: Color, edge: Color) -> void:
+	var circle := PackedVector2Array()
+	for k in 64:
+		circle.append(c + Vector2.from_angle(TAU * k / 64.0) * r)
+	var m := Vector2(data.map.size[0], data.map.size[1]) * unit
+	var bounds := PackedVector2Array([ORIGIN, ORIGIN + Vector2(m.x, 0), ORIGIN + m, ORIGIN + Vector2(0, m.y)])
+	if fill.a > 0.0:
+		for poly in Geometry2D.intersect_polygons(circle, bounds):
+			draw_colored_polygon(poly, fill)
+	if edge.a > 0.0:
+		circle.append(circle[0])
+		for line in Geometry2D.intersect_polyline_with_polygon(circle, bounds):
+			draw_polyline(line, edge, 1.5)
+
+
+## Small enemies first, then big ones, then those that hatch others, then flyers, so a
+## crowd doesn't bury a Cicada or Brood Mantis.
+func _draw_order() -> Array:
+	var small := []
+	var big := []
+	var hatching := []
+	var air := []
+	for e in battle.enemies:
+		if Effects.is_airborne(e):
+			air.append(e)
+		elif battle.enemy_types[e.type].has("hatches"):
+			hatching.append(e)
+		elif _is_big(e.type):
+			big.append(e)
+		else:
+			small.append(e)
+	return small + big + hatching + air
+
+
+func _is_big(type: String) -> bool:
+	return float(battle.enemy_types[type].radius) >= 0.3
+
+
+## Drawing only: small enemies walk along the sides of the path and big ones down the middle,
+## so they overlap less. The rules still treat every enemy as being on the path's center line.
+func _lane_offset(e: Dictionary) -> Vector2:
+	if _is_big(e.type):
+		return Vector2.ZERO
+	var along: Vector2 = battle.path.position_at(e.dist + 0.3) - battle.path.position_at(e.dist - 0.3)
+	return along.normalized().orthogonal() * (0.2 if int(e.id) % 2 == 0 else -0.2)
+
+
 func _draw_range(i: int) -> void:
 	var c := _to_px(battle.trees[i])
 	var range_u: float = battle.hive_range(i)
 	var r: float = range_u * unit
 	if range_u < 20.0:
-		draw_circle(c, r, COL_RANGE)
-		draw_arc(c, r, 0, TAU, 64, COL_RANGE_EDGE, 1.5)
+		_draw_area(c, r, COL_RANGE, COL_RANGE_EDGE)
 	else:
 		_draw_label(c + Vector2(16, -14), "reaches the whole map", Color(1, 1, 0.7))
 	var d := 0.0

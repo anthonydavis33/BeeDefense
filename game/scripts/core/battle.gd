@@ -616,7 +616,8 @@ func step(dt: float) -> void:
 				_burst(i, target.pos, splash, target)
 			h["cooldown"] += 1.0 / hive_rate(i)
 			events.append({"kind": "sting", "from": trees[i], "to": target.pos, "color": h.honey.center,
-				"caste": h.caste, "splash": splash})
+				"caste": h.caste, "splash": splash,
+				"target": {"type": target.type, "id": target.id, "dist": target.dist}})
 			_remove_dead()  # so no other sting this step lands on a corpse
 
 	_land_shells(dt)

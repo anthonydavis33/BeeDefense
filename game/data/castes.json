@@ -45,7 +45,7 @@
     "rate_mult": 0.4,
     "blast_radius": 1.0,
     "splash_mult": 1.0,
-    "splash_max": 5,
+    "splash_max": 7,
     "flight_seconds": 0.8,
     "air": false,
     "targeting": "first"

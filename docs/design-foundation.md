@@ -151,7 +151,7 @@ It is a "bring an answer" check. In the simulator, honey plus auto essence fell 
 | Cicada | 9 | 70 | 0.8 | 2 | Sheds its shell into 1 Nymph (25 health, speed 2.6) |
 | Brood Mantis | 13 | 140 | 0.7 | 5 | Bursts into 8 Mantlings (10 health, speed 1.9) |
 
-Hatchlings appear where the parent died, start with no traits or status effects, and drop a little wax but no essence. Counters for the Cicada: slows and Snare on the fast Nymph, and killing the shell early so several hives still get a shot. Counters for the Brood Mantis: Bomb and Mortar splash, pools, and killing it far from the queen. Mortar is weaker than it was (honey plus Mortar falls at wave 20, from 23).
+Hatchlings appear where the parent died, start with no traits or status effects, and drop a little wax but no essence. Counters for the Cicada: slows and Snare on the fast Nymph, and killing the shell early so several hives still get a shot. Counters for the Brood Mantis: Bomb and Mortar splash, pools, and killing it far from the queen. The extra bodies outgrew the Mortar's old cap of 5 enemies per shell, so it is now 7.
 
 Candidate attack types and creatures for later steps are collected in [attack-and-creature-catalog.md](attack-and-creature-catalog.md). Decided: a hive's delivery (sting, bomb, sniper, mortar, swarm and so on) is a caste picked when it is built; the honeycomb still sets the element.
 
@@ -162,10 +162,10 @@ Candidate attack types and creatures for later steps are collected in [attack-an
 | Sting | 100 | 3.5 | 10 | 1/s | One target; hits flyers |
 | Bomb | 130 | 3.0 | 20 | 0.5/s | Splash: 20% damage plus honey to up to 4 more ground enemies within 0.8 units; can't hit flyers |
 | Scout | 150 | whole map | 30 | 0.33/s | Targets strongest; sees stealth, and reveals it within 3.5 units of its tree |
-| Mortar | 140 | 7.0 (aim point) | 13 | 0.4/s | Shells the aim point you choose; 0.8 s flight; hits up to 5 ground enemies within 1.0; can't hit flyers |
+| Mortar | 140 | 7.0 (aim point) | 13 | 0.4/s | Shells the aim point you choose; 0.8 s flight; hits up to 7 ground enemies within 1.0; can't hit flyers |
 | Swarm | 120 | 3.0 | 4 | 3/s | Applies honey three times as often; armor (4) cuts most of each sting |
 
-Bomb's single-target damage matches a Sting, so it isn't weak on thin early waves; splash is the tuning knob. Splash has to be capped: waves grow by adding enemies, so uncapped splash grew with the crowd and the bot never lost. In the simulator, plain Bomb builds hold to about wave 17 (plain stings about 15), honey plus Bomb about 23 (honey alone about 20), and everything combined 28–30. Scout adds about four waves to a plain build and is neutral with honey; its main job is answering stealth. Mortar holds to about wave 19 plain and 20 with honey; its strength comes from aiming at a bend, so it rewards reading the map. Swarm is the mirror of Scout: no gain without honey (wave 15), about three waves with it (23), because it applies honey effects three times as often. Armored enemies are its weakness.
+Bomb's single-target damage matches a Sting, so it isn't weak on thin early waves; splash is the tuning knob. Splash has to be capped: waves grow by adding enemies, so uncapped splash grew with the crowd and the bot never lost. In the simulator, plain Bomb builds hold to about wave 17 (plain stings about 15), honey plus Bomb about 23 (honey alone about 20), and everything combined 28–30. Scout adds about four waves to a plain build and is neutral with honey; its main job is answering stealth. Mortar holds to about wave 19 plain and 24 with honey; its strength comes from aiming at a bend, so it rewards reading the map. Swarm is the mirror of Scout: no gain without honey (wave 15), about three waves with it (23), because it applies honey effects three times as often. Armored enemies are its weakness.
 
 Prove the hex puzzle is fun before making art or adding late-game content.
 
