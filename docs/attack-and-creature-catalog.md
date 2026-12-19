@@ -31,7 +31,7 @@ Two rules from the design doc still apply to everything below:
 | --- | --- | --- | --- |
 | Regular | Delivery | Plain sting | **Built** |
 | AoE bomb | Delivery | **Bomb hive**: lobs a wax ball that bursts on impact | **Built** |
-| Poison that stays on the ground, shows stealth | Element + shape | Toxic Pool already exists; add "reveals stealth while inside" | Pool **built**, reveal is new |
+| Poison that stays on the ground, shows stealth | Element + shape | Toxic Pool already exists; it also reveals stealth inside it | **Built** |
 | Damage-over-time fire | Element | Red honey burn | **Built** |
 | Ice that freezes | Element | New **frost honey** (a fourth color, e.g. white or blue flowers) that freezes solid; purple stays the slow | New |
 | Tack-generator-style track items | Player ability | **Wax caltrops**: drop sticky stingers onto the path; each pops a few enemies, then is spent | New |
@@ -75,7 +75,7 @@ Two rules from the design doc still apply to everything below:
 | Knockback | Pushes enemies back along the path | Wind and gust towers | Wing gust | New |
 | Pull / gather | Drags enemies together | Vortex towers | **Pheromone lure**: clumps enemies for bombs | New |
 | Confuse | Enemies walk backward briefly | Charm effects | **Royal jelly** scent | New |
-| Reveal | Lets stealth enemies be targeted | Radar and detector towers | Scout bee, revealing pools | New |
+| Reveal | Lets stealth enemies be targeted | Radar and detector towers | Scout hive, Toxic Pool | **Built** |
 | Execute | Instantly kills enemies below a health % | Finisher towers | **Coup sting** | New |
 | Bounty | Extra currency from kills | Bounty towers | **Harvest**: extra essence or wax per kill | New |
 | Shatter / reaction | Bonus when two effects meet (frozen + bomb, burning + poison) | Element combo TDs | More border combos | Partly built (Snare, Ground) |
@@ -107,7 +107,7 @@ Two rules from the design doc still apply to everything below:
 | Russian doll (molting) | Big shell breaks off; smaller, faster form inside. Your doc already plans "molting layers." | **Cicada**: hard shell, then a fast nymph inside | Burst damage before it molts, slows for the fast stage, splash |
 | Brood carrier | Big monster that bursts into many babies on death | **Mantis egg case** (oothecae really hatch dozens of nymphs) | Splash and pools for the babies, burn spreading, killing it far from the queen |
 | Flying | Ignores ground effects | Moth (built) | Stings, Fog, Wildfire, Spores, Ground combo |
-| Stealth | Can't be targeted unless revealed | **Ghost moth** or a camouflaged **stick insect** | Scout reveal, revealing pools, splash that hits anything in an area |
+| Stealth (built, as a wasp trait) | Can't be targeted unless revealed | **Ghost moth** or a camouflaged **stick insect** | Scout reveal, revealing pools, splash that hits anything in an area |
 | Flying dropper | Flies over the path, dropping fast little enemies | **Dragonfly ferrying ant raiders** | Anti-air to kill the carrier early, splash for the drops |
 
 ### Five more (recommended)
@@ -148,7 +148,7 @@ These reuse code that already exists (zones, roots, spawning, damage over time),
 
 1. **Bomb hive** (splash delivery), which also makes Snare pay off without Shell.
 2. **Sniper (Scout) hive**, priced heavily, with detection, which sets up stealth.
-3. **Stealth** enemies and **revealing pools**.
+3. **Stealth** enemies and **revealing pools**. *(Built)*
 4. **Cicada** (molting) and **mantis egg case** (brood carrier), using the existing spawn system.
 5. **Wax caltrops** as the first unlockable player ability.
 

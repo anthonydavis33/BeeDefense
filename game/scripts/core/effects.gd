@@ -13,7 +13,7 @@ static func new_status() -> Dictionary:
 		"poison_spread": false, "poison_spread_radius": 0.0,
 		"rot_stacks": 0, "rot_dps": 0.0, "rot_t": 0.0, "rot_strip": 0.0,
 		"vuln": 0.0, "vuln_t": 0.0,
-		"root_t": 0.0, "grounded_t": 0.0,
+		"root_t": 0.0, "grounded_t": 0.0, "reveal_t": 0.0,
 	}
 
 
@@ -24,6 +24,18 @@ static func is_airborne(e: Dictionary) -> bool:
 
 static func reaches(e: Dictionary, air: bool) -> bool:
 	return air or not is_airborne(e)
+
+
+## Stealth: hives can't aim at a hidden enemy, but area effects still hit it.
+static func is_hidden(e: Dictionary) -> bool:
+	return e.stealth and e.reveal_t <= 0.0
+
+
+static func reveal(e: Dictionary, duration: float, air: bool) -> bool:
+	if not e.stealth or not reaches(e, air):
+		return false
+	e["reveal_t"] = maxf(e.reveal_t, duration)
+	return true
 
 
 ## Snare: a ground enemy stops moving. Airborne flyers can't be snared.
@@ -131,6 +143,8 @@ static func tick(e: Dictionary, dt: float, slow_cap: float) -> void:
 		e["root_t"] -= dt
 	if e.grounded_t > 0.0:
 		e["grounded_t"] -= dt
+	if e.reveal_t > 0.0:
+		e["reveal_t"] -= dt
 	var total := 0.0
 	for src in e.slows.keys():
 		var s: Array = e.slows[src]
@@ -157,4 +171,6 @@ static func active(e: Dictionary) -> Array:
 		out.append("hex")
 	if e.root_t > 0.0:
 		out.append("root")
+	if e.stealth and e.reveal_t > 0.0:
+		out.append("reveal")
 	return out

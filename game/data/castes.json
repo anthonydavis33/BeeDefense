@@ -25,7 +25,10 @@
   },
   "scout": {
     "name": "Scout",
-    "desc": "One heavy sting at any range across the map, slow to reload. Placement doesn't matter.",
+    "desc": "One heavy sting at any range across the map, slow to reload. Sees stealth, and reveals it to your other hives near this tree.",
+    "sees_stealth": true,
+    "reveal_radius": 3.5,
+    "reveal_seconds": 1.0,
     "cost_mult": 1.5,
     "range": 40.0,
     "damage_mult": 3.0,

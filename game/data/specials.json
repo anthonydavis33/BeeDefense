@@ -10,6 +10,6 @@
   "purple_Wing":  { "name": "Fog",  "kind": "aura", "effect": "slow", "slow": 0.25, "air": true },
 
   "green_Fang":  { "name": "Rot",        "kind": "rot",  "dps_per_stack": 2, "max_stacks": 10, "duration": 4.0, "armor_per_stack": 1, "air": false },
-  "green_Shell": { "name": "Toxic Pool", "kind": "pool", "effect": "poison", "dps_per_stack": 2, "max_stacks": 3, "duration": 3.0, "cooldown": 5.0, "zone_seconds": 3.0, "half_length": 0.8, "air": false },
+  "green_Shell": { "name": "Toxic Pool", "kind": "pool", "effect": "poison", "reveal_seconds": 2.0, "dps_per_stack": 2, "max_stacks": 3, "duration": 3.0, "cooldown": 5.0, "zone_seconds": 3.0, "half_length": 0.8, "air": false },
   "green_Wing":  { "name": "Spores",     "kind": "drift", "effect": "poison", "dps_per_stack": 1.5, "max_stacks": 2, "duration": 3.0, "cooldown": 5.0, "zone_seconds": 2.0, "half_length": 0.6, "drift_speed": 1.0, "air": true }
 }

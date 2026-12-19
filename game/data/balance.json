@@ -57,8 +57,10 @@
     "traits": [
       { "trait": "armored", "type": "beetle", "from_wave": 8,  "share": 0.5 },
       { "trait": "flying",  "type": "moth",   "from_wave": 10, "share": 1.0 },
+      { "trait": "stealth", "type": "wasp",   "from_wave": 12, "share": 0.05 },
       { "trait": "armored", "type": "beetle", "from_wave": 14, "share": 1.0 },
-      { "trait": "armored", "type": "wasp",   "from_wave": 16, "share": 0.25 }
+      { "trait": "armored", "type": "wasp",   "from_wave": 16, "share": 0.25 },
+      { "trait": "stealth", "type": "wasp",   "from_wave": 16, "share": 0.1 }
     ]
   },
   "sim": {

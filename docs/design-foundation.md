@@ -47,6 +47,7 @@ Published advice points to readable information, several counters per threat, an
 | --- | --- |
 | Armored | Rot (strips armor), burn (ignores armor) |
 | Flying | Direct stings, Fog slow, Wildfire |
+| Stealth | Scout (sees and reveals), Toxic Pool (reveals), Bomb and Mortar splash |
 | Regrowing | Burn, poison, high burst |
 | Burrowing | A detector upgrade, pools on the path |
 | Resistant to one color | Either of the other two colors, plain stings |
@@ -131,9 +132,17 @@ Essence sets the shape and the honey color sets the element. Spend essence on an
 
 **Trees that grow:** three map saplings become usable at waves 6, 10 and 14. Players can also plant a sapling with Shell essence (30, ×1.5 per tree) on open grass at least 0.9 units from the path; it can hold a hive 3 waves later. Planting competes with Shell specials for the same essence.
 
-Traits so far: Armored (counters: Rot, Inferno, any burn or poison) and Flying (counters: plain stings, Fog, Wildfire, Spores). Effects that cover the whole path win forever, because waves grow by adding enemies rather than health, so pools and clouds are kept short and local.
+Traits so far: Armored (counters: Rot, Inferno, any burn or poison), Flying (counters: plain stings, Fog, Wildfire, Spores) and Stealth (below). Effects that cover the whole path win forever, because waves grow by adding enemies rather than health, so pools and clouds are kept short and local.
 
 ## Build plan and open questions
+
+**Stealth (greybox):** hives can't aim at a stealth enemy until it is revealed. 5% of wasps have it from wave 12, and 10% from wave 16.
+
+- **Scout** can sting hidden enemies anywhere, and reveals those within 3.5 units of its tree to every hive.
+- **Toxic Pool** reveals anything walking through it, for 2 more seconds after it leaves. One pool is up only 3 seconds in 5, so relying on pools takes two or more.
+- **Area damage** (Bomb bursts, Mortar shells, other pools) hits hidden enemies without revealing them. A Mortar won't fire at hidden enemies alone.
+
+It is a "bring an answer" check. In the simulator, honey plus auto essence falls at wave 17 when the bot leans on one Toxic Pool, and 29 when it adds a Scout. Builds that answer it stay within about two waves of their results without stealth.
 
 Candidate attack types and creatures for later steps are collected in [attack-and-creature-catalog.md](attack-and-creature-catalog.md). Decided: a hive's delivery (sting, bomb, sniper, mortar, swarm and so on) is a caste picked when it is built; the honeycomb still sets the element.
 
@@ -143,11 +152,11 @@ Candidate attack types and creatures for later steps are collected in [attack-an
 | --- | --- | --- | --- | --- | --- |
 | Sting | 100 | 3.5 | 10 | 1/s | One target; hits flyers |
 | Bomb | 130 | 3.0 | 20 | 0.5/s | Splash: 20% damage plus honey to up to 4 more ground enemies within 0.8 units; can't hit flyers |
-| Scout | 150 | whole map | 30 | 0.33/s | Targets strongest; placement doesn't matter |
+| Scout | 150 | whole map | 30 | 0.33/s | Targets strongest; sees stealth, and reveals it within 3.5 units of its tree |
 | Mortar | 140 | 7.0 (aim point) | 13 | 0.4/s | Shells the aim point you choose; 0.8 s flight; hits up to 5 ground enemies within 1.0; can't hit flyers |
 | Swarm | 120 | 3.0 | 4 | 3/s | Applies honey three times as often; armor (4) cuts most of each sting |
 
-Bomb's single-target damage matches a Sting, so it isn't weak on thin early waves; splash is the tuning knob. Splash has to be capped: waves grow by adding enemies, so uncapped splash grew with the crowd and the bot never lost. In the simulator, plain Bomb builds hold to about wave 18 (plain stings about 15), honey plus Bomb about 24 (honey alone about 20), and everything combined 27–29. Scout adds about three waves to a plain build and is neutral with honey; it is the planned answer to stealth. Mortar holds to about wave 20 plain and 23 with honey; its strength comes from aiming at a bend, so it rewards reading the map. Swarm is the mirror of Scout: no gain without honey (wave 15), about four waves with it (24), because it applies honey effects three times as often. Armored enemies are its weakness.
+Bomb's single-target damage matches a Sting, so it isn't weak on thin early waves; splash is the tuning knob. Splash has to be capped: waves grow by adding enemies, so uncapped splash grew with the crowd and the bot never lost. In the simulator, plain Bomb builds hold to about wave 17 (plain stings about 15), honey plus Bomb about 23 (honey alone about 20), and everything combined 29–30. Scout adds about four waves to a plain build and is neutral with honey; its main job is answering stealth. Mortar holds to about wave 18 plain and 23 with honey; its strength comes from aiming at a bend, so it rewards reading the map. Swarm is the mirror of Scout: no gain without honey (wave 15), about three waves with it (23), because it applies honey effects three times as often. Armored enemies are its weakness.
 
 Prove the hex puzzle is fun before making art or adding late-game content.
 

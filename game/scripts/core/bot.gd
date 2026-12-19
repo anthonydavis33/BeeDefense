@@ -15,9 +15,13 @@
 ## Add "+plant" to plant a sapling (with essence) wherever it would cover clearly more
 ## path than any free tree. Flags combine: "split+auto+plant".
 ## Caste flags: "+bomb" makes every second hive a Bomb hive; "+scout" makes every third
-## hive a Scout hive, on the worst free tree (a Scout's reach doesn't depend on its tree).
+## hive a Scout hive, on the worst free tree (its sting reaches everywhere; only
+## its stealth reveal depends on the tree).
 ## "+mortar" makes every third hive (the 2nd, 5th...) a Mortar aimed at the best bend in
 ## reach; "+swarm" makes every second hive a Swarm hive. Precedence: scout, mortar, bomb, swarm.
+##
+## Every strategy except "plain" answers stealth: if it is coming and the bot has no Scout
+## and fewer than two Toxic Pools, the next hive is a Scout. One pool leaves gaps.
 extends RefCounted
 
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
@@ -45,6 +49,8 @@ static func allowed_hives(b) -> int:
 
 static func next_caste(b, parts: Array) -> String:
 	var n: int = b.hives.size()
+	if parts[0] != "plain" and needs_detection(b):
+		return "scout"
 	if "scout" in parts and n % 3 == 2:
 		return "scout"
 	if "mortar" in parts and n % 3 == 1:
@@ -54,6 +60,23 @@ static func next_caste(b, parts: Array) -> String:
 	if "swarm" in parts and n % 2 == 1:
 		return "swarm"
 	return "sting"
+
+
+## Whether the next wave brings stealth and the hives can't reliably reveal it yet.
+static func needs_detection(b) -> bool:
+	var coming := false
+	var pools := 0
+	for key in b.wave_trait_counts(b.wave + 1):
+		coming = coming or str(key).begins_with("stealth ")
+	if not coming:
+		return false
+	for i in b.hives:
+		if b.caste_of(i).has("reveal_radius"):
+			return false
+		for inf in b.hives[i].infusions:
+			if b.specials[inf.special].has("reveal_seconds"):
+				pools += 1
+	return pools < 2
 
 
 static func act(b, strategy: String = "plain") -> void:

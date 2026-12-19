@@ -385,7 +385,8 @@ func describe_special(id: String) -> String:
 		"rot":
 			return "%s: poison up to %d stacks, each strips %d armor" % [s.name, int(s.max_stacks), int(s.armor_per_stack)]
 		"pool":
-			return "%s: leaves a %s pool on the path every %ds" % [s.name, s.effect, int(s.cooldown)]
+			return "%s: leaves a %s pool on the path every %ds%s" % [s.name, s.effect, int(s.cooldown),
+				", which reveals stealth" if s.has("reveal_seconds") else ""]
 		"drift":
 			return "%s: %s cloud drifts back up the path every %ds%s" % [s.name, s.effect, int(s.cooldown), air]
 		"aura":
@@ -580,7 +581,7 @@ func step(dt: float) -> void:
 			leaks_this_wave += 1
 			if first_leak_wave == 0:
 				first_leak_wave = wave
-			events.append({"kind": "leak", "type": e.type})
+			events.append({"kind": "leak", "type": e.type, "hidden": Effects.is_hidden(e)})
 		else:
 			e["pos"] = path.position_at(e.dist)
 			alive.append(e)
@@ -600,7 +601,8 @@ func step(dt: float) -> void:
 			_fire_mortar(i)
 			continue
 		while h.cooldown <= 0.0:
-			var target = _pick_target(trees[i], h.targeting, hive_range(i), bool(caste.air))
+			var target = _pick_target(trees[i], h.targeting, hive_range(i), bool(caste.air),
+				bool(caste.get("sees_stealth", false)))
 			if target == null:
 				h["cooldown"] = 0.0
 				break
@@ -651,7 +653,7 @@ func _burst(i: int, center: Vector2, radius: float, skip) -> Array:
 	return hit
 
 
-## A mortar fires at its aim point whenever a ground enemy is in or near the blast,
+## A mortar fires at its aim point whenever a visible ground enemy is in or near the blast,
 ## and the shell lands flight_seconds later on whoever is there by then.
 func _fire_mortar(i: int) -> void:
 	var h: Dictionary = hives[i]
@@ -660,7 +662,7 @@ func _fire_mortar(i: int) -> void:
 		return
 	var watch := float(c.blast_radius) + 2.0
 	for e in enemies:
-		if Effects.reaches(e, bool(c.air)) and e.pos.distance_to(h.aim) <= watch:
+		if Effects.reaches(e, bool(c.air)) and not Effects.is_hidden(e) and e.pos.distance_to(h.aim) <= watch:
 			shells.append({"hive": i, "pos": h.aim, "t": float(c.flight_seconds)})
 			h["cooldown"] += 1.0 / hive_rate(i)
 			events.append({"kind": "sting", "from": trees[i], "to": h.aim, "color": h.honey.center,
@@ -701,10 +703,15 @@ func _forage(dt: float) -> void:
 				h.pollen[flowers[link.flower].color] += per_trip
 
 
-## Always-on specials around a hive (Fog).
+## Always-on effects around a hive: Fog, and castes that reveal stealth (Scout).
 func _auras() -> void:
 	var r := hive_range()
 	for i in hives:
+		var caste: Dictionary = castes[hives[i].caste]
+		if caste.has("reveal_radius"):
+			for e in enemies:
+				if e.stealth and e.pos.distance_to(trees[i]) <= float(caste.reveal_radius):
+					Effects.reveal(e, float(caste.reveal_seconds), true)
 		for inf in hives[i].infusions:
 			var s: Dictionary = specials[inf.special]
 			if s.kind != "aura":
@@ -734,6 +741,8 @@ func _zones(dt: float) -> void:
 		for e in enemies:
 			if absf(e.dist - z.dist) > z.half:
 				continue
+			if s.has("reveal_seconds"):
+				Effects.reveal(e, float(s.reveal_seconds), air)
 			match str(s.effect):
 				"burn":
 					Effects.burn(e, float(s.dps), tick * 2.0, air)
@@ -900,6 +909,7 @@ func _spawn(entry: Dictionary) -> void:
 		"traits": entry.traits,
 		"armor": armor,
 		"flying": "flying" in entry.traits,
+		"stealth": "stealth" in entry.traits,
 		"hp": float(et.health),
 		"max_hp": float(et.health),
 		"dist": 0.0,
@@ -910,12 +920,12 @@ func _spawn(entry: Dictionary) -> void:
 	enemies.append(e)
 
 
-func _pick_target(origin: Vector2, mode: String, r: float, air: bool = true):
+func _pick_target(origin: Vector2, mode: String, r: float, air: bool = true, sees_stealth: bool = false):
 	var best = null
 	var best_score := -INF
 	for e in enemies:
 		var d: float = origin.distance_to(e.pos)
-		if d > r or not Effects.reaches(e, air):
+		if d > r or not Effects.reaches(e, air) or (Effects.is_hidden(e) and not sees_stealth):
 			continue
 		var score: float
 		match mode:

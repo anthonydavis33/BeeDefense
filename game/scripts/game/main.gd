@@ -27,6 +27,7 @@ const COL_STING := Color(1, 0.95, 0.4)
 const STATUS_COLORS := {
 	"burn": Color("#d9452b"), "slow": Color("#8a4fd1"), "poison": Color("#4fb54a"),
 	"rot": Color("#8a8f2a"), "hex": Color("#e85fd8"), "root": Color("#ffffff"),
+	"reveal": Color("#7fe3e0"),
 }
 const COMBO_COLORS := {"purple+red": Color("#ffb347"), "green+purple": Color("#fff59d")}
 
@@ -236,8 +237,13 @@ func _draw() -> void:
 			draw_circle(_to_px(battle.path.position_at(d)), unit * 0.42, col)
 			d += 0.2
 
-	# Fog auras around hives
+	# Auras around hives: Scout's stealth reveal, then Fog
 	for i in battle.hives:
+		var caste: Dictionary = battle.caste_of(i)
+		if caste.has("reveal_radius"):
+			var rc: Color = STATUS_COLORS["reveal"]
+			rc.a = 0.8 if i == selected_tree else 0.35
+			draw_arc(_to_px(battle.trees[i]), float(caste.reveal_radius) * unit, 0, TAU, 64, rc, 1.5)
 		for inf in battle.hives[i].infusions:
 			if battle.specials[inf.special].kind == "aura":
 				var col := _special_color(inf.special)
@@ -270,6 +276,8 @@ func _draw() -> void:
 		var et: Dictionary = battle.enemy_types[e.type]
 		var p := _to_px(e.pos)
 		var r := float(et.radius) * unit
+		if Effects.is_hidden(e):
+			continue  # drawn last, on top of the crowd
 		if Effects.is_airborne(e):
 			# Shadow on the ground, wings, and the body lifted above it
 			draw_circle(p + Vector2(3, 6), r * 0.8, Color(0, 0, 0, 0.25))
@@ -292,6 +300,17 @@ func _draw() -> void:
 		var frac: float = clampf(e.hp / e.max_hp, 0.0, 1.0)
 		draw_rect(Rect2(p + Vector2(-r, -r - 7), Vector2(w, 4)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(p + Vector2(-r, -r - 7), Vector2(w * frac, 4)), Color("#6fdc5a"))
+
+	# Hidden stealth enemies: a pale see-through body and a broken outline, with no health bar
+	for e in battle.enemies:
+		if Effects.is_hidden(e):
+			var p := _to_px(e.pos)
+			var r := float(battle.enemy_types[e.type].radius) * unit
+			var ghost: Color = STATUS_COLORS["reveal"]
+			ghost.a = 0.3
+			draw_circle(p, r, ghost)
+			for k in 4:
+				draw_arc(p, r + 2.0, TAU * k / 4.0, TAU * (k + 0.6) / 4.0, 6, STATUS_COLORS["reveal"], 2.5)
 
 	for f in flashes:
 		var a := _to_px(f.from)

@@ -1,4 +1,5 @@
 {
   "armored": { "name": "Armored", "armor": 4, "color": "#aab3bd", "hint": "armor cuts each sting; burn and poison ignore it, Rot strips it" },
-  "flying":  { "name": "Flying",  "color": "#dcecff", "hint": "ignores pools and honey effects; plain stings, Fog, Wildfire and Spores still reach it" }
+  "flying":  { "name": "Flying",  "color": "#dcecff", "hint": "ignores pools and honey effects; plain stings, Fog, Wildfire and Spores still reach it" },
+  "stealth": { "name": "Stealth", "color": "#7fe3e0", "hint": "hives can't aim at it; Scouts and Toxic Pools reveal it, and splash still hits it" }
 }

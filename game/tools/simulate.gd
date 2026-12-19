@@ -81,6 +81,7 @@ func run(data: Dictionary, max_waves: int, verbose: bool, strategy: String = "pl
 	b.endless = true
 	var dt := float(b.cfg.sim.dt)
 	var combo_counts := {}
+	var hidden_leaks := 0
 	if verbose:
 		print("[%s] wave | budget | enemies | leaks | lives |  wax | essence F/S/W | hives | level+center/cluster+specials" % strategy)
 	while b.state == "build" and b.wave < max_waves:
@@ -94,6 +95,8 @@ func run(data: Dictionary, max_waves: int, verbose: bool, strategy: String = "pl
 			for ev in b.events:
 				if ev.kind == "combo":
 					combo_counts[ev.combo] = combo_counts.get(ev.combo, 0) + 1
+				elif ev.kind == "leak" and ev.hidden:
+					hidden_leaks += 1
 			b.events.clear()
 		if verbose:
 			var levels := []
@@ -114,11 +117,11 @@ func run(data: Dictionary, max_waves: int, verbose: bool, strategy: String = "pl
 		"first_leak": b.first_leak_wave,
 		"lost_on": lost_on,
 		"held": b.wave - (1 if lost_on > 0 else 0),
-		"notes": _notes(b, combo_counts),
+		"notes": _notes(b, combo_counts, hidden_leaks),
 	}
 
 
-func _notes(b, combo_counts: Dictionary) -> String:
+func _notes(b, combo_counts: Dictionary, hidden_leaks: int) -> String:
 	var parts := []
 	for k in combo_counts:
 		parts.append("%s x%d" % [b.combos[k].name, combo_counts[k]])
@@ -129,6 +132,8 @@ func _notes(b, combo_counts: Dictionary) -> String:
 		specials += b.infusions_made[k]
 	if specials > 0:
 		parts.append("%d specials" % specials)
+	if hidden_leaks > 0:
+		parts.append("%d hidden leaks" % hidden_leaks)
 	return ", ".join(parts)
 
 

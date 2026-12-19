@@ -3,12 +3,14 @@
 extends SceneTree
 
 const Bot = preload("res://scripts/core/bot.gd")
+const Effects = preload("res://scripts/core/effects.gd")
 
 var main: Node
 var out_path := "user://screenshot.png"
 var target_wave := 7
 var shot_frames := -1
 var show_plant := false
+var want_stealth := false
 var select_caste := ""
 
 
@@ -20,6 +22,8 @@ func _initialize() -> void:
 			target_wave = int(a.substr(7))
 		elif a == "--plant":
 			show_plant = true
+		elif a == "--stealth":
+			want_stealth = true
 		elif a.begins_with("--caste="):
 			select_caste = a.substr(8)
 	main = load("res://scenes/main.tscn").instantiate()
@@ -40,7 +44,7 @@ func _process(_delta: float) -> bool:
 	if b.state == "build":
 		Bot.act(b, "split+auto+plant+mortar+swarm")
 		b.start_wave()
-	elif b.wave >= target_wave and b.enemies.size() >= 25:
+	elif b.wave >= target_wave and b.enemies.size() >= 25 and _stealth_ready(b):
 		main.speed = 1
 		main.paused = true
 		main.selected_tree = b.hives.keys()[0]
@@ -56,3 +60,8 @@ func _process(_delta: float) -> bool:
 			main.plant_hover = Bot.best_plant_spot(b)
 		shot_frames = 5
 	return false
+
+
+## --stealth waits until a hidden enemy is past the first stretch of path.
+func _stealth_ready(b) -> bool:
+	return not want_stealth or b.enemies.any(func(e): return Effects.is_hidden(e) and e.dist > 5.0)
