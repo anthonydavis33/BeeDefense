@@ -85,7 +85,7 @@ static func _basics(data: Dictionary) -> String:
 	t += "Insects drop essence. Pick one under Infuse and click a group of %d or more joined same-color cells to give the hive a special power. Essence can also plant new trees.\n" % int(hc.infuse_min_cluster)
 	t += "Specials that touch [b]fuse[/b] and get stronger. Fuse %d in one hive and a Bee God takes it over.\n\n" % int(hc.fusion.god_needs)
 	t += _head("Keys")
-	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R D: abilities\nF: send the Captain    Esc: cancel    M: sound    H: this help\nThe game saves at the start of each wave."
+	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R D: abilities\nF: send the Captain    Esc: cancel    M: sound    G: field guide    H: this help\nThe game saves at the start of each wave."
 	return t
 
 
@@ -99,7 +99,7 @@ static func _hives(data: Dictionary, costs: Dictionary) -> String:
 		if str(id).begins_with("_"):
 			continue
 		var a: Dictionary = data.abilities[id]
-		t += "[b]%s: %s[/b] (from wave %d): %s\n" % [a.key, a.name, int(a.unlock_wave), a.desc]
+		t += "[b]%s: %s[/b] (from wave %d) %s.\n" % [a.key, a.name, int(a.unlock_wave), a.short]
 	return t
 
 
@@ -148,7 +148,6 @@ static func _enemies(data: Dictionary) -> String:
 	t += "\n"
 	t += _head("The Captain")
 	t += "Right-click the map (or F, then click) to send your Bumblebee Captain there. It stings nearby insects and levels up from kills around it.\n\n"
-	t += _head("Weather")
-	t += "Some waves bring weather that helps in one way and hurts in another.\n\n"
-	t += "The yellow text under the map warns you about weather and new insects one wave early."
+	t += _head("Weather and champions")
+	t += "Some waves bring weather, or a champion: one tough insect with a gold ring and a reward. Yellow text under the map warns you one wave early."
 	return t

@@ -23,7 +23,8 @@
 ## reach; "+swarm", "+burst" and "+lance" make every second hive that caste; "+nurse" makes
 ## the third hive a Nurse; "+static" and "+focus" also make every second hive that caste.
 ## Precedence: scout, nurse, mortar, bomb, swarm, burst, lance, static, focus.
-## "+fan" makes every second hive a Fanning hive; "+waxworks" makes the second hive one.
+## "+fan" makes every second hive a Fanning hive and "+martyr" a Martyr; "+lookout" makes the
+## third hive a Lookout; "+waxworks" makes the second hive one.
 ## "+master1" and "+master2" buy each hive's first or second mastery as soon as it can.
 ## "+colony" buys the cheapest colony upgrade once no hive or level is left to buy.
 ## "+ability" uses the player abilities during waves (act_wave).
@@ -45,11 +46,11 @@ const STRATEGIES: Array[String] = [
 	"plain+mortar", "plain+swarm", "split+mortar", "split+swarm", "split+auto+plant+mortar+swarm",
 	"blue", "plain+burst", "split+burst", "plain+lance", "split+lance", "split+nurse", "plain+ability",
 	"plain+static", "split+static", "plain+focus", "split+focus",
-	"plain+fan", "split+fan", "split+waxworks", "plain+master1", "plain+master2", "split+master1", "split+master2",
+	"plain+fan", "split+fan", "split+waxworks", "plain+martyr", "split+martyr", "plain+lookout", "split+lookout", "plain+master1", "plain+master2", "split+master1", "split+master2",
 	"split+auto+master1", "split+auto+plant+master1",
 	"plain+colony", "split+colony", "split+auto+colony", "split+auto+plant+colony", "split+auto+ability", "split+auto+plant+mortar+lance+nurse+ability",
 ]
-const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "static", "focus", "nurse", "fan", "waxworks", "master1", "master2", "ability", "colony", "nogift", "nocaptain"]
+const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "static", "focus", "nurse", "fan", "waxworks", "martyr", "lookout", "master1", "master2", "ability", "colony", "nogift", "nocaptain"]
 ## Plain power first; gifts not listed come last.
 const GIFT_ORDER := ["barbs", "wings", "sight", "embers", "venom", "frost", "alchemy", "nectar", "gold", "feast", "training"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
@@ -73,13 +74,15 @@ static func next_caste(b, parts: Array) -> String:
 		return "scout"
 	if "nurse" in parts and n == 2:
 		return "nurse"
+	if "lookout" in parts and n == 2:
+		return "lookout"
 	if "waxworks" in parts and n == 1:
 		return "waxworks"
 	if "mortar" in parts and n % 3 == 1:
 		return "mortar"
 	if "bomb" in parts and n % 2 == 1:
 		return "bomb"
-	for caste in ["swarm", "burst", "lance", "static", "focus", "fan"]:
+	for caste in ["swarm", "burst", "lance", "static", "focus", "fan", "martyr"]:
 		if caste in parts and n % 2 == 1:
 			return caste
 	return "sting"

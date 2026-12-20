@@ -44,6 +44,14 @@
     { "name": "Gale", "desc": "every 3 seconds a gust also pushes the insects it hits back", "set": { "push": 0.6, "push_every": 3.0 } },
     { "name": "Broad wings", "desc": "a wider cone that hits 3 more insects", "set": { "cone_degrees": 130.0, "cone_max": 9 } }
   ],
+  "martyr": [
+    { "name": "Deep stores", "desc": "20% more damage, and stings cost half the pollen", "mult": { "damage_mult": 1.2, "pollen_cost": 0.5 } },
+    { "name": "Last stand", "desc": "each sting also hits up to 3 ground insects nearby for 35%", "set": { "splash_radius": 0.8, "splash_mult": 0.35, "splash_max": 3 } }
+  ],
+  "lookout": [
+    { "name": "High perch", "desc": "nearby hives reach 35% farther instead of 20%", "set": { "boost_range": 1.35 } },
+    { "name": "Spotters", "desc": "nearby hives also do 20% more damage", "set": { "boost_damage": 1.2 } }
+  ],
   "waxworks": [
     { "name": "Fine wax", "desc": "40% more wax each wave", "mult": { "wax_base": 1.4, "wax_per_level": 1.4 } },
     { "name": "Royal pantry", "desc": "also gives 1 life each wave, up to 10 in a game", "set": { "pantry": 1, "pantry_max": 10 } }

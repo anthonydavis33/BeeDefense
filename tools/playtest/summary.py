@@ -76,6 +76,10 @@ def report(game):
     print(f"  Gifts: {picked or 'none'}; Captain sent {len(of('captain'))} times")
     if end and end[-1].get("damage"):
         print("  Most damage: " + ", ".join(f"{d['name']} {int(d['damage'])}" for d in end[-1]["damage"][:5]))
+    champions = [w["champion"] for w in of("wave_start") if w.get("champion")]
+    print(f"  Champions met: {', '.join(champions) or 'none'}"
+          + (f" ({int(end[-1].get('champions', 0))} stopped)" if end else ""))
+    print(f"  Goals reached: {', '.join(g['goal'] for g in of('goal')) or 'none'}; field guide opened: {len(of('guide_open'))}")
     for w in of("wave_end"):
         if w["leaks"]:
             print(f"    Wave {int(w['wave'])}: {counts(Counter(w['leaks']))} got through, {int(w['lives'])} lives left")

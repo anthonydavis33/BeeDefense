@@ -133,6 +133,30 @@
     "air": true,
     "targeting": "first"
   },
+  "martyr": {
+    "name": "Martyr",
+    "desc": "Stings very hard, but each sting costs 1 of the hive's pollen. With no pollen left it stings at a third of the strength.",
+    "cost_mult": 1.3,
+    "range": 3.5,
+    "damage_mult": 3.2,
+    "rate_mult": 0.7,
+    "pollen_cost": 1.0,
+    "starved_mult": 0.33,
+    "air": true,
+    "targeting": "strongest"
+  },
+  "lookout": {
+    "name": "Lookout",
+    "desc": "Hives within 5.5 units reach 20% farther. Its own sting is weak, and Lookouts don't stack.",
+    "cost_mult": 1.2,
+    "range": 3.5,
+    "damage_mult": 0.5,
+    "rate_mult": 0.5,
+    "boost_radius": 5.5,
+    "boost_range": 1.2,
+    "air": true,
+    "targeting": "first"
+  },
   "waxworks": {
     "name": "Waxworks",
     "desc": "Makes wax each time you clear a wave, more at higher levels. Its own sting is weak. You can have 2.",

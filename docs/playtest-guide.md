@@ -31,6 +31,8 @@ Note the wave when each of these first happens:
 | Says why they picked a gift | | |
 | Picks a hive's mastery, and why that one | | |
 | Reads the weather forecast, and whether they change anything for it | | |
+| Opens the field guide, or talks about a goal | | |
+| Changes plans for a champion | | |
 | Reads the summary at the end of a game, and what they say about it | | |
 | After a win, chooses to keep going (endless) | | |
 | Meets the Honey Badger (wave 10) and stealth wasps (wave 12), and how they respond | | |

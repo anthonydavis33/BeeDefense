@@ -7,6 +7,8 @@ const Battle = preload("res://scripts/core/battle.gd")
 const Effects = preload("res://scripts/core/effects.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 const HelpScreen = preload("res://scripts/game/help_screen.gd")
+const GuideScreen = preload("res://scripts/game/guide_screen.gd")
+const Goals = preload("res://scripts/core/goals.gd")
 const Sound = preload("res://scripts/game/sound.gd")
 const PlaytestLog = preload("res://scripts/game/playtest_log.gd")
 
@@ -97,7 +99,14 @@ var btn_continue: Button
 ## Sound effects; null in tool runs
 var sound: Sound
 var settings_path := "user://settings.cfg"
+## Insects stopped over all games and goals reached (goals.gd)
+var profile_path := "user://profile.json"
+var profile: Dictionary = Goals.new_profile()
+var goals_now: Array = []  ## goals reached in this game
+var lbl_goal: Label  ## announces a goal
+var goal_time := 0.0
 var btn_sound: Button
+var btn_guide: Button
 var hex_ctl: Control
 var lbl_pollen: Label
 var lbl_attack: Label
@@ -124,7 +133,8 @@ var combo_rings: Array = []  ## {pos, t, color}
 ## Tools that drive this scene set tool_run before adding it: no help screen and no log.
 var tool_run := false
 var ui_layer: CanvasLayer
-var help: HelpScreen
+var help: ColorRect  ## the open overlay: a HelpScreen or GuideScreen
+var overlay := "help"  ## which of the two it is, for the log
 var playtest_log: PlaytestLog
 var log_dirs: Array = PlaytestLog.default_dirs()
 var wave_combos := {}  ## combo triggers this wave, for the log
@@ -138,6 +148,7 @@ func _ready() -> void:
 	_build_ui()
 	if not tool_run:
 		_load_records()
+		_load_profile()
 		_load_save()
 		_load_sound()
 		playtest_log = PlaytestLog.new(log_dirs)
@@ -168,6 +179,7 @@ func _new_battle(from: Dictionary = {}) -> void:
 	wave_combos.clear()
 	wave_leaks.clear()
 	end_logged = false
+	goals_now = []
 	_log("game_start", {"map": map_id, "difficulty": difficulty, "challenge": challenge, "lives": battle.lives, "wax": battle.wax,
 		"resumed": battle.wave})
 
@@ -196,6 +208,12 @@ func _process(delta: float) -> void:
 				_log_wave_end()
 				_save_record(ev.wave)
 				_save_game()
+				_check_goals()
+			"kill":
+				profile.kills[ev.type] = profile.kills.get(ev.type, 0) + 1
+			"champion_down":
+				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COL_GOD, "r": 1.2})
+				_say("%s stopped  +%d wax, +%d %s" % [ev.name, ev.wax, ev.count, ev.essence])
 			"web":
 				flashes.append({"from": ev.from, "to": ev.to, "t": 0.4, "max_t": 0.4, "color": Color.WHITE, "caste": "sting", "splash": 0.0})
 			"drain":
@@ -233,6 +251,7 @@ func _process(delta: float) -> void:
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COL_GOD, "r": 1.5})
 				_say("A Bee God is crowned: %s!" % battle.gods[ev.god].name)
 				_log("god", {"god": ev.god})
+				_check_goals()
 	battle.events.clear()
 	if not battle.is_active() and not end_logged:
 		end_logged = true
@@ -240,7 +259,8 @@ func _process(delta: float) -> void:
 			_log_wave_end()
 			_delete_save()
 			_sfx("lost")
-		_log("game_end", {"result": battle.state, "damage": _damage_list()})
+			_check_goals()
+		_log("game_end", {"result": battle.state, "damage": _damage_list(), "champions": battle.champions_stopped})
 		_show_summary()
 
 	for f in flashes:
@@ -253,6 +273,8 @@ func _process(delta: float) -> void:
 		b["t"] -= delta
 	beams = beams.filter(func(b): return b.t > 0.0)
 	message_time = maxf(0.0, message_time - delta)
+	goal_time = maxf(0.0, goal_time - delta)
+	lbl_goal.visible = goal_time > 0.0
 
 	_refresh_ui()
 	queue_redraw()
@@ -263,7 +285,7 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if help != null:
 		if event is InputEventKey and event.pressed and not event.echo \
-				and event.keycode in [KEY_H, KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
+				and event.keycode in [KEY_H, KEY_G, KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
 			_close_help()
 		return
 	if not battle.offer.is_empty():
@@ -351,6 +373,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_say("Click where the Captain should go")
 			KEY_H:
 				_show_help()
+			KEY_G:
+				_show_guide()
 			KEY_M:
 				_on_sound()
 			KEY_ESCAPE:
@@ -493,7 +517,7 @@ func _draw() -> void:
 	for e in _draw_order():
 		var et: Dictionary = battle.enemy_types[e.type]
 		var p := _to_px(e.pos + _lane_offset(e))
-		var r := float(et.radius) * unit
+		var r := float(et.radius) * unit * (1.5 if e.champion != "" else 1.0)
 		if e.tunnel or Effects.is_hidden(e):
 			continue  # in a tunnel, or drawn last, on top of the crowd
 		if Effects.is_airborne(e):
@@ -541,6 +565,12 @@ func _draw() -> void:
 		for status in Effects.active(e):
 			draw_arc(p, ring, 0, TAU, 20, STATUS_COLORS[status], 2.0)
 			ring += 3.0
+		if e.champion != "":
+			var champ_col := Color(battle.champion_types[e.champion].color)
+			draw_arc(p, ring + 1.0, 0, TAU, 24, COL_GOD, 3.0)
+			for k in 6:
+				draw_circle(p + Vector2.from_angle(TAU * k / 6.0 - PI / 2) * (ring + 5.0), 3.0, champ_col)
+			_draw_label(p + Vector2(-34, ring + 20), battle.champion_name(e), champ_col.lightened(0.4))
 		var w := r * 2.0
 		var frac: float = clampf(e.hp / e.max_hp, 0.0, 1.0)
 		draw_rect(Rect2(p + Vector2(-r, -r - 7), Vector2(w, 4)), Color(0, 0, 0, 0.6))
@@ -783,13 +813,13 @@ func _draw_boss_bars() -> void:
 	var y := ORIGIN.y + 10.0
 	for e in battle.enemies:
 		var et: Dictionary = battle.enemy_types[e.type]
-		if not et.get("boss", false):
+		if not et.get("boss", false) and e.champion == "":
 			continue
 		var box := Rect2(ORIGIN.x + 360, y, 400, 16)
 		draw_rect(box, Color(0, 0, 0, 0.7))
 		draw_rect(Rect2(box.position, Vector2(box.size.x * clampf(e.hp / e.max_hp, 0.0, 1.0), box.size.y)), Color("#d9452b"))
 		draw_rect(box, COL_GOD, false, 1.5)
-		_draw_label(box.position + Vector2(8, 13), "%s  %d / %d" % [et.name, ceili(e.hp), int(e.max_hp)], Color.WHITE)
+		_draw_label(box.position + Vector2(8, 13), "%s  %d / %d" % [et.name if e.champion == "" else battle.champion_name(e), ceili(e.hp), int(e.max_hp)], Color.WHITE)
 		y += 22.0
 
 
@@ -958,6 +988,14 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 			var fan := c + Vector2(unit * 0.42, -unit * 0.3)
 			for k in 3:
 				draw_arc(fan + Vector2(-5, 5), 4.0 + k * 4.0, -PI / 2, 0, 8, Color.WHITE, 2.0)
+		"martyr":
+			var dr := c + Vector2(unit * 0.42, -unit * 0.3)
+			draw_circle(dr + Vector2(0, 3), 5.0, Color("#d9452b"))
+			draw_colored_polygon(PackedVector2Array([dr + Vector2(-4.5, 1), dr + Vector2(0, -9), dr + Vector2(4.5, 1)]), Color("#d9452b"))
+		"lookout":
+			var eye := c + Vector2(unit * 0.42, -unit * 0.3)
+			draw_colored_polygon(PackedVector2Array([eye + Vector2(-9, 0), eye + Vector2(0, -6), eye + Vector2(9, 0), eye + Vector2(0, 6)]), Color.WHITE)
+			draw_circle(eye, 3.5, Color.BLACK)
 		"waxworks":
 			var wx := c + Vector2(unit * 0.42, -unit * 0.3)
 			draw_rect(Rect2(wx - Vector2(6, 5), Vector2(12, 10)), COL_WAX_BALL)
@@ -1018,6 +1056,9 @@ func _build_ui() -> void:
 	lbl_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(lbl_status)
 	top.add_child(_button("Help", _show_help))
+	btn_guide = _button("Guide", _show_guide)
+	btn_guide.tooltip_text = "Insects you've met and goals to reach (G)"
+	top.add_child(btn_guide)
 	btn_sound = _button("Sound", _on_sound)
 	btn_sound.tooltip_text = "Sound on, quiet or off (M)"
 	top.add_child(btn_sound)
@@ -1075,6 +1116,7 @@ func _build_ui() -> void:
 			continue
 		var b := _button(data.castes[caste].name, _on_build.bind(caste))
 		b.tooltip_text = data.castes[caste].desc
+		b.add_theme_font_size_override("font_size", 11)
 		bottom.add_child(b)
 		build_buttons[caste] = b
 	btn_build = build_buttons["sting"]
@@ -1102,6 +1144,12 @@ func _build_ui() -> void:
 	_build_colony_panel(layer)
 	_build_gift_panel(layer)
 	_build_summary_panel(layer)
+	lbl_goal = _wrapped_label(18, ORIGIN + Vector2(160, 60), 800)
+	lbl_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_goal.add_theme_color_override("font_color", COL_GOD)
+	lbl_goal.add_theme_color_override("font_outline_color", Color.BLACK)
+	lbl_goal.add_theme_constant_override("outline_size", 8)
+	layer.add_child(lbl_goal)
 	ui_layer = layer
 
 
@@ -1516,6 +1564,12 @@ func _describe_new(n: int) -> String:
 		lines.append("FORECAST: %s: %s" % [battle.weather_types[sky].name, battle.weather_types[sky].desc])
 	if n == battle.second_from:
 		lines.append("NEW: a second trail opens, and insects split up between the two")
+	var champ: Dictionary = battle.champion_for(n)
+	if not champ.is_empty():
+		var base: Dictionary = battle.enemy_types[champ.type]
+		lines.append("CHAMPION: %s (%d hp, costs %d lives): %s. Stop it for %d wax and %d %s" % [battle.champion_name(champ), int(champ.health),
+			int(base.lives) + int(battle.cfg.champions.lives), battle.champion_types[champ.champion].desc,
+			int(battle.cfg.champions.wax), int(battle.cfg.champions.essence), base.essence])
 	for t in battle.new_types_in(n):
 		var et: Dictionary = battle.enemy_types[t]
 		var line := "%s: %s (%d hp, speed %.1f, costs %d %s)" % ["BOSS" if et.get("boss", false) else "NEW", et.name,
@@ -1590,7 +1644,7 @@ func _refresh_selection() -> void:
 		var costs := []
 		for caste in battle.castes:
 			costs.append("%s %d" % [battle.castes[caste].name, battle.hive_cost(caste)])
-		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R D abilities, right-click or F send the Captain, M sound, H help." % ", ".join(costs)
+		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R D abilities, right-click or F send the Captain, M sound, G guide, H help." % ", ".join(costs)
 		return
 	var cover: float = battle.tree_coverage[i]
 	if not battle.hives.has(i) and not battle.is_tree_ready(i):
@@ -1623,6 +1677,10 @@ func _refresh_selection() -> void:
 		lbl_selection.text += " WEBBED for %.1f s: slower attacks." % h.web_t
 	elif battle.nurse_boost(i) > 1.0:
 		lbl_selection.text += " A Nurse is speeding it up."
+	if battle.nurse_boost(i, "boost_range") > 1.0:
+		lbl_selection.text += " A Lookout gives it more reach."
+	if battle.caste_of(i).has("pollen_cost") and h.pollen.values().max() < float(battle.caste_of(i).pollen_cost):
+		lbl_selection.text += " OUT OF POLLEN: weak stings."
 	if h.cells.size() < Honeycomb.FULL_CELLS:
 		lbl_selection.text += " At level %d its honeycomb grows to %d cells." % [
 			int(data.balance.honeycomb.full_comb_level), Honeycomb.FULL_CELLS]
@@ -1716,7 +1774,8 @@ func _on_start() -> void:
 		paused = false
 		wave_combos.clear()
 		wave_leaks.clear()
-		_log("wave_start", {"wax": battle.wax, "weather": battle.weather, "hives": _hive_summary()})
+		_log("wave_start", {"wax": battle.wax, "weather": battle.weather,
+			"champion": battle.champion_name(battle.champion_for(battle.wave)) if not battle.champion_for(battle.wave).is_empty() else "", "hives": _hive_summary()})
 
 
 func _on_plant() -> void:
@@ -1777,7 +1836,7 @@ func _on_build(caste: String = "sting") -> void:
 	else:
 		_sfx("no")
 		if not battle.is_caste_open(caste):
-			_say("You can only have %d of these" % int(battle.castes[caste].limit))
+			_say("You can only have %d of these" % int(battle.castes[caste].limit) if battle.castes[caste].has("limit") else "This challenge doesn't allow it")
 		else:
 			_say("This sapling is still growing" if not battle.is_tree_ready(selected_tree) else "Not enough wax")
 
@@ -1892,7 +1951,11 @@ func _show_summary() -> void:
 	for n in battle.killed.values():
 		kills += n
 	t += "\n[b]Insects stopped:[/b] %d" % kills
+	if battle.champions_stopped > 0:
+		t += "\n[b]Champions stopped:[/b] %d" % battle.champions_stopped
 	t += "\n[b]Got through:[/b] %s" % _count_text(battle.leaked)
+	if not goals_now.is_empty():
+		t += "\n[b]Goals reached:[/b] [color=#ffe066]%s[/color]" % ", ".join(goals_now.map(func(id): return "★ " + data.goals[id].name))
 	lbl_summary.text = t
 	summary_panel.visible = true
 
@@ -1904,6 +1967,32 @@ func _count_text(counts: Dictionary) -> String:
 	if types.size() > 6:
 		parts.append("%d other kinds" % (types.size() - 6))
 	return ", ".join(parts) if parts else "none"
+
+
+# --- Goals ---------------------------------------------------------------------
+
+func _load_profile() -> void:
+	if FileAccess.file_exists(profile_path):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(profile_path))
+		if d is Dictionary and d.get("kills") is Dictionary and d.get("done") is Dictionary:
+			profile = d
+
+
+## Called after each wave and when a game ends, so the profile is saved here too.
+func _check_goals() -> void:
+	if tool_run:
+		return
+	var reached := Goals.check(data.goals, battle, profile, records)
+	for id in reached:
+		goals_now.append(id)
+		_log("goal", {"goal": id})
+	if not reached.is_empty():
+		lbl_goal.text = "\n".join(reached.map(func(id): return "★ Goal reached: %s" % data.goals[id].name))
+		goal_time = 5.0
+		_sfx("crown")
+	var f := FileAccess.open(profile_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(profile))
 
 
 # --- Saved game ---------------------------------------------------------------
@@ -2006,16 +2095,29 @@ func _show_help() -> void:
 		costs[caste] = battle.hive_cost(caste)
 	help = HelpScreen.new()
 	help.setup(data, costs, playtest_log.path if playtest_log != null else "")
+	_open_overlay("help")
+
+
+func _show_guide() -> void:
+	if help != null:
+		return
+	help = GuideScreen.new()
+	help.setup(data, profile)
+	_open_overlay("guide")
+
+
+func _open_overlay(kind: String) -> void:
+	overlay = kind
 	help.closed.connect(_close_help)
 	ui_layer.add_child(help)
-	_log("help_open")
+	_log(kind + "_open")
 
 
 func _close_help() -> void:
 	if help != null:
 		help.queue_free()
 		help = null
-		_log("help_close")
+		_log(overlay + "_close")
 
 
 func _log(event: String, fields: Dictionary = {}) -> void:

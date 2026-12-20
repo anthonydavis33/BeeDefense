@@ -49,6 +49,8 @@
   },
   "gifts": { "every": 5, "choices": 3 },
   "weather": { "from_wave": 3, "chance": 0.45, "_never_on_note": "Multiples of this wave stay clear: spikes and bosses are hard enough to plan for.", "never_on": 5 },
+  "_champions_note": "Like the weather, a champion depends only on the seed and the wave. Health is set here, whatever insect it is: health x health_growth^(waves since from_wave). lives is on top of what the insect costs; wax and essence are the reward on top of its own.",
+  "champions": { "from_wave": 6, "chance": 0.5, "never_on": 5, "health": 180, "health_growth": 1.13, "lives": 4, "wax": 50, "essence": 10 },
   "waves": {
     "budget_base": 60,
     "growth": 1.18,

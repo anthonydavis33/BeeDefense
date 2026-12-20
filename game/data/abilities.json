@@ -1,13 +1,13 @@
 {
   "_note": "Player abilities: free, on a cooldown that only runs during waves, unlocked on a wave. max_hit and charges are caps so they don't scale with crowds.",
   "caltrops": { "name": "Caltrops", "key": "Q", "kind": "trap", "unlock_wave": 2, "cooldown": 20.0, "charges": 12, "damage": 20, "half_length": 0.4, "color": "#f2b632",
-                "desc": "Drop wax stingers on the path. The next 12 ground insects to cross them take 20 damage." },
+                "short": "hurts insects that walk over it", "desc": "Drop wax stingers on the path. The next 12 ground insects to cross them take 20 damage." },
   "smoke":    { "name": "Smoke", "key": "W", "kind": "smoke", "unlock_wave": 5, "cooldown": 35.0, "radius": 2.0, "max_hit": 15, "duration": 2.5, "color": "#d8d8d8",
-                "desc": "Up to 15 insects turn around and walk back for 2.5 seconds." },
+                "short": "turns insects around", "desc": "Up to 15 insects turn around and walk back for 2.5 seconds." },
   "strike":   { "name": "Swarm Strike", "key": "E", "kind": "strike", "unlock_wave": 8, "cooldown": 45.0, "radius": 1.5, "max_hit": 12, "damage": 60, "color": "#ffd84a",
-                "desc": "The colony dives on one spot: 60 damage to up to 12 insects, flying and hidden ones too." },
+                "short": "heavy damage in one spot", "desc": "The colony dives on one spot: 60 damage to up to 12 insects, flying and hidden ones too." },
   "guards":   { "name": "Guard Bees", "key": "R", "kind": "guard", "unlock_wave": 11, "cooldown": 50.0, "stamina": 30, "half_length": 0.4, "color": "#ffb84a",
-                "desc": "Guards block the path. Walking insects stop until the guards tire; big insects and crowds tire them sooner. Flyers pass over." },
+                "short": "block the path until they tire", "desc": "Guards block the path. Walking insects stop until the guards tire; big insects and crowds tire them sooner. Flyers pass over." },
   "lure":     { "name": "Lure", "key": "D", "kind": "lure", "unlock_wave": 14, "cooldown": 50.0, "radius": 2.5, "max_hit": 15, "duration": 4.0, "color": "#ff9fe0",
-                "desc": "A scent pulls up to 15 walking insects back to one spot and holds them there for 4 seconds, bunched up for bombs and pools. Bosses ignore it." }
+                "short": "pulls insects back to one spot", "desc": "A scent pulls up to 15 walking insects back to one spot and holds them there for 4 seconds, bunched up for bombs and pools. Bosses ignore it." }
 }

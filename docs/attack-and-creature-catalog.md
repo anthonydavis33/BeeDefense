@@ -23,7 +23,7 @@ Two rules from the design doc still apply to everything below:
 
 ---
 
-**Also built since this list was written:** Burst, Lance and Nurse hives; the Swarm Strike ability; Herder Ant, Grasshopper, Shellback, Hornet Raider, Mole Cricket and Dragonfly; the Honey Badger and Hornet Queen bosses; and the Regrowing, Burrowing and color-resistant traits. Then: Static and Focus hives, the Guard Bees ability, and the Orchard's Gnat, Slug, Rhino Beetle (the Charger) and Bombardier. Then: the Pond's Mosquito, Flatworm (the Splitter), Spider and Bullfrog boss, and the Bumblebee Captain (the Hero). Then: Fanning hives (the Cone), Waxworks (Income), the Lure ability (Pull), and as hive masteries the Coup sting (Execute) and Concussive wax (Stun). Then: the Garden's Bull Ant (the Enrager), Jewel Beetle (close to the Mirror mantis), Centipede and Hedgehog boss.
+**Also built since this list was written:** Burst, Lance and Nurse hives; the Swarm Strike ability; Herder Ant, Grasshopper, Shellback, Hornet Raider, Mole Cricket and Dragonfly; the Honey Badger and Hornet Queen bosses; and the Regrowing, Burrowing and color-resistant traits. Then: Static and Focus hives, the Guard Bees ability, and the Orchard's Gnat, Slug, Rhino Beetle (the Charger) and Bombardier. Then: the Pond's Mosquito, Flatworm (the Splitter), Spider and Bullfrog boss, and the Bumblebee Captain (the Hero). Then: Fanning hives (the Cone), Waxworks (Income), the Lure ability (Pull), and as hive masteries the Coup sting (Execute) and Concussive wax (Stun). Then: the Garden's Bull Ant (the Enrager), Jewel Beetle (close to the Mirror mantis), Centipede and Hedgehog boss. Then: Martyr (the Kamikaze, paid in pollen) and Lookout (the Range buff) hives, and champions.
 
 ---
 

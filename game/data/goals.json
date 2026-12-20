@@ -1,0 +1,21 @@
+{
+  "_note": "Goals, kept between games. They give nothing but a star, so they never change the balance. A goal is reached when every stat in `min` is at least that much and every stat in `max` at most that much (scripts/core/goals.gd lists the stats). Goals with a `max` should also need `won`.",
+  "win":        { "name": "Safe and sound",   "desc": "Hold a whole stage.", "min": { "won": 1 } },
+  "maps":       { "name": "Well traveled",    "desc": "Hold the stage on every map.", "min": { "maps_won": 4 } },
+  "hard":       { "name": "Hard winter",      "desc": "Hold a stage on hard.", "min": { "hard_won": 1 } },
+  "flawless":   { "name": "Not one",          "desc": "Hold a stage without letting a single insect through.", "min": { "won": 1 }, "max": { "leaks": 0 } },
+  "few":        { "name": "Small but mighty", "desc": "Hold a stage without ever having more than 5 hives.", "min": { "won": 1 }, "max": { "most_hives": 5 } },
+  "variety":    { "name": "A bit of everything", "desc": "Hold a stage with 6 different types of hive standing.", "min": { "won": 1, "castes": 6 } },
+  "challenge":  { "name": "The hard way",     "desc": "Win a challenge.", "min": { "challenges_won": 1 } },
+  "challenges": { "name": "Nothing to prove", "desc": "Win 5 different challenges.", "min": { "challenges_won": 5 } },
+  "god":        { "name": "Crowned",          "desc": "Crown a Bee God.", "min": { "gods": 1 } },
+  "gods":       { "name": "Royal court",      "desc": "Have 3 Bee Gods at once.", "min": { "gods": 3 } },
+  "combos":     { "name": "Every border",     "desc": "Set off all 6 color reactions in one game.", "min": { "combos": 6 } },
+  "captain":    { "name": "Veteran",          "desc": "Bring the Captain to the top level.", "min": { "captain_top": 1 } },
+  "planter":    { "name": "Green thumb",      "desc": "Plant 3 trees in one game.", "min": { "planted": 3 } },
+  "champions":  { "name": "Champion slayer",  "desc": "Stop 5 champions in one game.", "min": { "champions": 5 } },
+  "star_hive":  { "name": "Star of the colony", "desc": "Do 50,000 damage with one hive in one game.", "min": { "best_hive": 50000 } },
+  "endless":    { "name": "Still standing",   "desc": "Clear wave 30.", "min": { "waves": 30 } },
+  "kills":      { "name": "Ten thousand",     "desc": "Stop 10,000 insects over all your games.", "min": { "kills": 10000 } },
+  "guide":      { "name": "Naturalist",       "desc": "Stop at least one of every insect.", "min": { "insects_left": 0 }, "max": { "insects_left": 0 } }
+}

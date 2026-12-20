@@ -18,6 +18,7 @@ func _initialize() -> void:
 	main.log_dirs = [LOG_DIR]
 	main.record_path = LOG_DIR + "/records_%d.json" % Time.get_unix_time_from_system()
 	main.save_path = LOG_DIR + "/save_%d.dat" % Time.get_unix_time_from_system()
+	main.profile_path = LOG_DIR + "/profile_%d.json" % Time.get_unix_time_from_system()
 	main.settings_path = LOG_DIR + "/settings_%d.cfg" % Time.get_unix_time_from_system()
 	root.add_child(main)
 
@@ -191,6 +192,10 @@ func _process(_delta: float) -> bool:
 		29:
 			_check("a win shows a summary too", main.summary_panel.visible)
 			_check("holding the last wave wins", b.state == "won" and int(main.records.get("orchard", 0)) == 20)
+			_check("reaching a goal is announced", main.lbl_goal.visible and main.profile.done.has("win") and "★ Safe and sound" in main.lbl_summary.text)
+			main.profile = {}
+			main._load_profile()
+			_check("and kept", main.profile.done.has("win"))
 			_click_control(main.btn_start)
 		30:
 			_check("Keep going carries on", b.state == "build" and b.endless)
@@ -225,6 +230,15 @@ func _process(_delta: float) -> bool:
 			main.opt_challenge.item_selected.emit(1)
 			var twist: String = main.data.challenges.keys()[0]
 			_check("picking a challenge starts it", main.challenge == twist and main.battle.cfg.rules.max_hives == 4)
+			main.battle.wax = 10000
+			for t in 5:
+				main.selected_tree = t
+				_key(KEY_B)
+			_check("B at the hive limit says why", main.battle.hives.size() == 4 and "challenge" in main.message)
+			_key(KEY_G)
+			_check("G opens the field guide", main.help != null and main.overlay == "guide")
+			_key(KEY_G)
+			_check("and closes it", main.help == null)
 			_check("it has its own record", main._record_key("meadow") == "meadow_hard+" + twist)
 			main.sound.queue_free()
 			main._load_sound()
@@ -246,7 +260,7 @@ func _check_log() -> void:
 			if not seen.has(d.event):
 				seen[d.event] = []
 			seen[d.event].append(d)
-	var want := {"session_start": 1, "game_start": 7, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
+	var want := {"session_start": 1, "game_start": 7, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "guide_open": 1, "guide_close": 1, "build": 5, "aim": 1,
 		"paint": 7, "infuse": 1, "upgrade": 1, "mastery": 1, "ability": 2, "wave_start": 2, "wave_end": 4, "game_end": 3, "endless": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()
@@ -260,5 +274,6 @@ func _check_log() -> void:
 		DirAccess.remove_absolute(main.playtest_log.path)
 		DirAccess.remove_absolute(main.record_path)
 		DirAccess.remove_absolute(main.settings_path)
+		DirAccess.remove_absolute(main.profile_path)
 	else:
 		print("log kept: ", main.playtest_log.path)

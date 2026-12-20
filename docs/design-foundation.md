@@ -243,9 +243,32 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | Lean flowers | Workers bring a quarter of the usual pollen, and waves grow faster. |
 | Stormy season | Weather on every wave, and waves grow faster. |
 | Giants | Insects have twice the health, but there are 20% fewer. Bosses stay the same. |
+| Parade of champions | A champion on every wave from wave 3, bosses' waves too, with 3 times the health. Waves grow faster. |
 | Clouds | Insects have half the health, but there are twice as many. Bosses stay the same. |
 
 In the simulator, a two-color build with essence falls on about wave 23–25 in these, against 29 without, and most of the strongest builds still win.
+
+**Champions:** from wave 6, about half of the waves bring one champion: an ordinary insect of that wave with much more health, a gold ring and one extra power. Every fifth wave is left alone. The preview names it one wave early. It costs 4 more lives than usual if it gets through, and stopping it pays 50 wax and 10 essence on top of its own.
+
+| Champion | Power and counters |
+| --- | --- |
+| Swift | Runs 50% faster; slow or hold it |
+| Ironclad | Heavy armor; burn, poison, Crack and Rot get past it |
+| Mending | Heals over time; burn or poison stops it |
+| Stubborn | Shrugs off most slows and holds; hit it hard |
+| Rallying | Insects near it run 25% faster unless it's held; kill it early or snare it |
+| Brooding | Bursts into 6 Mantlings when it dies; splash and pools clean up |
+
+**Martyr and Lookout hives:**
+
+| Hive | What it does | Best against |
+| --- | --- | --- |
+| Martyr | Stings very hard, but each sting costs 1 pollen. With none left it stings at a third of the strength | Tanks and champions, with flowers close by |
+| Lookout | Hives within 5.5 units reach 20% farther. Its own sting is weak, and Lookouts don't stack | Trees set back from the path |
+
+Their masteries: Martyr picks between Deep stores (20% more damage for half the pollen) and Last stand (each sting also hits up to 3 ground insects nearby for 35%). Lookout picks between High perch (35% more reach instead of 20%) and Spotters (nearby hives also do 20% more damage).
+
+**Field guide and goals:** the Guide button (G) lists every insect the player has stopped, over all games, and 18 goals. Insects not met yet show as ??? with the maps they live on. Goals give a star and nothing else, so they can't change the balance.
 
 **Damage tracking:** selecting a hive shows how much damage it has done and its share of the total. When a game ends, a summary lists who did the damage and what got through.
 
@@ -357,6 +380,9 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 - [ ] Does the Captain add fun, or is it one more thing to watch? Should it have its own upgrades?
 - [ ] Are some royal gifts always picked, or never?
 - [ ] Do both masteries of each hive type get picked? If one always wins, the choice isn't real.
+- [ ] Do players look at the field guide, and do goals bring them back for another game?
+- [ ] Are champions exciting, or just one more line to read? Is the reward worth changing plans for?
+- [ ] Does the Martyr make players think about pollen?
 - [ ] Is pollen too plentiful? In the simulator, cutting it to a quarter barely changed how far builds get.
 - [ ] Do players change anything for the weather, or just read past it?
 - [ ] Should some insects spoil honeycomb cells (the Wax Moth idea), or would that feel unfair?

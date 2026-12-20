@@ -6,6 +6,7 @@ const Battle = preload("res://scripts/core/battle.gd")
 const Effects = preload("res://scripts/core/effects.gd")
 const GameData = preload("res://scripts/core/game_data.gd")
 const Bot = preload("res://scripts/core/bot.gd")
+const Goals = preload("res://scripts/core/goals.gd")
 const Sound = preload("res://scripts/game/sound.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 
@@ -21,7 +22,8 @@ func _initialize() -> void:
 			"_test_captain", "_test_gifts", "_test_difficulty",
 			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
 			"_test_masteries", "_test_mastery_effects", "_test_weather", "_test_fan_and_waxworks", "_test_lure",
-			"_test_tunnels", "_test_garden_creatures", "_test_challenges", "_test_damage"]:
+			"_test_tunnels", "_test_garden_creatures", "_test_challenges", "_test_damage",
+			"_test_champions", "_test_martyr_and_lookout", "_test_goals"]:
 		call(test)
 	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -939,3 +941,115 @@ func _test_damage() -> void:
 	_check("a hive knows its share", share[0] > 0.0 and share[1] > 0.0 and share[1] < 1.0)
 	b.sell(i)
 	_check("a sold hive's damage is kept", is_equal_approx(b.dealt.sold, share[0]) and not b.dealt.has(i))
+
+
+func _champion(b, kind: String, type: String = "wasp", dist: float = 5.0) -> Dictionary:
+	b._spawn({"type": type, "traits": [], "champion": kind, "health": 500.0}, dist)
+	return b.enemies[-1]
+
+
+func _test_champions() -> void:
+	var b = Battle.new(GameData.load_all())
+	var found := range(1, 41).filter(func(n): return not b.champion_for(n).is_empty())
+	_check("some waves have a champion, but not all", found.size() > 5 and found.size() < 30)
+	_check("never early or on a fifth wave", found.all(func(n): return n >= 6 and n % 5 != 0))
+	b.wave = found[0] - 1
+	b.start_wave()
+	_check("it is in the wave", b.spawn_queue.filter(func(s): return s.has("champion")).size() == 1)
+	var other = Battle.new(GameData.load_all())
+	_check("the same seed brings the same one", other.champion_for(found[0]) == b.champion_for(found[0]))
+
+	b = _battle()
+	var e := _champion(b, "thick")
+	_check("a champion has its own health and lives", e.max_hp == 500.0 and e.lives == 5)
+	_check("Ironclad is armored", is_equal_approx(Effects.deal(e, 10.0, true), 4.0))
+	_check("Swift is fast", is_equal_approx(_champion(b, "swift").speed, 2.25))
+	e = _champion(b, "stubborn")
+	Effects.root(e, 1.0)
+	_check("Stubborn shrugs off holds", is_equal_approx(e.root_t, 0.25))
+	e = _champion(b, "mending")
+	e["hp"] = 100.0
+	Effects.tick(e, 1.0, 0.6, {})
+	_check("Mending heals", is_equal_approx(e.hp, 115.0))
+	Effects.burn(e, 1.0, 5.0, false)
+	Effects.tick(e, 1.0, 0.6, {})
+	_check("unless it burns", e.hp < 115.0)
+
+	b = _battle()
+	e = _champion(b, "banner")
+	var near := _add(b, "wasp", 5.0)
+	b._behave(DT)
+	_check("Rallying hurries those near it", near.haste_t > 0.0 and e.haste_t <= 0.0)
+	near["haste_t"] = 0.0
+	Effects.root(e, 1.0)
+	b._behave(DT)
+	_check("unless it's held", near.haste_t <= 0.0)
+
+	b = _battle()
+	e = _champion(b, "brood")
+	var wax: int = b.wax
+	var fang: int = b.essence.Fang
+	e["hp"] = 0.0
+	b._remove_dead()
+	_check("Brooding bursts into Mantlings", b.enemies.filter(func(x): return x.type == "mantling").size() == 6)
+	_check("stopping one pays", b.wax == wax + 54 and b.essence.Fang == fang + 11 and b.champions_stopped == 1)
+	var lives: int = b.lives
+	b.enemies.clear()
+	_champion(b, "swift", "wasp", b.path.length - 0.01)
+	b.step(DT)
+	_check("and letting it through costs more", b.lives == lives - 5)
+
+
+func _test_martyr_and_lookout() -> void:
+	var b = _battle()
+	b.build_hive(0, "martyr")
+	var h: Dictionary = b.hives[0]
+	h.pollen["red"] = 2.0
+	h.pollen["blue"] = 1.0
+	_check("a Martyr pays in its most common pollen", b._spend_pollen(0) == 1.0 and h.pollen.red == 1.0)
+	b._spend_pollen(0)
+	b._spend_pollen(0)
+	_check("down to nothing", h.pollen.red == 0.0 and h.pollen.blue == 0.0)
+	_check("then its stings are weak", is_equal_approx(b._spend_pollen(0), 0.33))
+	b = _battle()
+	b.build_hive(0, "sting")
+	var reach: float = b.hive_range(0)
+	var hurt: float = b.hive_damage(0)
+	var spot := -1
+	for t in range(1, b.trees.size()):
+		if b.is_tree_ready(t) and (spot < 0 or b.trees[t].distance_to(b.trees[0]) < b.trees[spot].distance_to(b.trees[0])):
+			spot = t
+	var look: Dictionary = _hive(b, spot, "lookout", [])
+	_check("a Lookout lends reach", is_equal_approx(b.hive_range(0), reach * 1.2))
+	_check("but not to itself", is_equal_approx(b.hive_range(spot), 3.5))
+	while look.level < 3:
+		b.upgrade(spot)
+	b.master(spot, 1)
+	_check("Spotters adds damage", is_equal_approx(b.hive_damage(0), hurt * 1.2))
+	b.sell(spot)
+	_check("selling it ends both", is_equal_approx(b.hive_range(0), reach) and is_equal_approx(b.hive_damage(0), hurt))
+
+
+func _test_goals() -> void:
+	var data := GameData.load_all()
+	var b = Battle.new(data)
+	var p := Goals.new_profile()
+	var s := Goals.stats(b, p, {})
+	for id in data.goals:
+		for k in data.goals[id].get("min", {}).keys() + data.goals[id].get("max", {}).keys():
+			_check("goal %s asks for a real stat" % id, s.has(k))
+	_check("a new game reaches none", Goals.check(data.goals, b, p, {}).is_empty())
+	b.wave = 20
+	b.state = "won"
+	for t in 4:
+		b.build_hive(t)
+	b.most_hives = 4
+	var got := Goals.check(data.goals, b, p, {"meadow": 20})
+	_check("a clean win with few hives reaches three", got.size() == 3 and "win" in got and "flawless" in got and "few" in got)
+	_check("each only once", Goals.check(data.goals, b, p, {"meadow": 20}).is_empty())
+	s = Goals.stats(b, p, {"meadow": 20, "pond_hard+small": 21, "orchard": 19})
+	_check("records are read", s.maps_won == 2 and s.hard_won == 1 and s.challenges_won == 1)
+	for t in b.enemy_types:
+		p.kills[t] = 500
+	got = Goals.check(data.goals, b, p, {})
+	_check("kills count over all games", "guide" in got and "kills" in got)

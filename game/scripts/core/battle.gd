@@ -19,7 +19,11 @@ var combos: Dictionary = {}  ## "colorA+colorB" (sorted) -> border combo data
 var castes: Dictionary = {}  ## hive castes (sting, bomb, scout...), picked at build
 var masteries: Dictionary = {}  ## caste -> its two masteries
 var weather_types: Dictionary = {}
-var weather_seed := 1  ## with the wave number, decides the weather
+var weather_seed := 1  ## with the wave number, decides the weather and the champions
+var champion_types: Dictionary = {}
+var champions_stopped := 0
+var most_hives := 0  ## the most hives standing at once this game
+var combos_made: Dictionary = {}  ## combo key -> true once it has gone off this game
 var weather := ""  ## this wave's weather; "" when it's clear or between waves
 var pantry_lives := 0  ## lives Waxworks have given so far
 var lures: Array = []  ## {dist, lane, pos, t, ids}: ids of the enemies a Lure pulls in
@@ -119,6 +123,7 @@ func _init(data: Dictionary) -> void:
 	gift_types = data.get("gifts", {})
 	masteries = data.get("masteries", {})
 	weather_types = data.get("weather", {})
+	champion_types = data.get("champions", {})
 	weather_seed = int(data.get("seed", 1))
 	rng.seed = weather_seed
 	path = PathCurve.new(data.map.path, data.map.get("path2", []), data.map.get("tunnels", []))
@@ -176,7 +181,7 @@ func hive_cost(caste: String = "sting") -> int:
 ## Range of hive `i`'s caste, or the base sting range (used for tree coverage and auras).
 func hive_range(i: int = -1) -> float:
 	if i >= 0 and hives.has(i):
-		return float(caste_of(i).range) * colony_mult("range")
+		return float(caste_of(i).range) * colony_mult("range") * nurse_boost(i, "boost_range")
 	return float(cfg.hive.range) * colony_mult("range")
 
 
@@ -232,6 +237,37 @@ func weather_for(n: int) -> String:
 	if r.randf() >= float(w.chance):
 		return ""
 	return weather_types.keys()[r.randi_range(0, weather_types.size() - 1)]
+
+
+## The champion of wave n, {type, traits, champion}, or {}. Like the weather, it depends only
+## on the game's seed and n.
+func champion_for(n: int) -> Dictionary:
+	var c: Dictionary = cfg.champions
+	if champion_types.is_empty() or n < int(c.from_wave) or n % int(c.never_on) == 0:
+		return {}
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([weather_seed, n, "champion"])
+	if r.randf() >= float(c.chance):
+		return {}
+	# Tiny insects that come in clouds and drop nothing don't lead a wave
+	var types: Array = WaveBuilder.shares(cfg.waves, n).keys().filter(func(t): return enemy_types[t].essence != "")
+	var type: String = types[r.randi_range(0, types.size() - 1)]
+	var shares := WaveBuilder.trait_shares(cfg.waves, type, n)
+	return {
+		"type": type,
+		"traits": shares.keys().filter(func(tr): return shares[tr] >= 1.0),
+		"champion": champion_types.keys()[r.randi_range(0, champion_types.size() - 1)],
+		"health": champion_health(n),
+	}
+
+
+func champion_health(n: int) -> float:
+	var c: Dictionary = cfg.champions
+	return float(c.health) * pow(float(c.health_growth), n - int(c.from_wave))
+
+
+func champion_name(c: Dictionary) -> String:
+	return "%s %s" % [champion_types[c.champion].name, enemy_types[c.type].name]
 
 
 ## The two masteries hive i can pick from now, or [] if it can't pick yet or has one.
@@ -374,7 +410,7 @@ func sell_value(i: int) -> int:
 func hive_damage(i: int) -> float:
 	var h: Dictionary = hives[i]
 	var cell_mult := 1.0 + float(cfg.honeycomb.power_per_cell) * int(h.honey.filled)
-	return float(cfg.hive.damage) * float(h.data.damage_mult) * cell_mult * colony_mult("damage")
+	return float(cfg.hive.damage) * float(h.data.damage_mult) * cell_mult * colony_mult("damage") * nurse_boost(i, "boost_damage")
 
 
 ## Stings per second. Levels raise the rate, not the damage: late waves are limited by
@@ -425,8 +461,8 @@ func can_buy_colony(id: String) -> bool:
 	return is_active() and cost >= 0 and wax >= cost
 
 
-## Rate multiplier from Nurse hives near hive i, or another of their boosts. Only the
-## strongest counts, and Nurses don't boost each other.
+## Rate multiplier from Nurse hives near hive i, or another boost (Lookouts give range). Only
+## the strongest counts, and hives that boost others get no boosts themselves.
 func nurse_boost(i: int, key: String = "boost_rate") -> float:
 	var best := 1.0
 	if caste_of(i).has("boost_radius"):
@@ -632,6 +668,8 @@ func describe_attack(i: int) -> String:
 		text_caste += "\nMastery, %s: %s" % [m.name, m.desc]
 	if c0.has("wax_base"):
 		text_caste += "\nMakes %d wax for each wave cleared" % wax_income(i)
+	if c0.has("pollen_cost"):
+		text_caste += "\nUses %.1f pollen/s while stinging" % (float(c0.pollen_cost) * hive_rate(i))
 	var text := text_caste + "\n" + ", ".join(parts)
 	for inf in h.infusions:
 		text += "\n" + describe_special(inf.special, inf.data)
@@ -691,6 +729,7 @@ func build_hive(i: int, caste: String = "sting") -> bool:
 	}
 	if is_aimed(i):
 		hives[i]["aim"] = default_aim(i)
+	most_hives = maxi(most_hives, hives.size())
 	return true
 
 
@@ -995,6 +1034,9 @@ func start_wave() -> bool:
 	weather = weather_for(wave)
 	if weather != "":
 		events.append({"kind": "weather", "weather": weather})
+	var champ := champion_for(wave)
+	if not champ.is_empty():
+		spawn_queue.insert(spawn_queue.size() / 2, champ)
 	if is_second_open(wave):
 		for k in spawn_queue.size():
 			spawn_queue[k]["lane"] = k % 2
@@ -1011,7 +1053,8 @@ func start_wave() -> bool:
 ## Everything that changes during a game and still matters between waves.
 const SAVED := ["wax", "lives", "essence", "wave", "state", "endless", "first_leak_wave", "hives", "planted",
 	"infusions_made", "ability_cd", "colony", "gifts", "offer", "captain", "traps", "guards", "seen_types",
-	"seen_traits", "weather_seed", "pantry_lives", "dealt", "killed", "leaked", "_next_id", "_next_zone"]
+	"seen_traits", "weather_seed", "pantry_lives", "dealt", "killed", "leaked", "champions_stopped", "most_hives",
+	"combos_made", "_next_id", "_next_zone"]
 
 
 ## A copy of the game as plain data, or {} in the middle of a wave.
@@ -1077,10 +1120,10 @@ func step(dt: float) -> void:
 		for g in guards:
 			if g.stamina > 0.0 and e.dist <= g.dist and to >= g.dist and path.shared(g.dist, g.lane, e.lane) and Effects.reaches(e, false):
 				to = g.dist
-				g["stamina"] -= float(enemy_types[e.type].lives) * dt
+				g["stamina"] -= float(e.lives) * dt
 		_place(e, to)
 		if e.dist >= path.length:
-			lives -= int(enemy_types[e.type].lives)
+			lives -= int(e.lives)
 			leaks_this_wave += 1
 			leaked[e.type] = leaked.get(e.type, 0) + 1
 			if first_leak_wave == 0:
@@ -1125,7 +1168,7 @@ func step(dt: float) -> void:
 			Effects.surface(target, 0.5)  # only a Scout can pick an underground one; it digs it up
 			if caste.has("grounds"):
 				Effects.ground(target, float(caste.grounds))
-			_sting(i, target, hive_damage(i) * _ramp_up(i, target))
+			_sting(i, target, hive_damage(i) * _ramp_up(i, target) * _spend_pollen(i))
 			_apply_honey(i, target)
 			_apply_specials(i, target)
 			_apply_combos(i, target)
@@ -1189,6 +1232,23 @@ func _place(e: Dictionary, dist: float) -> void:
 	e["dist"] = maxf(path.start(e.lane), dist)
 	e["pos"] = path.position_at(e.dist, e.lane)
 	e["tunnel"] = path.in_tunnel(e.dist)
+
+
+## A Martyr's sting uses up pollen, from whichever color it has most of. Returns the damage
+## multiplier: less when there isn't enough.
+func _spend_pollen(i: int) -> float:
+	var caste := caste_of(i)
+	if not caste.has("pollen_cost"):
+		return 1.0
+	var pollen: Dictionary = hives[i].pollen
+	var most := ""
+	for c in pollen:
+		if most == "" or pollen[c] > pollen[most]:
+			most = c
+	if pollen[most] < float(caste.pollen_cost):
+		return float(caste.starved_mult)
+	pollen[most] -= float(caste.pollen_cost)
+	return 1.0
 
 
 ## One hive's sting landing. Some masteries ignore armor or finish off weak insects.
@@ -1368,6 +1428,13 @@ func _stun_hive(i: int, how: Dictionary, from: Vector2) -> void:
 ## What some creatures do besides walking: raid hives, heal others, slime, charge, leap, drop passengers.
 func _behave(dt: float) -> void:
 	for e in enemies.duplicate():
+		if e.champion != "" and champion_types[e.champion].has("haste") and e.hp > 0.0 and not Effects.is_held(e):
+			var rally: Dictionary = champion_types[e.champion].haste
+			var room := int(rally.max_hit)
+			for other in enemies:
+				if room > 0 and not is_same(other, e) and other.pos.distance_to(e.pos) <= float(rally.radius):
+					Effects.hasten(other, float(rally.amount), dt * 2.0)
+					room -= 1
 		if not e.has("act_cd") or e.hp <= 0.0 or Effects.is_held(e):
 			continue
 		var et: Dictionary = enemy_types[e.type]
@@ -1603,6 +1670,14 @@ func _remove_dead() -> void:
 			_train_captain(float(et.cost))
 		if et.essence != "":
 			essence[et.essence] += int(et.get("essence_count", 1))
+		if e.champion != "":
+			champions_stopped += 1
+			wax += int(cfg.champions.wax)
+			essence[et.essence] += int(cfg.champions.essence)
+			events.append({"kind": "champion_down", "name": champion_name(e), "pos": e.pos, "wax": int(cfg.champions.wax),
+				"essence": et.essence, "count": int(cfg.champions.essence)})
+			if champion_types[e.champion].has("brood"):
+				_hatch(e, champion_types[e.champion].brood)
 		killed[e.type] = killed.get(e.type, 0) + 1
 		events.append({"kind": "kill", "type": e.type, "pos": e.pos})
 		if e.poison_spread and e.poison_stacks > 0:
@@ -1710,6 +1785,7 @@ func _apply_combos(i: int, target: Dictionary) -> void:
 						applied = Effects.reveal(e, float(c.duration), true) or applied
 		if applied:
 			h.combo_cd[key] = combo_cooldown(key, h.honey.borders[key])
+			combos_made[key] = true
 			events.append({"kind": "combo", "combo": key, "pos": target.pos})
 
 
@@ -1793,7 +1869,12 @@ func _spawn(entry: Dictionary, dist: float = 0.0, lane: int = 0) -> void:
 	var armor := 0.0
 	var status: Dictionary = Effects.new_status()
 	var health := float(et.health) * float(entry.get("hp_mult", 1.0))
-	if not et.get("boss", false):
+	var champ: Dictionary = champion_types[entry.champion] if entry.has("champion") else {}
+	if entry.has("champion"):
+		health = float(entry.health)
+		armor += float(champ.get("armor", 0.0))
+		status["regen"] += health * float(champ.get("regen", 0.0))
+	if not et.get("boss", false) and champ.is_empty():
 		health *= float(cfg.rules.enemy_health)
 	for tr in entry.traits:
 		var td: Dictionary = trait_types.get(tr, {})
@@ -1816,10 +1897,12 @@ func _spawn(entry: Dictionary, dist: float = 0.0, lane: int = 0) -> void:
 		"max_hp": health,
 		"dist": dist,
 		"lane": lane,
-		"speed": float(et.speed),
+		"speed": float(et.speed) * float(champ.get("speed", 1.0)),
+		"champion": entry.get("champion", ""),
+		"lives": int(et.lives) + (int(cfg.champions.lives) if entry.has("champion") else 0),
 		"pos": path.position_at(dist, lane),
 	}
-	status["cc"] = float(et.get("cc", 1.0))
+	status["cc"] = float(champ.get("cc", et.get("cc", 1.0)))
 	status["tunnel"] = path.in_tunnel(dist)
 	status["frenzy"] = float(et.get("frenzy", 0.0))
 	status["adapts"] = bool(et.get("adapts", false))

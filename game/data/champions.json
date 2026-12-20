@@ -1,0 +1,9 @@
+{
+  "_note": "Champions: one tougher insect some waves bring, on top of the budget. How often, how tough and what it's worth is in balance.json champions. Each kind adds one power to an ordinary insect of that wave. `haste` hurries insects near it, `brood` bursts out when it dies.",
+  "swift":    { "name": "Swift",     "color": "#fff27a", "speed": 1.5, "desc": "runs 50% faster; slow or hold it" },
+  "thick":    { "name": "Ironclad",  "color": "#c9d2dc", "armor": 6, "desc": "heavy armor; burn, poison, Crack and Rot get past it" },
+  "mending":  { "name": "Mending",   "color": "#f28ca8", "regen": 0.03, "desc": "heals over time; burn or poison stops it" },
+  "stubborn": { "name": "Stubborn",  "color": "#c58bff", "cc": 0.25, "desc": "shrugs off most slows and holds; hit it hard" },
+  "banner":   { "name": "Rallying",  "color": "#ff7a4a", "haste": { "amount": 0.25, "radius": 2.0, "max_hit": 12 }, "desc": "insects near it run 25% faster unless it's held; kill it early or snare it" },
+  "brood":    { "name": "Brooding",  "color": "#b7e08a", "brood": { "type": "mantling", "count": 6, "spacing": 0.2 }, "desc": "bursts into 6 Mantlings when it dies; splash and pools clean up" }
+}
