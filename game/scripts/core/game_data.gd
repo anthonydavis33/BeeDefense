@@ -4,7 +4,7 @@ extends RefCounted
 const DATA_DIR := "res://data/"
 
 
-const MAPS := {"meadow": "map.json", "orchard": "map_orchard.json"}
+const MAPS := {"meadow": "map.json", "orchard": "map_orchard.json", "pond": "map_pond.json"}
 
 
 static func load_json(path: String) -> Variant:

@@ -84,7 +84,7 @@ static func _basics(data: Dictionary) -> String:
 	t += "Insects drop essence. Pick one under Infuse and click a group of %d or more joined same-color cells to give the hive a special power. Essence can also plant new trees.\n" % int(hc.infuse_min_cluster)
 	t += "Specials that touch [b]fuse[/b] and get stronger. Fuse %d in one hive and a Bee God takes it over.\n\n" % int(hc.fusion.god_needs)
 	t += _head("Keys")
-	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R: abilities\nF: send the Captain    Esc: cancel    H: this help"
+	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R: abilities\nF: send the Captain    Esc: cancel    M: sound    H: this help\nThe game saves at the start of each wave."
 	return t
 
 
@@ -126,9 +126,11 @@ static func _enemies(data: Dictionary) -> String:
 	var here := {}  # each map has its own mix of creatures
 	for rule in data.balance.waves.mix:
 		here.merge(rule.shares)
+	for b in data.balance.waves.bosses:
+		here[b.type] = true
 	for id in data.enemies:
 		var e: Dictionary = data.enemies[id]
-		if not here.has(id) and not e.get("boss", false):
+		if not here.has(id):
 			continue
 		var boss: bool = e.get("boss", false)
 		if int(e.cost) == 0 and not boss:

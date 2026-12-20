@@ -50,6 +50,8 @@ def report(game):
         triggers.update(w["combo_triggers"])
 
     print(f"  Map: {game[0].get('map', 'meadow')}, {game[0].get('difficulty', 'normal')}")
+    if game[0].get("resumed"):
+        print(f"  Resumed a saved game after wave {int(game[0]['resumed'])}")
     result = end[0]["result"] if end else "stopped early"
     if of("endless"):
         result += ", then played on (endless)"
@@ -82,7 +84,8 @@ def main():
         sys.exit(__doc__.strip() + "\n\nNo logs found.")
     for f in files:
         print(f"\n{f}")
-        games = split_games(load(f))
+        # A game nobody built or fought in is only someone looking at a map
+        games = [g for g in split_games(load(f)) if any(e["event"] in ("build", "wave_start") for e in g)]
         for n, game in enumerate(games, 1):
             print(f" Game {n}")
             report(game)

@@ -8,7 +8,7 @@ For build plan step 5: 3–5 people, one at a time, about an hour each. The goal
 ## Before
 
 - Build the game: `python tools/playtest/build.py`. Send the zip, or run it on your own PC.
-- Have every tester play the Meadow first, so their results compare. The Orchard is for a second game. Start on Normal, and switch to Easy only if someone loses before wave 10 and wants to go on.
+- Have every tester play the Meadow first, so their results compare. The Orchard and the Pond are for later games. Start on Normal, and switch to Easy only if someone loses before wave 10 and wants to go on.
 - Give each tester a label (P1, P2, ...) and keep names out of your notes.
 - Say: "The game is being tested, not you. Think out loud. I may not answer questions until the end."
 
@@ -33,6 +33,7 @@ Note the wave when each of these first happens:
 | Meets the Honey Badger (wave 10) and stealth wasps (wave 12), and how they respond | | |
 | Grows a hive to 19 cells, and what they do with the space | | |
 | Fuses specials or crowns a Bee God, and whether they meant to | | |
+| Turns the sound down or off | | |
 | Gets confused, bored or frustrated | | |
 
 ## After (10 minutes)
@@ -58,7 +59,7 @@ Collect each tester's `playtest_logs` folder, then run:
 python tools/playtest/summary.py path/to/playtest_logs
 ```
 
-For each game it lists how far they got, filled cells they changed, combos, specials, hive types, and what got through on each wave.
+Games carried on from a save are marked as resumed, and games where nothing was built are left out. For each game it lists how far they got, filled cells they changed, combos, specials, hive types, and what got through on each wave.
 
 | Question | Good sign | If not |
 | --- | --- | --- |

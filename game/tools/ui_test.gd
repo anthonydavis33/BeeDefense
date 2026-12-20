@@ -17,6 +17,8 @@ func _initialize() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.log_dirs = [LOG_DIR]
 	main.record_path = LOG_DIR + "/records_%d.json" % Time.get_unix_time_from_system()
+	main.save_path = LOG_DIR + "/save_%d.dat" % Time.get_unix_time_from_system()
+	main.settings_path = LOG_DIR + "/settings_%d.cfg" % Time.get_unix_time_from_system()
 	root.add_child(main)
 
 
@@ -124,6 +126,7 @@ func _process(_delta: float) -> bool:
 			goal = Vector2(b.spawn_timer, 0)
 		15:
 			_check("help pauses the wave", is_equal_approx(b.spawn_timer, goal.x))
+			_check("a game with no wave behind it isn't saved", main.saved.is_empty())
 			_key(KEY_ESCAPE)
 			b.spawn_queue.clear()
 			b.enemies.clear()
@@ -131,6 +134,7 @@ func _process(_delta: float) -> bool:
 			pass
 		18:
 			_check("wave ends", b.state == "build")
+			_check("the game is saved after the wave", main.saved.battle.wave == 1 and FileAccess.file_exists(main.save_path))
 			while b.hives[tree].level < b.max_level():
 				b.upgrade(tree)
 		19:
@@ -149,6 +153,7 @@ func _process(_delta: float) -> bool:
 			pass
 		23:
 			_check("stage is lost", b.state == "lost")
+			_check("a lost game isn't kept", main.saved.is_empty() and not FileAccess.file_exists(main.save_path))
 			_key(KEY_R)
 		24:
 			_check("R restarts", b != main.battle or main.battle.wave == 0)
@@ -191,12 +196,29 @@ func _process(_delta: float) -> bool:
 			_check("a click takes the gift", b.gifts.size() == 1 and not main.gift_panel.visible)
 			_click_control(main.btn_start)
 			_check("wave 21 starts", b.state == "wave" and b.wave == 21)
-			b.spawn_queue.clear()
-			b.enemies.clear()
-			b.state = "lost"
+			# Closing and opening the game in the middle of a wave
+			main.saved = {}
+			main._load_save()
+			main._new_battle()
 		32:
+			_check("the won game was saved", main.saved.battle.wave == 20 and main.btn_continue.visible)
+			_click_control(main.btn_continue)
+		33:
+			_check("Continue brings it back", main.map_id == "orchard" and b.wave == 20 and b.endless and b.gifts.size() == 1)
+			_check("and the button goes away", not main.btn_continue.visible)
+			b.start_wave()
+			b.spawn_queue.clear()
+			b.state = "lost"
+		34:
 			_click_control(main.difficulty_buttons["hard"])
 			_check("the difficulty button starts a hard game", main.battle.lives == int(main.data.difficulty.hard.lives) and main.battle.wave == 0)
+			_click_control(main.btn_sound)
+			_check("the sound button turns it down", main.sound.level == 1)
+			_key(KEY_M)
+			_check("and M off", main.sound.level == 2)
+			main.sound.queue_free()
+			main._load_sound()
+			_check("the sound setting is kept", main.sound.level == 2)
 			_check_log()
 			print("UI OK" if failures == 0 else "UI FAIL: %d" % failures)
 			quit(0 if failures == 0 else 1)
@@ -214,7 +236,7 @@ func _check_log() -> void:
 			if not seen.has(d.event):
 				seen[d.event] = []
 			seen[d.event].append(d)
-	var want := {"session_start": 1, "game_start": 4, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
+	var want := {"session_start": 1, "game_start": 6, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
 		"paint": 7, "infuse": 1, "upgrade": 1, "ability": 2, "wave_start": 2, "wave_end": 4, "game_end": 3, "endless": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()
@@ -227,5 +249,6 @@ func _check_log() -> void:
 		main.playtest_log._file.close()
 		DirAccess.remove_absolute(main.playtest_log.path)
 		DirAccess.remove_absolute(main.record_path)
+		DirAccess.remove_absolute(main.settings_path)
 	else:
 		print("log kept: ", main.playtest_log.path)

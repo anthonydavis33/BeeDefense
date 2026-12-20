@@ -5,6 +5,8 @@ extends SceneTree
 const Battle = preload("res://scripts/core/battle.gd")
 const Effects = preload("res://scripts/core/effects.gd")
 const GameData = preload("res://scripts/core/game_data.gd")
+const Bot = preload("res://scripts/core/bot.gd")
+const Sound = preload("res://scripts/game/sound.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 
 const DT := 0.05
@@ -16,7 +18,8 @@ func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
 			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps",
 			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
-			"_test_captain", "_test_gifts", "_test_difficulty"]:
+			"_test_captain", "_test_gifts", "_test_difficulty",
+			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds"]:
 		call(test)
 	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -29,8 +32,8 @@ func _check(label: String, ok: bool) -> void:
 
 
 ## A battle in an empty wave, with plenty of everything. A far-off enemy keeps the wave going.
-func _battle(wave: int = 19):
-	var b = Battle.new(GameData.load_all())
+func _battle(wave: int = 19, map: String = "meadow"):
+	var b = Battle.new(GameData.load_all(map))
 	b.wax = 100000
 	b.lives = 1000
 	for k in b.essence:
@@ -42,8 +45,8 @@ func _battle(wave: int = 19):
 	return b
 
 
-func _add(b, type: String, dist: float, traits: Array = []) -> Dictionary:
-	b._spawn({"type": type, "traits": traits}, dist)
+func _add(b, type: String, dist: float, traits: Array = [], lane: int = 0) -> Dictionary:
+	b._spawn({"type": type, "traits": traits}, dist, lane)
 	return b.enemies[-1]
 
 
@@ -528,3 +531,122 @@ func _test_difficulty() -> void:
 		budget[id] = b.cfg.waves.budget_base
 	_check("harder means fewer lives", lives.easy > lives.normal and lives.normal > lives.hard)
 	_check("harder means bigger waves", budget.easy < budget.normal and budget.normal < budget.hard)
+
+
+func _test_trails() -> void:
+	var b = _battle(19, "pond")
+	var path = b.path
+	_check("the first trail is the longer one", path.lanes[1].start > 0.0)
+	_check("both trails end at the queen", path.position_at(path.length, 0) == path.position_at(path.length, 1))
+	_check("they join", path.merge > path.lanes[1].start and path.merge < path.length)
+	for d in [path.merge, path.merge + 3.0, path.length - 1.0]:
+		_check("and stay together at %.1f" % d, path.position_at(d, 0).distance_to(path.position_at(d, 1)) < 0.01)
+	_check("but are apart before", path.position_at(path.merge - 2.0, 0).distance_to(path.position_at(path.merge - 2.0, 1)) > 2.0)
+	_check("the shared part counts once", absf(path.coverage(Vector2(14, 6), 100.0) - (path.length + path.merge - path.lanes[1].start)) < 0.2)
+	_check("nearest finds the second trail", path.nearest(Vector2(4, 2.2)).lane == 1)
+	_check("nothing grows in water", b.plant_problem(b.water[0].pos) != "")
+
+	b = Battle.new(GameData.load_all("pond"))
+	b.lives = 1000
+	b.wave = b.second_from - 2
+	b.start_wave()
+	_check("one trail at first", b.spawn_queue.all(func(s): return int(s.get("lane", 0)) == 0))
+	b.state = "build"
+	b.start_wave()
+	var second: int = b.spawn_queue.filter(func(s): return s.lane == 1).size()
+	_check("then half take the second", absi(second * 2 - b.spawn_queue.size()) <= 1)
+	_run(b, 3.0)
+	var on_second: Array = b.enemies.filter(func(e): return e.lane == 1)
+	_check("they walk it", not on_second.is_empty() and on_second.all(func(e): return path.position_at(e.dist, 1) == e.pos))
+
+	b = _battle(19, "pond")
+	_check("guards stand on the second trail", b.use_ability("guards", path.position_at(8.0, 1)) and b.guards[0].lane == 1)
+	var there := _add(b, "wasp", 7.5, [], 1)
+	var elsewhere := _add(b, "wasp", 7.5, [], 0)
+	_run(b, 1.0)
+	_check("and hold only that trail", absf(there.dist - 8.0) < 0.1 and elsewhere.dist > 8.5)
+
+
+func _test_pond_creatures() -> void:
+	var b = _battle(19, "pond")
+	_add(b, "badger", 0.0)
+	_hive(b, 1, "nurse", [])
+	var link: Dictionary = b.hives[1].links[0]
+	_run(b, 1.0)
+	var m := _add(b, "mosquito", 10.0, ["flying"])
+	m["hp"] = 5.0
+	m["pos"] = b.worker_position(1, 0)
+	m["act_cd"] = 0.0
+	b._behave(DT)
+	_check("a Mosquito drains a worker and heals", link.t == 0.0 and m.hp > 5.0)
+
+	b = _battle(19, "pond")
+	_add(b, "badger", 0.0)
+	var w := _add(b, "flatworm", 20.0, [], 1)
+	w["hp"] = 0.0
+	b._remove_dead()
+	var halves: Array = b.enemies.filter(func(e): return e.type == "halfworm")
+	_check("a Flatworm splits on its own trail", halves.size() == 2 and halves.all(func(e): return e.lane == 1))
+	for h in halves:
+		h["hp"] = 0.0
+	b._remove_dead()
+	_check("and each half splits again", b.enemies.filter(func(e): return e.type == "wormbit").size() == 4)
+
+	for center in ["", R]:
+		b = _battle(19, "pond")
+		_hive(b, 1, "sting", [] if center == "" else [R])
+		var rate: float = b.hive_rate(1)
+		var s := _add(b, "spider", 0.0)
+		s["pos"] = b.trees[1]
+		s["act_cd"] = 0.0
+		b._behave(DT)
+		_check("a Spider webs the hive", b.hives[1].web_t > 0.0)
+		_check("red honey burns the web off" if center == R else "the web halves its rate",
+			is_equal_approx(b.hive_rate(1), rate if center == R else rate * 0.5))
+	b = Battle.new(GameData.load_all("pond"))
+	_check("the Bullfrog comes instead of the Badger", b.wave_counts(10).has("bullfrog") and not b.wave_counts(10).has("badger"))
+
+
+## A game saved after wave 7, written out and read back, must go on exactly like the original.
+func _test_save() -> void:
+	var b = Battle.new(GameData.load_all("pond"))
+	b.endless = true
+	b.lives = 500
+	for k in b.essence:
+		b.essence[k] = 200
+	_play(b, 5)
+	b.plant(Bot.best_plant_spot(b))
+	_play(b, 7)
+	_check("a save has planted trees and a gift", b.planted > 0 and not b.gifts.is_empty())
+	var copy: Dictionary = bytes_to_var(var_to_bytes(b.save_state()))
+	var c = Battle.new(GameData.load_all("pond"))
+	c.load_state(copy)
+	_check("trees come back", c.trees == b.trees and c.tree_ready == b.tree_ready)
+	_play(b, 11)
+	_check("playing on doesn't change the save", copy.wave == 7)
+	_play(c, 11)
+	_check("a loaded game goes on the same", var_to_str(b.save_state()) == var_to_str(c.save_state()))
+	c.start_wave()
+	_check("no save in the middle of a wave", c.save_state().is_empty())
+
+
+func _play(b, until: int) -> void:
+	while b.wave < until and b.state == "build":
+		Bot.act(b, "split+auto+plant+mortar")
+		b.start_wave()
+		while b.state == "wave":
+			b.step(DT)
+		b.events.clear()
+
+
+func _test_sounds() -> void:
+	for id in Sound.SOUNDS:
+		var samples: PackedFloat32Array = Sound.mix(Sound.SOUNDS[id])
+		var peak := 0.0
+		var jump := 0.0
+		for k in samples.size():
+			peak = maxf(peak, absf(samples[k]))
+		for k in [0, samples.size() - 1]:
+			jump = maxf(jump, absf(samples[k]))
+		_check("sound %s is audible and doesn't clip (%.2f)" % [id, peak], peak > 0.05 and peak < 1.0)
+		_check("sound %s starts and ends silent" % id, jump < 0.01)

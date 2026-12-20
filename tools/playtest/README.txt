@@ -1,7 +1,11 @@
 BEE DEFENSE: PLAYTEST VERSION
 
 Thanks for trying this out. It is an early test version: everything is drawn
-with plain shapes and there is no sound. That is expected.
+with plain shapes, and the sounds are simple beeps (M turns them down or off).
+That is expected.
+
+The game saves at the start of each wave. If you close it, press Continue next
+time to carry on.
 
 HOW TO START
 1. Unzip the whole folder somewhere you can write to, such as your Desktop.

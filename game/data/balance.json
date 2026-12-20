@@ -83,6 +83,7 @@
       { "trait": "stealth", "type": "wasp",   "from_wave": 16, "share": 0.1 },
       { "trait": "burrowing",  "type": "cricket",   "from_wave": 1, "share": 1.0 },
       { "trait": "flying",     "type": "dragonfly", "from_wave": 1, "share": 1.0 },
+      { "trait": "flying",     "type": "mosquito",  "from_wave": 1, "share": 1.0 },
       { "trait": "regrowing",  "type": "beetle", "from_wave": 17, "share": 0.4 },
       { "trait": "fireproof",  "type": "cicada", "from_wave": 18, "share": 0.5 },
       { "trait": "fireproof",  "type": "rhino", "from_wave": 18, "share": 0.5 },

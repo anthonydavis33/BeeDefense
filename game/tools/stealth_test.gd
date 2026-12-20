@@ -58,7 +58,7 @@ func _run(caste: String, extra: String = "") -> Dictionary:
 		b.shells.append({"hive": tree, "pos": b.hives[tree].aim, "t": 0.05})
 	e["dist"] = start
 	if extra in b.specials:
-		b.zones.append({"id": 1, "special": extra, "data": b.specials[extra], "dist": start + 1.0, "half": 0.8, "t": 6.0, "tick": 0.0, "velocity": 0.0})
+		b.zones.append({"id": 1, "special": extra, "data": b.specials[extra], "dist": start + 1.0, "lane": 0, "half": 0.8, "t": 6.0, "tick": 0.0, "velocity": 0.0})
 	if extra == "decoy":
 		var d: Dictionary = e.duplicate(true)
 		d["stealth"] = false

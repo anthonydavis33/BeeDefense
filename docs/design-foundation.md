@@ -215,12 +215,26 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | Rhino Beetle | Charges at triple speed every few seconds | Any slow or hold; even coverage |
 | Bombardier | Explodes when killed, stopping hives within 2.5 units for 3 seconds | Freeze it first; kill it from far away (Scout, Mortar) |
 
+**Pond creatures:** these replace the Meadow's Moths, Cicadas, Grasshoppers and Hornet Raiders. Herder Ants come later than they do in the Meadow.
+
+| Creature | What it does | Counters |
+| --- | --- | --- |
+| Mosquito | Flies. Drains worker bees it passes: the pollen they carry is lost and it heals | Wing specials, the Ground combo; any sting before it reaches the flowers |
+| Flatworm | Splits in two when killed, and each half splits again | Splash, pools, Static |
+| Spider | Webs a hive, halving its attack speed for 5 seconds. The hive is then safe for 4 | Red honey in the center burns webs off; kill it from far away |
+| Bullfrog (boss, wave 10) | Leaps 3 units ahead every 5 seconds, in place of the Honey Badger | Any slow or hold stops the leaps |
+
+**Save and resume:** the game saves at the start of each wave, and between waves when it closes. The Colony panel then offers Continue. A loss deletes the save, and so does starting a wave in a new game. Saves from another version are ignored, because the numbers may have changed.
+
+**Sound:** placeholder effects made in code, with no audio files. Each has a minimum gap so a crowded wave doesn't become a roar.
+
 **Maps:** players pick one before the first wave.
 
 | Map | Path | What's different |
 | --- | --- | --- |
 | Meadow | 40 units, one S-bend | The original |
 | Orchard | 56 units, spiraling inward | Middle trees cover two or three stretches of path, but most flowers grow around the outside. It has its own creatures, and its waves grow 23% each instead of 18% |
+| Pond | Two trails of 47–48 units that join after about 19 | The second trail opens on wave 6 and takes half of each wave. Trees near the joining point cover both. Nothing can be planted on water. It has its own creatures, and its waves grow 21% each |
 
 **What tuning showed:** fused pools never lost until each pool was capped at 15 enemies per tick, the same lesson as Bomb splash. Hornet Raiders needed a cap too, because a crowd of them could keep one hive stopped forever.
 

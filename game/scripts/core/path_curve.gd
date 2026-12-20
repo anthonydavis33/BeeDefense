@@ -1,25 +1,51 @@
-## A polyline path measured in map units.
+## The trail enemies walk, measured in map units. A map may have a second trail that joins the
+## first one. Distances are counted so that both trails share the same numbers from the joining
+## point on: `length` is always the queen, and a shorter second trail starts above 0. So a bigger
+## distance always means closer to the queen, whichever trail an enemy is on.
 extends RefCounted
 
-var points := PackedVector2Array()
-var cum := PackedFloat32Array()
 var length := 0.0
+var merge := 0.0  ## distance where the second trail joins the first (0 with one trail)
+var lanes: Array = []  ## per trail: {points, cum, start}
 
 
-func _init(pts: Array) -> void:
+## `second` must be shorter than `pts` and end with the same stretch.
+func _init(pts: Array, second: Array = []) -> void:
+	_add_lane(pts)
+	length = lanes[0].cum[-1]
+	if second.is_empty():
+		return
+	_add_lane(second)
+	lanes[1]["start"] = length - lanes[1].cum[-1]
+	var a: Dictionary = lanes[0]
+	var b: Dictionary = lanes[1]
+	var back := 1
+	while back < mini(a.points.size(), b.points.size()) and a.points[-back - 1] == b.points[-back - 1]:
+		back += 1
+	merge = a.cum[-back]
+
+
+func _add_lane(pts: Array) -> void:
+	var points := PackedVector2Array()
+	var cum := PackedFloat32Array([0.0])
 	for p in pts:
 		points.append(Vector2(p[0], p[1]))
-	cum.append(0.0)
 	for i in range(1, points.size()):
-		length += points[i - 1].distance_to(points[i])
-		cum.append(length)
+		cum.append(cum[i - 1] + points[i - 1].distance_to(points[i]))
+	lanes.append({"points": points, "cum": cum, "start": 0.0})
 
 
-func position_at(d: float) -> Vector2:
+## The distance at which a trail begins.
+func start(lane: int) -> float:
+	return lanes[lane].start
+
+
+func position_at(d: float, lane: int = 0) -> Vector2:
+	var points: PackedVector2Array = lanes[lane].points
+	var cum: PackedFloat32Array = lanes[lane].cum
+	d -= lanes[lane].start
 	if d <= 0.0:
 		return points[0]
-	if d >= length:
-		return points[points.size() - 1]
 	for i in range(1, points.size()):
 		if d <= cum[i]:
 			var seg: float = cum[i] - cum[i - 1]
@@ -28,33 +54,37 @@ func position_at(d: float) -> Vector2:
 	return points[points.size() - 1]
 
 
-## Shortest distance from a point to the path.
-func distance_to(p: Vector2) -> float:
-	var best := INF
-	for i in range(1, points.size()):
-		var q := Geometry2D.get_closest_point_to_segment(p, points[i - 1], points[i])
-		best = minf(best, p.distance_to(q))
+## Whether something at distance `d` on trail `lane` is also on trail `other`: either it's the
+## same trail, or it's past the point where they join.
+func shared(d: float, lane: int, other: int) -> bool:
+	return lane == other or d >= merge
+
+
+## The spot on either trail nearest to `p`: {dist, lane, gap}, gap being how far off it is.
+func nearest(p: Vector2) -> Dictionary:
+	var best := {"dist": 0.0, "lane": 0, "gap": INF}
+	for lane in lanes.size():
+		var l: Dictionary = lanes[lane]
+		for i in range(1, l.points.size()):
+			var q := Geometry2D.get_closest_point_to_segment(p, l.points[i - 1], l.points[i])
+			if p.distance_to(q) < best.gap:
+				best = {"dist": l.start + l.cum[i - 1] + l.points[i - 1].distance_to(q), "lane": lane, "gap": p.distance_to(q)}
 	return best
 
 
-## Distance along the path of the point on it nearest to `p`.
-func nearest_dist(p: Vector2) -> float:
-	var best := INF
-	var out := 0.0
-	for i in range(1, points.size()):
-		var q := Geometry2D.get_closest_point_to_segment(p, points[i - 1], points[i])
-		if p.distance_to(q) < best:
-			best = p.distance_to(q)
-			out = cum[i - 1] + points[i - 1].distance_to(q)
-	return out
+## Shortest distance from a point to a trail.
+func distance_to(p: Vector2) -> float:
+	return nearest(p).gap
 
 
-## Length of path (in units) within `radius` of `center`, by sampling.
+## Length of trail (in units) within `radius` of `center`, by sampling. The shared stretch
+## counts once.
 func coverage(center: Vector2, radius: float, step: float = 0.05) -> float:
 	var covered := 0.0
-	var d := step * 0.5
-	while d < length:
-		if position_at(d).distance_to(center) <= radius:
-			covered += step
-		d += step
+	for lane in lanes.size():
+		var d: float = start(lane) + step * 0.5
+		while d < (length if lane == 0 else merge):
+			if position_at(d, lane).distance_to(center) <= radius:
+				covered += step
+			d += step
 	return covered

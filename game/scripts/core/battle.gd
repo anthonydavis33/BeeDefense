@@ -31,6 +31,8 @@ var captain: Dictionary = {}  ## {pos, goal, cooldown, xp, level}
 var traps: Array = []  ## caltrops on the path: {dist, pos, charges, hit}; they last between waves
 var guards: Array = []  ## Guard Bees on the path: {ability, dist, pos, stamina}
 var path
+var second_from := 0  ## wave the second trail opens on; 0 if the map has only one
+var water: Array = []  ## ponds nothing can be planted in: {pos, r}
 var map_size := Vector2.ZERO
 var trees: Array[Vector2] = []
 var tree_coverage: Array[float] = []
@@ -106,7 +108,10 @@ func _init(data: Dictionary) -> void:
 			"damage_mult": 1.0, "rate_mult": 1.0, "air": true, "targeting": str(cfg.hive.targeting_default)}
 	gift_types = data.get("gifts", {})
 	rng.seed = int(data.get("seed", 1))
-	path = PathCurve.new(data.map.path)
+	path = PathCurve.new(data.map.path, data.map.get("path2", []))
+	second_from = int(data.map.get("second_from", 0))
+	for w in data.map.get("water", []):
+		water.append({"pos": Vector2(w[0], w[1]), "r": float(w[2])})
 	captain_type = data.captain
 	var post: Vector2 = path.position_at(path.length * 0.5)
 	captain = {"pos": post, "goal": post, "cooldown": 0.0, "xp": 0.0, "level": 0}
@@ -182,14 +187,19 @@ func default_aim(i: int) -> Vector2:
 	var best_cov := -1.0
 	var d := 0.0
 	while d <= path.length:
-		var p: Vector2 = path.position_at(d)
-		if trees[i].distance_to(p) <= float(c.range):
-			var cov: float = path.coverage(p, float(c.blast_radius), 0.1)
-			if cov > best_cov + 0.01:
-				best_cov = cov
-				best = p
+		for lane in path.lanes.size():
+			var p: Vector2 = path.position_at(d, lane)
+			if trees[i].distance_to(p) <= float(c.range):
+				var cov: float = path.coverage(p, float(c.blast_radius), 0.1)
+				if cov > best_cov + 0.01:
+					best_cov = cov
+					best = p
 		d += 0.25
 	return best
+
+
+func is_second_open(n: int) -> bool:
+	return second_from > 0 and n >= second_from
 
 
 func max_level() -> int:
@@ -238,7 +248,10 @@ func plant_problem(p: Vector2) -> String:
 	if not is_active():
 		return "Not now"
 	if p.x < 0.3 or p.y < 0.3 or p.x > map_size.x - 0.3 or p.y > map_size.y - 0.3:
-		return "Outside the meadow"
+		return "Outside the map"
+	for w in water:
+		if w.pos.distance_to(p) < w.r + 0.3:
+			return "Trees don't grow in water"
 	if path.distance_to(p) < float(cfg.planting.min_path_distance):
 		return "Too close to the path"
 	var spacing := float(cfg.planting.min_spacing)
@@ -295,7 +308,13 @@ func hive_damage(i: int) -> float:
 ## how many enemies a hive can sting, and extra damage per sting is mostly overkill.
 func hive_rate(i: int) -> float:
 	return float(cfg.hive.attacks_per_second) * float(castes[hives[i].caste].rate_mult) \
-		* pow(float(cfg.hive.level_rate_mult), hives[i].level) * nurse_boost(i) * colony_mult("rate")
+		* pow(float(cfg.hive.level_rate_mult), hives[i].level) * nurse_boost(i) * web_mult(i) * colony_mult("rate")
+
+
+## Rate multiplier while a Spider's web is on hive i. Red honey in the center burns webs off.
+func web_mult(i: int) -> float:
+	var h: Dictionary = hives[i]
+	return h.web_rate if h.web_t > 0.0 and h.honey.center != "red" else 1.0
 
 
 ## 1 + everything colony upgrades and royal gifts add to `stat` (costs and cooldowns go down).
@@ -568,6 +587,8 @@ func build_hive(i: int, caste: String = "sting") -> bool:
 		"combo_cd": {},
 		"stun_t": 0.0,  # a Hornet Raider stung it: no attacks
 		"guard_t": 0.0,  # on guard after a raid: can't be raided again yet
+		"web_t": 0.0,  # a Spider webbed it: slower attacks
+		"web_rate": 1.0,
 		"focus_id": -1,  # the enemy it stung last, and how many times in a row
 		"focus_n": 0,
 		"fused": 0,  # most specials joined in one group
@@ -789,11 +810,11 @@ func use_ability(id: String, p: Vector2) -> bool:
 	ability_cd[id] = float(a.cooldown) * colony_mult("cooldown")
 	match str(a.kind):
 		"trap":
-			var d: float = path.nearest_dist(p)
-			traps.append({"ability": id, "dist": d, "pos": path.position_at(d), "charges": int(a.charges), "hit": {}})
+			var at: Dictionary = path.nearest(p)
+			traps.append({"ability": id, "dist": at.dist, "lane": at.lane, "pos": path.position_at(at.dist, at.lane), "charges": int(a.charges), "hit": {}})
 		"guard":
-			var d: float = path.nearest_dist(p)
-			guards.append({"ability": id, "dist": d, "pos": path.position_at(d), "stamina": float(a.stamina)})
+			var at: Dictionary = path.nearest(p)
+			guards.append({"ability": id, "dist": at.dist, "lane": at.lane, "pos": path.position_at(at.dist, at.lane), "stamina": float(a.stamina)})
 		"smoke":
 			for e in _within(p, float(a.radius), int(a.max_hit)):
 				Effects.turn(e, float(a.duration))
@@ -844,12 +865,48 @@ func start_wave() -> bool:
 	spawn_interval = WaveBuilder.spawn_interval(cfg.waves, spawn_queue.size())
 	spawn_timer = 0.0
 	leaks_this_wave = 0
+	if is_second_open(wave):
+		for k in spawn_queue.size():
+			spawn_queue[k]["lane"] = k % 2
 	for s in spawn_queue:
 		seen_types[s.type] = true
 		for tr in s.traits:
 			seen_traits[tr] = true
 	state = "wave"
 	return true
+
+
+# --- Save and load ------------------------------------------------------------
+
+## Everything that changes during a game and still matters between waves.
+const SAVED := ["wax", "lives", "essence", "wave", "state", "endless", "first_leak_wave", "hives", "planted",
+	"infusions_made", "ability_cd", "colony", "gifts", "offer", "captain", "traps", "guards", "seen_types",
+	"seen_traits", "_next_id", "_next_zone"]
+
+
+## A copy of the game as plain data, or {} in the middle of a wave.
+func save_state() -> Dictionary:
+	if state == "wave":
+		return {}
+	var out := {"rng": rng.state, "planted_trees": []}
+	for key in SAVED:
+		out[key] = get(key)
+	for t in trees.size():
+		if tree_kind[t] == "planted":
+			out.planted_trees.append([trees[t], tree_ready[t]])
+	return out.duplicate(true)
+
+
+## Restore a save into a new battle on the same map and difficulty.
+func load_state(saved: Dictionary) -> void:
+	saved = saved.duplicate(true)
+	rng.state = saved.rng
+	for key in SAVED:
+		set(key, saved[key])
+	for t in saved.planted_trees:
+		_add_tree(t[0], t[1], "planted")
+	for t in trees.size():  # a range gift changes what trees cover
+		tree_coverage[t] = path.coverage(trees[t], hive_range())
 
 
 # --- Simulation step ---------------------------------------------------------
@@ -860,7 +917,8 @@ func step(dt: float) -> void:
 
 	spawn_timer -= dt
 	while not spawn_queue.is_empty() and spawn_timer <= 0.0:
-		_spawn(spawn_queue.pop_front())
+		var next: Dictionary = spawn_queue.pop_front()
+		_spawn(next, 0.0, int(next.get("lane", 0)))
 		spawn_timer += spawn_interval
 
 	_forage(dt)
@@ -877,7 +935,7 @@ func step(dt: float) -> void:
 	for e in enemies:
 		var to := maxf(0.0, e.dist + e.speed * Effects.speed_factor(e) * dt)
 		for g in guards:
-			if g.stamina > 0.0 and e.dist <= g.dist and to >= g.dist and Effects.reaches(e, false):
+			if g.stamina > 0.0 and e.dist <= g.dist and to >= g.dist and path.shared(g.dist, g.lane, e.lane) and Effects.reaches(e, false):
 				to = g.dist
 				g["stamina"] -= float(enemy_types[e.type].lives) * dt
 		e["dist"] = to
@@ -888,7 +946,7 @@ func step(dt: float) -> void:
 				first_leak_wave = wave
 			events.append({"kind": "leak", "type": e.type, "hidden": Effects.is_hidden(e)})
 		else:
-			e["pos"] = path.position_at(e.dist)
+			e["pos"] = path.position_at(e.dist, e.lane)
 			alive.append(e)
 	enemies = alive
 	guards = guards.filter(func(g): return g.stamina > 0.0)
@@ -905,6 +963,7 @@ func step(dt: float) -> void:
 		h["cooldown"] = h.cooldown - dt
 		var caste: Dictionary = castes[h.caste]
 		h["guard_t"] = maxf(0.0, h.guard_t - dt)
+		h["web_t"] = maxf(0.0, h.web_t - dt)
 		if h.stun_t > 0.0:
 			h["stun_t"] -= dt
 			h["cooldown"] = maxf(0.0, h.cooldown)
@@ -939,7 +998,7 @@ func step(dt: float) -> void:
 			h["cooldown"] += 1.0 / hive_rate(i)
 			events.append({"kind": "sting", "from": trees[i], "to": tip, "color": h.honey.center,
 				"caste": h.caste, "splash": splash, "jumps": jumps, "power": ramp_mult(i),
-				"target": {"type": target.type, "id": target.id, "dist": target.dist}})
+				"target": {"type": target.type, "id": target.id, "dist": target.dist, "lane": target.lane}})
 			_remove_dead()  # so no other sting this step lands on a corpse
 
 	_captain(dt)
@@ -1119,20 +1178,26 @@ func _behave(dt: float) -> void:
 		if et.has("slimes"):
 			if e.burn_t <= 0.0:
 				for other in enemies:
-					if other.dist < e.dist and e.dist - other.dist <= float(et.slimes.length) and other.type != e.type \
+					if other.dist < e.dist and e.dist - other.dist <= float(et.slimes.length) and path.shared(other.dist, other.lane, e.lane) and other.type != e.type \
 							and Effects.reaches(other, false):
 						Effects.hasten(other, float(et.slimes.haste), dt * 2.0)
 			continue
 		e["act_cd"] -= dt
 		if e.act_cd > 0.0:
 			continue
-		if et.has("raids"):
-			var prey := -1
-			for i in hives:
-				var d: float = trees[i].distance_to(e.pos)
-				if hives[i].guard_t <= 0.0 and d <= float(et.raids.range) \
-						and (prey < 0 or d < trees[prey].distance_to(e.pos)):
-					prey = i
+		if et.has("drains"):
+			if _drain_worker(e, et.drains):
+				e["act_cd"] = float(et.drains.every)
+		elif et.has("webs"):
+			var prey := _nearest_unguarded_hive(e.pos, float(et.webs.range))
+			if prey >= 0:
+				hives[prey]["web_t"] = float(et.webs.seconds)
+				hives[prey]["web_rate"] = float(et.webs.rate)
+				hives[prey]["guard_t"] = float(et.webs.seconds) + float(et.webs.guard)
+				events.append({"kind": "web", "from": e.pos, "to": trees[prey]})
+				e["act_cd"] = float(et.webs.every)
+		elif et.has("raids"):
+			var prey := _nearest_unguarded_hive(e.pos, float(et.raids.range))
 			if prey >= 0:
 				_stun_hive(prey, et.raids, e.pos)
 				e["act_cd"] = float(et.raids.every)
@@ -1144,13 +1209,37 @@ func _behave(dt: float) -> void:
 			if e.slow <= 0.0 and e.turn_t <= 0.0:
 				var from: Vector2 = e.pos
 				e["dist"] += float(et.leaps.distance)
-				e["pos"] = path.position_at(e.dist)
+				e["pos"] = path.position_at(e.dist, e.lane)
 				e["act_cd"] = float(et.leaps.every)
 				events.append({"kind": "leap", "from": from, "to": e.pos})
 		elif et.has("drops") and e.drops_left > 0:
 			e["drops_left"] -= 1
 			e["act_cd"] = float(et.drops.every)
-			_spawn({"type": et.drops.type, "traits": []}, e.dist)
+			_spawn({"type": et.drops.type, "traits": []}, e.dist, e.lane)
+
+
+## The closest hive within `r` of `p` that isn't on guard after a raid or web, or -1.
+func _nearest_unguarded_hive(p: Vector2, r: float) -> int:
+	var best := -1
+	for i in hives:
+		var d: float = trees[i].distance_to(p)
+		if hives[i].guard_t <= 0.0 and d <= r and (best < 0 or d < trees[best].distance_to(p)):
+			best = i
+	return best
+
+
+## A Mosquito drains the first worker bee in reach: the worker starts its trip over, so its
+## pollen is lost, and the Mosquito heals.
+func _drain_worker(e: Dictionary, how: Dictionary) -> bool:
+	for i in hives:
+		for k in hives[i].links.size():
+			var at := worker_position(i, k)
+			if hives[i].links[k].t > 0.0 and at.distance_to(e.pos) <= float(how.range):
+				hives[i].links[k]["t"] = 0.0
+				e["hp"] = minf(e.max_hp, e.hp + float(how.heal))
+				events.append({"kind": "drain", "from": at, "to": e.pos})
+				return true
+	return false
 
 
 ## Caltrops hit each ground enemy that walks over them once, until the charges run out.
@@ -1160,7 +1249,7 @@ func _spring_traps() -> void:
 		for e in enemies:
 			if t.charges <= 0:
 				break
-			if e.hp > 0.0 and absf(e.dist - t.dist) <= float(a.half_length) and not t.hit.has(e.id) and Effects.reaches(e, false):
+			if e.hp > 0.0 and absf(e.dist - t.dist) <= float(a.half_length) and path.shared(e.dist, e.lane, t.lane) and not t.hit.has(e.id) and Effects.reaches(e, false):
 				Effects.deal(e, float(a.damage), false)
 				t.hit[e.id] = true
 				t["charges"] -= 1
@@ -1250,7 +1339,7 @@ func _zones(dt: float) -> void:
 	for z in zones:
 		z["t"] -= dt
 		z["dist"] += z.velocity * dt
-		if z.t <= 0.0 or z.dist < 0.0:
+		if z.t <= 0.0 or z.dist < path.start(z.lane):
 			continue
 		kept.append(z)
 		z["tick"] -= dt
@@ -1261,7 +1350,7 @@ func _zones(dt: float) -> void:
 		var air := bool(s.get("air", false))
 		# Everything inside comes up and is revealed, but the effect only reaches the
 		# zone_max_hit enemies nearest the queen, so it doesn't scale with crowds.
-		var inside := enemies.filter(func(e): return absf(e.dist - z.dist) <= z.half)
+		var inside := enemies.filter(func(e): return absf(e.dist - z.dist) <= z.half and path.shared(e.dist, e.lane, z.lane))
 		inside.sort_custom(func(x, y): return x.dist > y.dist)
 		var left := int(cfg.honeycomb.zone_max_hit)
 		for e in inside:
@@ -1396,8 +1485,8 @@ func _apply_combos(i: int, target: Dictionary) -> void:
 						applied = true
 				"push":
 					if not Effects.is_under(e):
-						e["dist"] = maxf(0.0, e.dist - float(c.distance) * e.cc)
-						e["pos"] = path.position_at(e.dist)
+						e["dist"] = maxf(path.start(e.lane), e.dist - float(c.distance) * e.cc)
+						e["pos"] = path.position_at(e.dist, e.lane)
 						applied = true
 				"crack":
 					applied = Effects.crack(e, float(c.duration)) or applied
@@ -1443,6 +1532,7 @@ func _apply_specials(i: int, target: Dictionary) -> void:
 						"special": inf.special,
 						"data": s,
 						"dist": target.dist,
+						"lane": target.lane,
 						"half": float(s.half_length),
 						"t": float(s.zone_seconds),
 						"tick": 0.0,
@@ -1476,11 +1566,12 @@ func _nearest_enemy_excluding(pos: Vector2, radius: float, exclude: Array):
 ## They start clean: no traits, status effects or damage carry over from the parent.
 func _hatch(parent: Dictionary, hatches: Dictionary) -> void:
 	for k in int(hatches.count):
-		_spawn({"type": hatches.type, "traits": []}, maxf(0.0, parent.dist - k * float(hatches.spacing)))
+		_spawn({"type": hatches.type, "traits": []}, parent.dist - k * float(hatches.spacing), parent.lane)
 	events.append({"kind": "hatch", "type": parent.type, "pos": parent.pos})
 
 
-func _spawn(entry: Dictionary, dist: float = 0.0) -> void:
+func _spawn(entry: Dictionary, dist: float = 0.0, lane: int = 0) -> void:
+	dist = maxf(dist, path.start(lane))
 	var et: Dictionary = enemy_types[entry.type]
 	_next_id += 1
 	var armor := 0.0
@@ -1506,8 +1597,9 @@ func _spawn(entry: Dictionary, dist: float = 0.0) -> void:
 		"hp": health,
 		"max_hp": health,
 		"dist": dist,
+		"lane": lane,
 		"speed": float(et.speed),
-		"pos": path.position_at(dist),
+		"pos": path.position_at(dist, lane),
 	}
 	status["cc"] = float(et.get("cc", 1.0))
 	if et.has("shield"):
@@ -1516,7 +1608,7 @@ func _spawn(entry: Dictionary, dist: float = 0.0) -> void:
 		status["shield_rate"] = float(et.shield.per_second)
 		status["shield_delay"] = float(et.shield.delay)
 	e.merge(status)
-	for key in ["heals", "raids", "leaps", "drops", "slimes", "charges"]:
+	for key in ["heals", "raids", "leaps", "drops", "slimes", "charges", "drains", "webs"]:
 		if et.has(key):
 			e["act_cd"] = float(et[key].get("first", et[key].get("every", 0.0)))
 			e["drops_left"] = int(et[key].get("count", 0))

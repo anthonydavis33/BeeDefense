@@ -7,6 +7,7 @@ const Battle = preload("res://scripts/core/battle.gd")
 const Effects = preload("res://scripts/core/effects.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 const HelpScreen = preload("res://scripts/game/help_screen.gd")
+const Sound = preload("res://scripts/game/sound.gd")
 const PlaytestLog = preload("res://scripts/game/playtest_log.gd")
 
 const FIXED_DT := 0.05
@@ -14,6 +15,7 @@ const ORIGIN := Vector2(40, 100)
 const SPEEDS: Array[int] = [1, 2, 3]
 
 const COL_GRASS := Color("#5b8f45")
+const COL_WATER := Color("#4a86b8")
 const COL_PATH := Color("#c9a86a")
 const COL_PATH_EDGE := Color("#9c7f4b")
 const COL_TREE := Color("#2f5a2a")
@@ -80,6 +82,15 @@ var sending := false
 ## Best wave cleared on each map and difficulty, kept between sessions
 var record_path := "user://records.json"
 var records: Dictionary = {}
+## A game kept between sessions: {version, map, difficulty, battle}. It's the state at the start
+## of the wave being played, or between waves if the game closes then. Deleted on a loss.
+var save_path := "user://save.dat"
+var saved: Dictionary = {}
+var btn_continue: Button
+## Sound effects; null in tool runs
+var sound: Sound
+var settings_path := "user://settings.cfg"
+var btn_sound: Button
 var hex_ctl: Control
 var lbl_pollen: Label
 var lbl_attack: Label
@@ -119,6 +130,8 @@ func _ready() -> void:
 	_build_ui()
 	if not tool_run:
 		_load_records()
+		_load_save()
+		_load_sound()
 		playtest_log = PlaytestLog.new(log_dirs)
 		_log("session_start", {"version": ProjectSettings.get_setting("application/config/version", "?"),
 			"date": Time.get_datetime_string_from_system()})
@@ -127,10 +140,13 @@ func _ready() -> void:
 		_show_help()
 
 
-func _new_battle() -> void:
+## Starts a fresh game, or carries on from a saved battle.
+func _new_battle(from: Dictionary = {}) -> void:
 	var fresh := GameData.load_all(map_id, difficulty)
 	fresh["seed"] = 1 if tool_run else randi()
 	battle = Battle.new(fresh)
+	if not from.is_empty():
+		battle.load_state(from)
 	selected_tree = -1
 	paused = false
 	accum = 0.0
@@ -143,7 +159,8 @@ func _new_battle() -> void:
 	wave_combos.clear()
 	wave_leaks.clear()
 	end_logged = false
-	_log("game_start", {"map": map_id, "difficulty": difficulty, "lives": battle.lives, "wax": battle.wax})
+	_log("game_start", {"map": map_id, "difficulty": difficulty, "lives": battle.lives, "wax": battle.wax,
+		"resumed": battle.wave})
 
 
 func _process(delta: float) -> void:
@@ -156,6 +173,7 @@ func _process(delta: float) -> void:
 		accum = 0.0
 
 	for ev in battle.events:
+		_event_sound(ev)
 		match ev.kind:
 			"sting":
 				var col: Color = COL_STING if ev.color == "" else Color(battle.honey_types[ev.color].color)
@@ -168,6 +186,11 @@ func _process(delta: float) -> void:
 				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
 				_log_wave_end()
 				_save_record(ev.wave)
+				_save_game()
+			"web":
+				flashes.append({"from": ev.from, "to": ev.to, "t": 0.4, "max_t": 0.4, "color": Color.WHITE, "caste": "sting", "splash": 0.0})
+			"drain":
+				flashes.append({"from": ev.from, "to": ev.to, "t": 0.3, "max_t": 0.3, "color": Color("#ff5a6f"), "caste": "sting", "splash": 0.0})
 			"blast":
 				combo_rings.append({"pos": ev.pos, "t": 0.4, "color": Color("#ff8a1f"), "r": ev.radius})
 			"leak":
@@ -204,6 +227,8 @@ func _process(delta: float) -> void:
 		end_logged = true
 		if battle.state == "lost":
 			_log_wave_end()
+			_delete_save()
+			_sfx("lost")
 		_log("game_end", {"result": battle.state})
 
 	for f in flashes:
@@ -273,6 +298,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					selected_tree = battle.plant(plant_hover)
 					planting = false
 					_log("plant", {"tree": selected_tree})
+					_sfx("build")
 					_say("Planted: holds a hive from wave %d" % battle.tree_ready[selected_tree])
 			else:
 				planting = false
@@ -313,6 +339,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_say("Click where the Captain should go")
 			KEY_H:
 				_show_help()
+			KEY_M:
+				_on_sound()
 			KEY_ESCAPE:
 				selected_tree = -1
 				planting = false
@@ -342,12 +370,19 @@ func _draw() -> void:
 	var map_size := Vector2(data.map.size[0], data.map.size[1]) * unit
 	draw_rect(Rect2(ORIGIN, map_size), COL_GRASS)
 
+	for w in battle.water:
+		_draw_area(_to_px(w.pos), w.r * unit, COL_WATER, Color.TRANSPARENT)
+
+	# The second trail goes first, so the one that's open from the start lies on top
 	var pts := PackedVector2Array()
-	for p in battle.path.points:
-		pts.append(_to_px(p))
-	draw_polyline(pts, COL_PATH_EDGE, unit * 0.9)
-	draw_polyline(pts, COL_PATH, unit * 0.75)
-	_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter", Color.WHITE)
+	for lane in range(battle.path.lanes.size() - 1, -1, -1):
+		pts = PackedVector2Array()
+		for p in battle.path.lanes[lane].points:
+			pts.append(_to_px(p))
+		var open: bool = lane == 0 or battle.is_second_open(battle.wave + (0 if battle.state == "wave" else 1))
+		draw_polyline(pts, COL_PATH_EDGE if open else COL_GRASS.darkened(0.2), unit * 0.9)
+		draw_polyline(pts, COL_PATH if open else COL_GRASS.lerp(COL_PATH, 0.35), unit * 0.75)
+		_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter" if open else "opens on wave %d" % battle.second_from, Color.WHITE)
 	draw_circle(pts[pts.size() - 1], unit * 0.5, Color("#7a4a1e"))
 	_draw_label(pts[pts.size() - 1] + Vector2(-unit * 0.6, -unit * 0.6), "queen", Color.WHITE)
 
@@ -366,7 +401,7 @@ func _draw() -> void:
 		col.a = 0.35 if battle.specials[z.special].kind == "pool" else 0.25
 		var d: float = z.dist - z.half
 		while d <= z.dist + z.half:
-			draw_circle(_to_px(battle.path.position_at(d)), unit * 0.42, col)
+			draw_circle(_to_px(battle.path.position_at(d, z.lane)), unit * 0.42, col)
 			d += 0.2
 
 	# Auras around hives: Scout's stealth reveal, then Fog
@@ -407,7 +442,7 @@ func _draw() -> void:
 		if st.has("slimes") and e.burn_t <= 0.0:
 			var d: float = maxf(0.0, e.dist - float(st.slimes.length))
 			while d < e.dist:
-				draw_circle(_to_px(battle.path.position_at(d)), unit * 0.24, Color(0.85, 0.95, 0.5, 0.3))
+				draw_circle(_to_px(battle.path.position_at(d, e.lane)), unit * 0.24, Color(0.85, 0.95, 0.5, 0.3))
 				d += 0.25
 
 	for i in battle.trees.size():
@@ -455,8 +490,9 @@ func _draw() -> void:
 				draw_polyline(PackedVector2Array([p + Vector2(0, -r), p + Vector2(-r * 0.25, -r * 0.4),
 					p + Vector2(r * 0.25, r * 0.4), p + Vector2(0, r)]), Color(0, 0, 0, 0.6), 1.5)
 			else:
-				for k in 6:
-					draw_circle(p + Vector2.from_angle(TAU * k / 6.0) * r * 0.5, r * 0.2, Color(inner.color))
+				var eggs := mini(6, int(et.hatches.count))
+				for k in eggs:
+					draw_circle(p + Vector2.from_angle(TAU * k / eggs) * r * 0.5, r * (0.2 if eggs > 2 else 0.35), Color(inner.color))
 		if e.armor > 0.0:
 			var plate := Color(battle.trait_types.armored.color)
 			draw_arc(p, r, 0, TAU, 16, plate, 4.0 if Effects.effective_armor(e) > 0.0 else 1.5)
@@ -572,7 +608,8 @@ func _draw() -> void:
 		var a: Dictionary = battle.abilities[casting]
 		var spot := plant_hover
 		if a.kind in ["trap", "guard"] and battle.path.distance_to(spot) <= 0.6:
-			spot = battle.path.position_at(battle.path.nearest_dist(spot))
+			var at: Dictionary = battle.path.nearest(spot)
+			spot = battle.path.position_at(at.dist, at.lane)
 		_draw_crosshair(spot, float(a.get("radius", a.get("half_length", 0.5))),
 			Color(a.color) if battle.ability_problem(casting, plant_hover) == "" else Color(1, 0.4, 0.4))
 
@@ -622,8 +659,15 @@ func _draw_creature_mark(e: Dictionary, et: Dictionary, p: Vector2, r: float) ->
 		for side in [-1, 1]:
 			draw_polyline(PackedVector2Array([p + Vector2(side * r * 0.6, r * 0.2), p + Vector2(side * r * 1.3, -r * 0.7),
 				p + Vector2(side * r * 1.5, r * 0.8)]), Color(et.color).darkened(0.4), 2.0)
+	elif et.has("webs"):
+		for k in 8:
+			var leg := Vector2.from_angle(TAU * (k + 0.5) / 8.0)
+			draw_line(p + leg * r, p + leg * r * 1.5, Color(et.color).darkened(0.3), 2.0)
+		draw_circle(p, r * 0.3, Color.WHITE)
+	elif et.has("drains"):
+		draw_line(p, p + Vector2(0, r * 1.9), Color("#ff5a6f"), 2.0)
 	elif et.has("charges"):
-		var ahead: Vector2 = (battle.path.position_at(e.dist + 0.3) - battle.path.position_at(e.dist - 0.3)).normalized()
+		var ahead: Vector2 = _heading(e)
 		draw_line(p + ahead * r * 0.6, p + ahead * r * 1.6, Color("#e8dcc0"), 4.0)
 	elif et.has("slimes"):
 		draw_arc(p, r * 0.6, 0, TAU * 0.8, 20, Color(et.color).darkened(0.45), 2.5)
@@ -735,8 +779,12 @@ func _is_big(type: String) -> bool:
 func _lane_offset(e: Dictionary) -> Vector2:
 	if _is_big(e.type):
 		return Vector2.ZERO
-	var along: Vector2 = battle.path.position_at(e.dist + 0.3) - battle.path.position_at(e.dist - 0.3)
-	return along.normalized().orthogonal() * (0.2 if int(e.id) % 2 == 0 else -0.2)
+	return _heading(e).orthogonal() * (0.2 if int(e.id) % 2 == 0 else -0.2)
+
+
+## Which way an enemy is walking.
+func _heading(e: Dictionary) -> Vector2:
+	return (battle.path.position_at(e.dist + 0.3, e.lane) - battle.path.position_at(e.dist - 0.3, e.lane)).normalized()
 
 
 func _draw_range(i: int) -> void:
@@ -749,9 +797,10 @@ func _draw_range(i: int) -> void:
 		_draw_label(c + Vector2(16, -14), "reaches the whole map", Color(1, 1, 0.7))
 	var d := 0.0
 	while d < battle.path.length:
-		var p: Vector2 = battle.path.position_at(d)
-		if p.distance_to(battle.trees[i]) <= range_u:
-			draw_circle(_to_px(p), 3.0, Color(1, 1, 0.5, 0.8))
+		for lane in battle.path.lanes.size():
+			var p: Vector2 = battle.path.position_at(d, lane)
+			if (lane == 0 or d < battle.path.merge) and p.distance_to(battle.trees[i]) <= range_u:
+				draw_circle(_to_px(p), 3.0, Color(1, 1, 0.5, 0.8))
 		d += 0.25
 
 
@@ -815,6 +864,12 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 		draw_circle(c, unit * 0.45, Color(0, 0, 0, 0.5))
 		draw_line(c + Vector2(-9, -9), c + Vector2(9, 9), Color("#ff5a1f"), 4.0)
 		draw_line(c + Vector2(-9, 9), c + Vector2(9, -9), Color("#ff5a1f"), 4.0)
+	if h.web_t > 0.0 and h.honey.center != "red":
+		for k in 4:
+			var arm := Vector2.from_angle(PI * k / 4.0) * unit * 0.55
+			draw_line(c - arm, c + arm, Color(1, 1, 1, 0.8), 1.5)
+		for r in [0.25, 0.45]:
+			draw_arc(c, unit * r, 0, TAU, 8, Color(1, 1, 1, 0.8), 1.5)
 	for k in int(h.level):
 		draw_circle(c + Vector2((k - (battle.max_level() - 1) / 2.0) * 7.0, unit * 0.62), 2.5, Color.WHITE)
 	# Infused specials: essence initial in the special's honey color, above the hive
@@ -849,6 +904,9 @@ func _build_ui() -> void:
 	lbl_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(lbl_status)
 	top.add_child(_button("Help", _show_help))
+	btn_sound = _button("Sound", _on_sound)
+	btn_sound.tooltip_text = "Sound on, quiet or off (M)"
+	top.add_child(btn_sound)
 	btn_start = _button("Start wave", _on_start)
 	top.add_child(btn_start)
 	btn_plant = _button("Plant tree", _on_plant)
@@ -987,6 +1045,11 @@ func _build_colony_panel(layer: CanvasLayer) -> void:
 		b.toggle_mode = true
 		map_buttons[id] = b
 		map_row.add_child(b)
+
+	btn_continue = _button("", _on_continue)
+	btn_continue.tooltip_text = "Starting a wave in a new game replaces this saved one"
+	box.add_child(btn_continue)
+	box.move_child(btn_continue, 0)
 
 	var title := _label(14)
 	title.text = "Colony: spend wax to help every hive"
@@ -1139,11 +1202,14 @@ func _on_hex_input(event: InputEvent) -> void:
 			else:
 				battle.infuse(selected_tree, cell, color)
 				_log("infuse", {"tree": selected_tree, "special": battle.hives[selected_tree].infusions[-1].special})
+				_sfx("infuse")
 			return
 		var old: String = battle.hives[selected_tree].cells[cell]
 		if battle.paint(selected_tree, cell, color):
 			_log("paint", {"tree": selected_tree, "cell": cell, "color": color, "was": old, "combos": _combos_on(selected_tree)})
+			_sfx("paint")
 		else:
+			_sfx("no")
 			if battle.state == "wave" and not bool(data.balance.honeycomb.paint_during_wave):
 				_say("Cells can only change between waves")
 			elif color != "" and battle.hives[selected_tree].cells[cell] != color:
@@ -1274,6 +1340,8 @@ func _describe_wave(n: int) -> String:
 ## What the next wave brings for the first time, one wave early.
 func _describe_new(n: int) -> String:
 	var lines := []
+	if n == battle.second_from:
+		lines.append("NEW: a second trail opens, and insects split up between the two")
 	for t in battle.new_types_in(n):
 		var et: Dictionary = battle.enemy_types[t]
 		var line := "%s: %s (%d hp, speed %.1f, costs %d %s)" % ["BOSS" if et.get("boss", false) else "NEW", et.name,
@@ -1304,7 +1372,15 @@ func _refresh_selection() -> void:
 	map_row.visible = battle.wave == 0 or not battle.is_active()
 	for id in map_buttons:
 		map_buttons[id].set_pressed_no_signal(id == map_id)
-		map_buttons[id].text = str(id).capitalize() + (" (best: wave %d)" % int(records[_record_key(id)]) if records.has(_record_key(id)) else "")
+		map_buttons[id].text = str(id).capitalize() + (" (%d)" % int(records[_record_key(id)]) if records.has(_record_key(id)) else "")
+		map_buttons[id].tooltip_text = "Best wave held: %d" % int(records.get(_record_key(id), 0))
+	btn_continue.visible = battle.wave == 0 and not saved.is_empty()
+	if btn_continue.visible:
+		btn_continue.text = "Continue: %s, %s, wave %d next" % [str(saved.map).capitalize(),
+			str(data.difficulty[saved.difficulty].name), int(saved.battle.wave) + 1]
+	btn_sound.visible = sound != null
+	if sound != null:
+		btn_sound.text = "Sound: " + sound.level_name()
 	for id in difficulty_buttons:
 		difficulty_buttons[id].set_pressed_no_signal(id == difficulty)
 	var cap: Dictionary = battle.captain
@@ -1323,7 +1399,7 @@ func _refresh_selection() -> void:
 		var costs := []
 		for caste in battle.castes:
 			costs.append("%s %d" % [battle.castes[caste].name, battle.hive_cost(caste)])
-		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R abilities, right-click or F send the Captain, H help." % ", ".join(costs)
+		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R abilities, right-click or F send the Captain, M sound, H help." % ", ".join(costs)
 		return
 	var cover: float = battle.tree_coverage[i]
 	if not battle.hives.has(i) and not battle.is_tree_ready(i):
@@ -1349,6 +1425,8 @@ func _refresh_selection() -> void:
 		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(i), cover]
 	if h.stun_t > 0.0:
 		lbl_selection.text += " STOPPED for %.1f s." % h.stun_t
+	elif battle.web_mult(i) < 1.0:
+		lbl_selection.text += " WEBBED for %.1f s: slower attacks." % h.web_t
 	elif battle.nurse_boost(i) > 1.0:
 		lbl_selection.text += " A Nurse is speeding it up."
 	if h.cells.size() < Honeycomb.FULL_CELLS:
@@ -1401,6 +1479,7 @@ func _on_gift(k: int) -> void:
 	var offered: Array = battle.offer.duplicate()
 	if battle.take_gift(offered[k]):
 		_log("gift", {"gift": offered[k], "offered": offered})
+		_sfx("upgrade")
 
 
 func _send_captain(p: Vector2) -> void:
@@ -1421,7 +1500,9 @@ func _on_start() -> void:
 		end_logged = false
 		_log("endless")
 		return
+	_save_game()
 	if battle.start_wave():
+		_sfx("wave")
 		paused = false
 		wave_combos.clear()
 		wave_leaks.clear()
@@ -1444,7 +1525,7 @@ func _on_ability(id: String) -> void:
 		casting = ""
 		return
 	# Where it lands is checked on the click; everything else is checked now
-	var why: String = battle.ability_problem(id, battle.path.points[1])
+	var why: String = battle.ability_problem(id, battle.path.lanes[0].points[1])
 	if why != "":
 		_say(why)
 		return
@@ -1457,6 +1538,7 @@ func _on_ability(id: String) -> void:
 func _on_colony(id: String) -> void:
 	if battle.buy_colony(id):
 		_log("colony", {"upgrade": id, "level": battle.colony[id]})
+		_sfx("upgrade")
 
 
 func _on_map(id: String) -> void:
@@ -1481,7 +1563,9 @@ func _on_build(caste: String = "sting") -> void:
 		return
 	if battle.build_hive(selected_tree, caste):
 		_log("build", {"tree": selected_tree, "caste": caste})
+		_sfx("build")
 	else:
+		_sfx("no")
 		_say("This sapling is still growing" if not battle.is_tree_ready(selected_tree) else "Not enough wax")
 
 
@@ -1490,7 +1574,9 @@ func _on_upgrade() -> void:
 		return
 	if battle.upgrade(selected_tree):
 		_log("upgrade", {"tree": selected_tree, "level": battle.hives[selected_tree].level})
+		_sfx("upgrade")
 	else:
+		_sfx("no")
 		_say("Can't upgrade")
 
 
@@ -1508,6 +1594,7 @@ func _on_sell() -> void:
 		var caste: String = battle.hives[selected_tree].caste
 		if battle.sell(selected_tree):
 			_log("sell", {"tree": selected_tree, "caste": caste})
+			_sfx("sell")
 
 
 func _on_target(idx: int) -> void:
@@ -1534,6 +1621,95 @@ func _save_record(wave: int) -> void:
 	var f := FileAccess.open(record_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(records))
+
+
+# --- Saved game ---------------------------------------------------------------
+
+func _save_game() -> void:
+	if tool_run or battle.wave == 0:
+		return
+	var state: Dictionary = battle.save_state()
+	if state.is_empty():
+		return
+	saved = {"version": _version(), "map": map_id, "difficulty": difficulty, "battle": state}
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	if f != null:
+		f.store_var(saved)
+
+
+## Saves from another version are ignored: the rules and numbers may have changed.
+func _load_save() -> void:
+	var f := FileAccess.open(save_path, FileAccess.READ)
+	if f == null:
+		return
+	var d: Variant = f.get_var()
+	if d is Dictionary and d.get("version") == _version() and GameData.MAPS.has(d.get("map")):
+		saved = d
+
+
+func _delete_save() -> void:
+	saved = {}
+	if not tool_run and FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(save_path)
+
+
+func _on_continue() -> void:
+	map_id = saved.map
+	difficulty = saved.difficulty
+	data = GameData.load_all(map_id)
+	_new_battle(saved.battle)
+	_say("Welcome back")
+
+
+func _version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "?"))
+
+
+# --- Sound ---------------------------------------------------------------------
+
+func _load_sound() -> void:
+	sound = Sound.new()
+	add_child(sound)
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) == OK:
+		sound.level = clampi(int(cfg.get_value("sound", "level", 0)), 0, Sound.LEVELS.size() - 1)
+
+
+func _on_sound() -> void:
+	if sound == null:
+		return
+	sound.level = (sound.level + 1) % Sound.LEVELS.size()
+	sound.play("level")
+	var cfg := ConfigFile.new()
+	cfg.set_value("sound", "level", sound.level)
+	cfg.save(settings_path)
+
+
+func _sfx(id: String) -> void:
+	if sound != null:
+		sound.play(id)
+
+
+func _event_sound(ev: Dictionary) -> void:
+	match str(ev.kind):
+		"sting":
+			_sfx({"bomb": "thump", "static": "zap", "mortar": "pop"}.get(ev.get("caste", ""), "sting"))
+		"captain":
+			_sfx("sting")
+		"shell", "blast", "ability":
+			_sfx("thump")
+		"kill", "hatch":
+			_sfx("pop")
+		"wave_cleared":
+			_sfx("crown" if battle.state == "won" else "clear")
+		"raid", "web":
+			_sfx("buzz")
+		"captain_level":
+			_sfx("level")
+		"crowned":
+			_sfx("crown")
+		"leak", "combo", "drain":
+			_sfx(ev.kind)
 
 
 # --- Help and playtest log ---------------------------------------------------
@@ -1586,5 +1762,6 @@ func _hive_summary() -> Array:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and battle != null:
+		_save_game()  # during a wave, the save from its start stays
 		_log("quit")
