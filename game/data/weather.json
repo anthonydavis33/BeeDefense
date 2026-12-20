@@ -1,0 +1,9 @@
+{
+  "_note": "Weather lasts one wave and is forecast a wave ahead. `effects` go through colony_mult in battle.gd as additions to 1 (speed: all insects, flyer_speed: flyers too). Each kind helps and hurts, so a run of it doesn't decide a game. How often it comes is in balance.json weather.",
+  "rain":  { "name": "Rain",       "color": "#6f9fd8", "effects": { "forage": -0.4, "burn": -0.3, "speed": -0.1 }, "desc": "insects are 10% slower, but workers bring 40% less pollen and red honey burns 30% weaker" },
+  "heat":  { "name": "Heatwave",   "color": "#ff9a3c", "effects": { "burn": 0.4, "poison": 0.2, "speed": 0.08 }, "desc": "red honey burns 40% hotter and poison is 20% stronger, but insects are 8% faster" },
+  "wind":  { "name": "Strong wind", "color": "#dfe8ee", "effects": { "flyer_speed": -0.3, "forage": -0.25 }, "desc": "flyers are 30% slower, but workers bring 25% less pollen" },
+  "cold":  { "name": "Cold snap",  "color": "#bfe6ff", "effects": { "cold": 0.4, "speed": -0.08, "rate": -0.1 }, "desc": "insects are 8% slower and slows and freezes last 40% longer, but hives attack 10% slower" },
+  "fog":   { "name": "Fog",        "color": "#c9ced2", "effects": { "range": -0.12, "speed": -0.12 }, "desc": "insects are 12% slower, but hives reach 12% less far" },
+  "bloom": { "name": "Full bloom", "color": "#ffb0d8", "effects": { "forage": 0.5, "speed": 0.05 }, "desc": "workers bring 50% more pollen, but insects are 5% faster" }
+}

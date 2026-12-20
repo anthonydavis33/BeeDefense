@@ -137,10 +137,13 @@ func _process(_delta: float) -> bool:
 			_check("the game is saved after the wave", main.saved.battle.wave == 1 and FileAccess.file_exists(main.save_path))
 			while b.hives[tree].level < b.max_level():
 				b.upgrade(tree)
+			b.wax = 1000
 		19:
 			_click_control(main.brush_buttons["green"])
 			_click(_cell(18))
 			_check("the outer ring can be clicked", b.hives[tree].cells.size() == 19 and b.hives[tree].cells[18] == "green")
+			_click_control(main.master_buttons[1])
+			_check("a click picks a mastery", b.hives[tree].mastery == 1)
 			_key(KEY_Q)
 			_check("Q picks caltrops", main.casting == "caltrops")
 			_click(main._to_px(Vector2(5, 3)))
@@ -237,7 +240,7 @@ func _check_log() -> void:
 				seen[d.event] = []
 			seen[d.event].append(d)
 	var want := {"session_start": 1, "game_start": 6, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
-		"paint": 7, "infuse": 1, "upgrade": 1, "ability": 2, "wave_start": 2, "wave_end": 4, "game_end": 3, "endless": 1}
+		"paint": 7, "infuse": 1, "upgrade": 1, "mastery": 1, "ability": 2, "wave_start": 2, "wave_end": 4, "game_end": 3, "endless": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()
 		_check("log has %d %s, got %d" % [want[k], k, n], n == want[k])

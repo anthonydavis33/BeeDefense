@@ -17,6 +17,12 @@ var specials: Dictionary = {}  ## "<color>_<Essence>" -> special data
 var trait_types: Dictionary
 var combos: Dictionary = {}  ## "colorA+colorB" (sorted) -> border combo data
 var castes: Dictionary = {}  ## hive castes (sting, bomb, scout...), picked at build
+var masteries: Dictionary = {}  ## caste -> its two masteries
+var weather_types: Dictionary = {}
+var weather_seed := 1  ## with the wave number, decides the weather
+var weather := ""  ## this wave's weather; "" when it's clear or between waves
+var pantry_lives := 0  ## lives Waxworks have given so far
+var lures: Array = []  ## {dist, lane, pos, t, ids}: ids of the enemies a Lure pulls in
 var gods: Dictionary = {}  ## center honey color -> the Bee God it crowns
 var abilities: Dictionary = {}  ## player abilities: caltrops, smoke, strike
 var ability_cd: Dictionary = {}  ## ability id -> seconds left; runs down during waves only
@@ -25,7 +31,7 @@ var colony: Dictionary = {}  ## colony upgrade id -> levels bought
 var gift_types: Dictionary = {}  ## royal gifts: pick one of a few every few waves
 var gifts: Array = []  ## ids taken so far
 var offer: Array = []  ## ids to pick from now; empty when there's nothing to pick
-var rng := RandomNumberGenerator.new()  ## only for gift offers; seeded by data.seed
+var rng := RandomNumberGenerator.new()  ## only for gift offers; seeded by data.seed, like the weather
 var captain_type: Dictionary = {}
 var captain: Dictionary = {}  ## {pos, goal, cooldown, xp, level}
 var traps: Array = []  ## caltrops on the path: {dist, pos, charges, hit}; they last between waves
@@ -72,6 +78,7 @@ var seen_types: Dictionary = {}
 var seen_traits: Dictionary = {}
 ## Things the renderer may want to show; the consumer clears it.
 var events: Array = []
+var _owned: Dictionary = {}  ## owned_mult by stat; clear it when an upgrade or gift is gained
 var _next_id := 0
 var _next_zone := 0
 
@@ -107,7 +114,10 @@ func _init(data: Dictionary) -> void:
 		castes["sting"] = {"name": "Sting", "desc": "", "cost_mult": 1.0, "range": float(cfg.hive.range),
 			"damage_mult": 1.0, "rate_mult": 1.0, "air": true, "targeting": str(cfg.hive.targeting_default)}
 	gift_types = data.get("gifts", {})
-	rng.seed = int(data.get("seed", 1))
+	masteries = data.get("masteries", {})
+	weather_types = data.get("weather", {})
+	weather_seed = int(data.get("seed", 1))
+	rng.seed = weather_seed
 	path = PathCurve.new(data.map.path, data.map.get("path2", []))
 	second_from = int(data.map.get("second_from", 0))
 	for w in data.map.get("water", []):
@@ -134,7 +144,7 @@ func _init(data: Dictionary) -> void:
 
 func _add_tree(p: Vector2, ready_wave: int, kind: String) -> void:
 	trees.append(p)
-	tree_coverage.append(path.coverage(p, hive_range()))
+	tree_coverage.append(path.coverage(p, _clear_range()))
 	tree_links.append(_links_for(p))
 	tree_ready.append(ready_wave)
 	tree_kind.append(kind)
@@ -163,16 +173,22 @@ func hive_cost(caste: String = "sting") -> int:
 ## Range of hive `i`'s caste, or the base sting range (used for tree coverage and auras).
 func hive_range(i: int = -1) -> float:
 	if i >= 0 and hives.has(i):
-		return float(castes[hives[i].caste].range) * colony_mult("range")
+		return float(caste_of(i).range) * colony_mult("range")
 	return float(cfg.hive.range) * colony_mult("range")
 
 
+## Base range in clear weather, for judging trees.
+func _clear_range() -> float:
+	return float(cfg.hive.range) * owned_mult("range")
+
+
+## The numbers of hive i's caste, with its mastery applied.
 func caste_of(i: int) -> Dictionary:
-	return castes[hives[i].caste]
+	return hives[i].data
 
 
 func is_aimed(i: int) -> bool:
-	return hives.has(i) and castes[hives[i].caste].has("blast_radius")
+	return hives.has(i) and caste_of(i).has("blast_radius")
 
 
 ## Can hive i's mortar aim at p? It must be in range.
@@ -182,7 +198,7 @@ func can_aim(i: int, p: Vector2) -> bool:
 
 ## Default mortar aim: the path point in range whose blast covers the most path (bends).
 func default_aim(i: int) -> Vector2:
-	var c: Dictionary = castes[hives[i].caste]
+	var c: Dictionary = caste_of(i)
 	var best := trees[i]
 	var best_cov := -1.0
 	var d := 0.0
@@ -200,6 +216,47 @@ func default_aim(i: int) -> Vector2:
 
 func is_second_open(n: int) -> bool:
 	return second_from > 0 and n >= second_from
+
+
+## Weather for wave n, or "". It depends only on the game's seed and n, so the forecast
+## holds and a loaded game gets the same weather.
+func weather_for(n: int) -> String:
+	var w: Dictionary = cfg.weather
+	if weather_types.is_empty() or n < int(w.from_wave) or n % int(w.never_on) == 0:
+		return ""
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([weather_seed, n])
+	if r.randf() >= float(w.chance):
+		return ""
+	return weather_types.keys()[r.randi_range(0, weather_types.size() - 1)]
+
+
+## The two masteries hive i can pick from now, or [] if it can't pick yet or has one.
+func mastery_choices(i: int) -> Array:
+	if not hives.has(i) or hives[i].mastery >= 0 or hives[i].level < int(cfg.hive.mastery_level):
+		return []
+	return masteries.get(hives[i].caste, [])
+
+
+func mastery_cost() -> int:
+	return int(cfg.hive.mastery_cost)
+
+
+func can_master(i: int, k: int) -> bool:
+	return is_active() and k >= 0 and k < mastery_choices(i).size() and wax >= mastery_cost()
+
+
+## Is there room for another hive of this caste? Only a few castes have a limit.
+func is_caste_open(caste: String) -> bool:
+	if not castes[caste].has("limit"):
+		return true
+	return hives.values().filter(func(h): return h.caste == caste).size() < int(castes[caste].limit)
+
+
+## Wax hive i makes for each wave cleared.
+func wax_income(i: int) -> int:
+	var c := caste_of(i)
+	return roundi(float(c.get("wax_base", 0.0)) + float(c.get("wax_per_level", 0.0)) * hives[i].level)
 
 
 func max_level() -> int:
@@ -278,7 +335,7 @@ func is_active() -> bool:
 
 func can_build(i: int, caste: String = "sting") -> bool:
 	return is_active() and i >= 0 and i < trees.size() and not hives.has(i) and is_tree_ready(i) \
-		and castes.has(caste) and wax >= hive_cost(caste)
+		and castes.has(caste) and is_caste_open(caste) and wax >= hive_cost(caste)
 
 
 func upgrade_cost(i: int) -> int:
@@ -301,13 +358,13 @@ func sell_value(i: int) -> int:
 func hive_damage(i: int) -> float:
 	var h: Dictionary = hives[i]
 	var cell_mult := 1.0 + float(cfg.honeycomb.power_per_cell) * int(h.honey.filled)
-	return float(cfg.hive.damage) * float(castes[h.caste].damage_mult) * cell_mult * colony_mult("damage")
+	return float(cfg.hive.damage) * float(h.data.damage_mult) * cell_mult * colony_mult("damage")
 
 
 ## Stings per second. Levels raise the rate, not the damage: late waves are limited by
 ## how many enemies a hive can sting, and extra damage per sting is mostly overkill.
 func hive_rate(i: int) -> float:
-	return float(cfg.hive.attacks_per_second) * float(castes[hives[i].caste].rate_mult) \
+	return float(cfg.hive.attacks_per_second) * float(caste_of(i).rate_mult) \
 		* pow(float(cfg.hive.level_rate_mult), hives[i].level) * nurse_boost(i) * web_mult(i) * colony_mult("rate")
 
 
@@ -317,8 +374,17 @@ func web_mult(i: int) -> float:
 	return h.web_rate if h.web_t > 0.0 and h.honey.center != "red" else 1.0
 
 
-## 1 + everything colony upgrades and royal gifts add to `stat` (costs and cooldowns go down).
+## 1 + everything colony upgrades, royal gifts and the weather add to `stat` (costs and
+## cooldowns go down).
 func colony_mult(stat: String) -> float:
+	var now := float(weather_types[weather].effects.get(stat, 0.0)) if weather != "" else 0.0
+	return owned_mult(stat) + now
+
+
+## colony_mult without the weather.
+func owned_mult(stat: String) -> float:
+	if _owned.has(stat):
+		return _owned[stat]
 	var out := 1.0
 	for id in colony_types:
 		if colony_types[id].stat == stat:
@@ -326,6 +392,7 @@ func colony_mult(stat: String) -> float:
 	for id in gifts:
 		if gift_types[id].stat == stat:
 			out += float(gift_types[id].amount)
+	_owned[stat] = out
 	return out
 
 
@@ -342,16 +409,16 @@ func can_buy_colony(id: String) -> bool:
 	return is_active() and cost >= 0 and wax >= cost
 
 
-## Rate multiplier from Nurse hives near hive i. Only the strongest counts, and Nurses
-## don't boost each other.
-func nurse_boost(i: int) -> float:
+## Rate multiplier from Nurse hives near hive i, or another of their boosts. Only the
+## strongest counts, and Nurses don't boost each other.
+func nurse_boost(i: int, key: String = "boost_rate") -> float:
 	var best := 1.0
-	if castes[hives[i].caste].has("boost_radius"):
+	if caste_of(i).has("boost_radius"):
 		return best
 	for j in hives:
-		var c: Dictionary = castes[hives[j].caste]
+		var c: Dictionary = caste_of(j)
 		if c.has("boost_radius") and hives[j].stun_t <= 0.0 and trees[i].distance_to(trees[j]) <= float(c.boost_radius):
-			best = maxf(best, float(c.boost_rate))
+			best = maxf(best, float(c.get(key, 1.0)))
 	return best
 
 
@@ -368,10 +435,9 @@ func ability_problem(id: String, p: Vector2) -> String:
 		return "%s unlocks on wave %d" % [a.name, int(a.unlock_wave)]
 	if ability_cd[id] > 0.0:
 		return "%s is ready in %d s of wave time" % [a.name, ceili(ability_cd[id])]
-	if a.kind in ["trap", "guard"]:
-		if path.distance_to(p) > 0.6:
-			return "Drop it on the path"
-	elif state != "wave":
+	if a.kind in ["trap", "guard", "lure"] and path.distance_to(p) > 0.6:
+		return "Drop it on the path"
+	if not a.kind in ["trap", "guard"] and state != "wave":
 		return "Use it during a wave"
 	return ""
 
@@ -540,6 +606,11 @@ func describe_attack(i: int) -> String:
 		parts.append("center cluster %d" % hz.cluster)
 	if hz.filled > 0:
 		parts.append("%d cells +%d%% sting" % [hz.filled, roundi(float(cfg.honeycomb.power_per_cell) * hz.filled * 100)])
+	if h.mastery >= 0:
+		var m: Dictionary = masteries[h.caste][h.mastery]
+		text_caste += "\nMastery, %s: %s" % [m.name, m.desc]
+	if c0.has("wax_base"):
+		text_caste += "\nMakes %d wax for each wave cleared" % wax_income(i)
 	var text := text_caste + "\n" + ", ".join(parts)
 	for inf in h.infusions:
 		text += "\n" + describe_special(inf.special, inf.data)
@@ -576,6 +647,8 @@ func build_hive(i: int, caste: String = "sting") -> bool:
 		"tree": i,
 		"level": 0,
 		"caste": caste,
+		"data": castes[caste].duplicate(),  # the caste's numbers, changed by a mastery
+		"mastery": -1,  # which of the caste's two masteries it picked
 		"spent": hive_cost(caste),
 		"cooldown": 0.0,
 		"targeting": str(castes[caste].get("targeting", cfg.hive.targeting_default)),
@@ -617,6 +690,21 @@ func upgrade(i: int) -> bool:
 	if hives[i].level >= int(cfg.honeycomb.full_comb_level):
 		while hives[i].cells.size() < Honeycomb.FULL_CELLS:
 			hives[i].cells.append("")
+	return true
+
+
+## Pick hive i's mastery (0 or 1). It's for good.
+func master(i: int, k: int) -> bool:
+	if not can_master(i, k):
+		return false
+	var m: Dictionary = mastery_choices(i)[k]
+	var h: Dictionary = hives[i]
+	wax -= mastery_cost()
+	h["spent"] += mastery_cost()
+	h["mastery"] = k
+	for key in m.get("mult", {}):
+		h.data[key] = float(h.data[key]) * float(m.mult[key])
+	h.data.merge(m.get("set", {}), true)
 	return true
 
 
@@ -728,6 +816,7 @@ func buy_colony(id: String) -> bool:
 		return false
 	wax -= colony_cost(id)
 	colony[id] += 1
+	_owned.clear()
 	if colony_types[id].stat == "lives":
 		lives += int(colony_types[id].amount)
 	return true
@@ -746,6 +835,7 @@ func take_gift(id: String) -> bool:
 		return false
 	offer = []
 	gifts.append(id)
+	_owned.clear()
 	var g: Dictionary = gift_types[id]
 	match str(g.stat):
 		"lives":
@@ -755,7 +845,7 @@ func take_gift(id: String) -> bool:
 				essence[k] += int(g.amount)
 		"range":
 			for t in trees.size():
-				tree_coverage[t] = path.coverage(trees[t], hive_range())
+				tree_coverage[t] = path.coverage(trees[t], _clear_range())
 	return true
 
 
@@ -815,6 +905,13 @@ func use_ability(id: String, p: Vector2) -> bool:
 		"guard":
 			var at: Dictionary = path.nearest(p)
 			guards.append({"ability": id, "dist": at.dist, "lane": at.lane, "pos": path.position_at(at.dist, at.lane), "stamina": float(a.stamina)})
+		"lure":
+			var at: Dictionary = path.nearest(p)
+			var ids := {}
+			for e in _within(p, float(a.radius), 9999):
+				if ids.size() < int(a.max_hit) and e.cc >= 1.0 and Effects.reaches(e, false) and path.shared(at.dist, at.lane, e.lane):
+					ids[e.id] = true
+			lures.append({"ability": id, "dist": at.dist, "lane": at.lane, "pos": path.position_at(at.dist, at.lane), "t": float(a.duration), "ids": ids})
 		"smoke":
 			for e in _within(p, float(a.radius), int(a.max_hit)):
 				Effects.turn(e, float(a.duration))
@@ -865,6 +962,9 @@ func start_wave() -> bool:
 	spawn_interval = WaveBuilder.spawn_interval(cfg.waves, spawn_queue.size())
 	spawn_timer = 0.0
 	leaks_this_wave = 0
+	weather = weather_for(wave)
+	if weather != "":
+		events.append({"kind": "weather", "weather": weather})
 	if is_second_open(wave):
 		for k in spawn_queue.size():
 			spawn_queue[k]["lane"] = k % 2
@@ -881,7 +981,7 @@ func start_wave() -> bool:
 ## Everything that changes during a game and still matters between waves.
 const SAVED := ["wax", "lives", "essence", "wave", "state", "endless", "first_leak_wave", "hives", "planted",
 	"infusions_made", "ability_cd", "colony", "gifts", "offer", "captain", "traps", "guards", "seen_types",
-	"seen_traits", "_next_id", "_next_zone"]
+	"seen_traits", "weather_seed", "pantry_lives", "_next_id", "_next_zone"]
 
 
 ## A copy of the game as plain data, or {} in the middle of a wave.
@@ -903,10 +1003,11 @@ func load_state(saved: Dictionary) -> void:
 	rng.state = saved.rng
 	for key in SAVED:
 		set(key, saved[key])
+	_owned.clear()
 	for t in saved.planted_trees:
 		_add_tree(t[0], t[1], "planted")
 	for t in trees.size():  # a range gift changes what trees cover
-		tree_coverage[t] = path.coverage(trees[t], hive_range())
+		tree_coverage[t] = path.coverage(trees[t], _clear_range())
 
 
 # --- Simulation step ---------------------------------------------------------
@@ -932,8 +1033,17 @@ func step(dt: float) -> void:
 	_behave(dt)
 
 	var alive: Array = []
+	var wind := colony_mult("speed")
+	var flyer_wind := wind + colony_mult("flyer_speed") - 1.0
+	for l in lures:
+		l["t"] -= dt
+	lures = lures.filter(func(l): return l.t > 0.0)
 	for e in enemies:
-		var to := maxf(0.0, e.dist + e.speed * Effects.speed_factor(e) * dt)
+		var pace: float = e.speed * Effects.speed_factor(e) * dt * (flyer_wind if e.flying else wind)
+		for l in lures:
+			if l.ids.has(e.id) and not Effects.is_airborne(e):
+				pace = clampf(l.dist - e.dist, -absf(pace), absf(pace))
+		var to := maxf(0.0, e.dist + pace)
 		for g in guards:
 			if g.stamina > 0.0 and e.dist <= g.dist and to >= g.dist and path.shared(g.dist, g.lane, e.lane) and Effects.reaches(e, false):
 				to = g.dist
@@ -961,7 +1071,7 @@ func step(dt: float) -> void:
 		# Fast hives may sting more than once per step; leftover time carries over so the
 		# average rate is exact, but an idle hive does not bank stings.
 		h["cooldown"] = h.cooldown - dt
-		var caste: Dictionary = castes[h.caste]
+		var caste: Dictionary = h.data
 		h["guard_t"] = maxf(0.0, h.guard_t - dt)
 		h["web_t"] = maxf(0.0, h.web_t - dt)
 		if h.stun_t > 0.0:
@@ -983,13 +1093,21 @@ func step(dt: float) -> void:
 				h["cooldown"] = 0.0
 				break
 			Effects.surface(target, 0.5)  # only a Scout can pick an underground one; it digs it up
-			Effects.deal(target, hive_damage(i) * _ramp_up(i, target), true)
+			if caste.has("grounds"):
+				Effects.ground(target, float(caste.grounds))
+			_sting(i, target, hive_damage(i) * _ramp_up(i, target))
 			_apply_honey(i, target)
 			_apply_specials(i, target)
 			_apply_combos(i, target)
 			var splash := float(caste.get("splash_radius", 0.0))
 			if splash > 0.0:
-				_burst(i, target.pos, splash, target)
+				var hit := _burst(i, target.pos, splash, target)
+				if caste.has("concuss") and h.combo_cd.get("concuss", 0.0) <= 0.0:
+					h.combo_cd["concuss"] = float(caste.concuss_every)
+					for e in hit + [target]:
+						Effects.root(e, float(caste.concuss))
+			if caste.has("cone_max"):
+				_fan(i, target)
 			var tip: Vector2 = target.pos
 			if caste.has("pierce"):
 				tip = trees[i] + (target.pos - trees[i]).normalized() * hive_range(i)
@@ -997,7 +1115,7 @@ func step(dt: float) -> void:
 			var jumps := _chain(i, target) if caste.has("chain") else []
 			h["cooldown"] += 1.0 / hive_rate(i)
 			events.append({"kind": "sting", "from": trees[i], "to": tip, "color": h.honey.center,
-				"caste": h.caste, "splash": splash, "jumps": jumps, "power": ramp_mult(i),
+				"caste": h.caste, "splash": splash, "jumps": jumps, "power": ramp_mult(i), "cone": float(caste.get("cone_degrees", 0.0)), "reach": hive_range(i),
 				"target": {"type": target.type, "id": target.id, "dist": target.dist, "lane": target.lane}})
 			_remove_dead()  # so no other sting this step lands on a corpse
 
@@ -1014,6 +1132,14 @@ func step(dt: float) -> void:
 		zones.clear()
 		shells.clear()
 		var bonus := WaveBuilder.wave_bonus(cfg.waves, wave)
+		for i in hives:
+			bonus += wax_income(i)
+			var c := caste_of(i)
+			if c.has("pantry") and pantry_lives < int(c.pantry_max):
+				pantry_lives += int(c.pantry)
+				lives += int(c.pantry)
+		weather = ""
+		lures.clear()
 		wax += bonus
 		events.append({"kind": "wave_cleared", "wave": wave, "bonus": bonus})
 		captain["pos"] = captain.goal
@@ -1022,11 +1148,41 @@ func step(dt: float) -> void:
 			_offer_gifts()
 
 
+## One hive's sting landing. Some masteries ignore armor or finish off weak insects.
+func _sting(i: int, e: Dictionary, amount: float) -> void:
+	var caste := caste_of(i)
+	Effects.deal(e, amount, not caste.get("ignores_armor", false))
+	if caste.has("execute") and not enemy_types[e.type].get("boss", false) and e.hp <= e.max_hp * float(caste.execute):
+		e["hp"] = 0.0
+
+
+## A Fanning hive's gust hits more enemies in the cone toward its target.
+func _fan(i: int, target: Dictionary) -> void:
+	var caste := caste_of(i)
+	var ahead: Vector2 = target.pos - trees[i]
+	var hit: Array = [target]
+	for e in enemies:
+		if hit.size() >= int(caste.cone_max):
+			break
+		if is_same(e, target) or e.hp <= 0.0 or Effects.is_under(e) or trees[i].distance_to(e.pos) > hive_range(i) \
+				or absf(ahead.angle_to(e.pos - trees[i])) > deg_to_rad(float(caste.cone_degrees)) / 2.0:
+			continue
+		Effects.ground(e, float(caste.grounds))
+		_sting(i, e, hive_damage(i))
+		_apply_honey(i, e)
+		hit.append(e)
+	if caste.has("push") and hives[i].combo_cd.get("push", 0.0) <= 0.0:
+		hives[i].combo_cd["push"] = float(caste.push_every)
+		for e in hit:
+			e["dist"] = maxf(path.start(e.lane), e.dist - float(caste.push) * e.cc)
+			e["pos"] = path.position_at(e.dist, e.lane)
+
+
 ## Splash around `center`: up to splash_max ground enemies (other than `skip`) take
 ## splash_mult damage and the hive's honey, but not its specials. The cap keeps splash
 ## from scaling with crowd size, since waves grow by adding enemies. Returns those hit.
 func _burst(i: int, center: Vector2, radius: float, skip) -> Array:
-	var caste: Dictionary = castes[hives[i].caste]
+	var caste: Dictionary = caste_of(i)
 	var hit: Array = []
 	for e in enemies:
 		if hit.size() >= int(caste.get("splash_max", 99)):
@@ -1034,7 +1190,7 @@ func _burst(i: int, center: Vector2, radius: float, skip) -> Array:
 		if (skip != null and is_same(e, skip)) or e.hp <= 0.0 or not Effects.reaches(e, bool(caste.air)):
 			continue
 		if e.pos.distance_to(center) <= radius:
-			Effects.deal(e, hive_damage(i) * float(caste.get("splash_mult", 1.0)), true)
+			_sting(i, e, hive_damage(i) * float(caste.get("splash_mult", 1.0)))
 			_apply_honey(i, e)
 			hit.append(e)
 	return hit
@@ -1042,7 +1198,7 @@ func _burst(i: int, center: Vector2, radius: float, skip) -> Array:
 
 ## A Lance's sting carries on past its target, hitting a few more enemies along the line.
 func _pierce(i: int, tip: Vector2, skip: Dictionary) -> void:
-	var caste: Dictionary = castes[hives[i].caste]
+	var caste: Dictionary = caste_of(i)
 	var left := int(caste.pierce)
 	for e in enemies:
 		if left <= 0:
@@ -1050,7 +1206,7 @@ func _pierce(i: int, tip: Vector2, skip: Dictionary) -> void:
 		if is_same(e, skip) or e.hp <= 0.0 or not Effects.reaches(e, bool(caste.air)):
 			continue
 		if e.pos.distance_to(Geometry2D.get_closest_point_to_segment(e.pos, trees[i], tip)) <= float(caste.pierce_width):
-			Effects.deal(e, hive_damage(i), true)
+			_sting(i, e, hive_damage(i))
 			_apply_honey(i, e)
 			left -= 1
 
@@ -1058,7 +1214,7 @@ func _pierce(i: int, tip: Vector2, skip: Dictionary) -> void:
 ## A Static hive's charge jumps to the nearest enemy not hit yet, weaker each time, and
 ## carries the hive's honey. Returns the positions it jumped to.
 func _chain(i: int, target: Dictionary) -> Array:
-	var caste: Dictionary = castes[hives[i].caste]
+	var caste: Dictionary = caste_of(i)
 	var skip: Array = [target]
 	var at: Vector2 = target.pos
 	var power := 1.0
@@ -1071,7 +1227,7 @@ func _chain(i: int, target: Dictionary) -> Array:
 		if n.hp <= 0.0 or not Effects.reaches(n, bool(caste.air)):
 			continue
 		power *= float(caste.chain_falloff)
-		Effects.deal(n, hive_damage(i) * power, true)
+		_sting(i, n, hive_damage(i) * power)
 		_apply_honey(i, n)
 		at = n.pos
 		out.append(at)
@@ -1090,14 +1246,19 @@ func _focused_target(i: int):
 
 ## How many times its base damage hive i's last sting did (1 for castes that don't ramp).
 func ramp_mult(i: int) -> float:
-	var caste: Dictionary = castes[hives[i].caste]
+	var caste: Dictionary = caste_of(i)
 	return minf(float(caste.get("ramp_max", 1.0)), 1.0 + float(caste.get("ramp", 0.0)) * hives[i].focus_n)
 
 
 ## Counts stings in a row on the same enemy and returns the damage multiplier for this one.
 func _ramp_up(i: int, target: Dictionary) -> float:
 	var h: Dictionary = hives[i]
-	h["focus_n"] = h.focus_n + 1 if h.focus_id == target.id else 0
+	if h.focus_id == target.id:
+		h["focus_n"] += 1
+	else:
+		# Counted from where the damage tops out, or a long fight would carry over in full
+		var top := ceili((float(h.data.get("ramp_max", 1.0)) - 1.0) / maxf(0.01, float(h.data.get("ramp", 0.0))))
+		h["focus_n"] = floori(mini(h.focus_n, top) * float(h.data.get("ramp_keep", 0.0)))
 	h["focus_id"] = target.id
 	return ramp_mult(i)
 
@@ -1105,7 +1266,7 @@ func _ramp_up(i: int, target: Dictionary) -> float:
 ## A Burst hive stings everything around it at once, up to ring_max, without aiming, so
 ## stealth doesn't help. Specials and combos trigger once per burst.
 func _sting_ring(i: int) -> void:
-	var caste: Dictionary = castes[hives[i].caste]
+	var caste: Dictionary = caste_of(i)
 	var h: Dictionary = hives[i]
 	while h.cooldown <= 0.0:
 		var hit := _within(trees[i], hive_range(i), int(caste.ring_max))
@@ -1113,7 +1274,7 @@ func _sting_ring(i: int) -> void:
 			h["cooldown"] = 0.0
 			return
 		for e in hit:
-			Effects.deal(e, hive_damage(i), true)
+			_sting(i, e, hive_damage(i))
 			_apply_honey(i, e)
 		_apply_specials(i, hit[0])
 		_apply_combos(i, hit[0])
@@ -1260,7 +1421,7 @@ func _spring_traps() -> void:
 ## and the shell lands flight_seconds later on whoever is there by then.
 func _fire_mortar(i: int) -> void:
 	var h: Dictionary = hives[i]
-	var c: Dictionary = castes[h.caste]
+	var c: Dictionary = h.data
 	if h.cooldown > 0.0:
 		return
 	var watch := float(c.blast_radius) + 2.0
@@ -1284,12 +1445,12 @@ func _land_shells(dt: float) -> void:
 		var i: int = s.hive
 		if not hives.has(i):
 			continue  # hive sold while the shell was in the air
-		var hit := _burst(i, s.pos, float(castes[hives[i].caste].blast_radius), null)
+		var hit := _burst(i, s.pos, float(caste_of(i).blast_radius), null)
 		if not hit.is_empty():
 			# Specials and combos trigger once per shell, on the first enemy hit
 			_apply_specials(i, hit[0])
 			_apply_combos(i, hit[0])
-		events.append({"kind": "shell", "pos": s.pos, "radius": float(castes[hives[i].caste].blast_radius),
+		events.append({"kind": "shell", "pos": s.pos, "radius": float(caste_of(i).blast_radius),
 			"color": hives[i].honey.center})
 	shells = flying
 
@@ -1303,14 +1464,14 @@ func _forage(dt: float) -> void:
 			link["t"] += dt
 			while link.t >= period:
 				link["t"] -= period
-				h.pollen[flowers[link.flower].color] += per_trip
+				h.pollen[flowers[link.flower].color] += per_trip * nurse_boost(i, "boost_forage")
 
 
 ## Always-on effects around a hive: Fog, and castes that reveal stealth (Scout).
 func _auras() -> void:
 	var r := hive_range()
 	for i in hives:
-		var caste: Dictionary = castes[hives[i].caste]
+		var caste: Dictionary = caste_of(i)
 		if caste.has("reveal_radius"):
 			for e in enemies:
 				if (e.stealth or e.burrows) and e.pos.distance_to(trees[i]) <= float(caste.reveal_radius):

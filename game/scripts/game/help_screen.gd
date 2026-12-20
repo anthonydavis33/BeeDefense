@@ -36,8 +36,8 @@ func setup(data: Dictionary, costs: Dictionary, log_path: String) -> void:
 		l.bbcode_enabled = true
 		l.text = text
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.add_theme_font_size_override("normal_font_size", 12)
-		l.add_theme_font_size_override("bold_font_size", 13)
+		l.add_theme_font_size_override("normal_font_size", 11)
+		l.add_theme_font_size_override("bold_font_size", 12)
 		if columns.get_child_count() == 1:
 			l.size_flags_stretch_ratio = 1.4  # the hive column has the most to say
 		columns.add_child(l)
@@ -79,12 +79,13 @@ static func _basics(data: Dictionary) -> String:
 	t += "• The [b]center[/b] cell decides what the hive's attacks do.\n"
 	t += "• More same-color cells joined to the center make it stronger.\n"
 	t += "• Different colors react where they touch. Look for a bright border.\n"
-	t += "• At level %d a hive grows from 7 cells to 19.\n\n" % int(hc.full_comb_level)
+	t += "• At level %d a hive grows from 7 cells to 19.\n" % int(hc.full_comb_level)
+	t += "• At level %d a hive can pick one of two [b]masteries[/b], for good.\n\n" % int(data.balance.hive.mastery_level)
 	t += _head("Essence")
 	t += "Insects drop essence. Pick one under Infuse and click a group of %d or more joined same-color cells to give the hive a special power. Essence can also plant new trees.\n" % int(hc.infuse_min_cluster)
 	t += "Specials that touch [b]fuse[/b] and get stronger. Fuse %d in one hive and a Bee God takes it over.\n\n" % int(hc.fusion.god_needs)
 	t += _head("Keys")
-	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R: abilities\nF: send the Captain    Esc: cancel    M: sound    H: this help\nThe game saves at the start of each wave."
+	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R D: abilities\nF: send the Captain    Esc: cancel    M: sound    H: this help\nThe game saves at the start of each wave."
 	return t
 
 
@@ -147,5 +148,7 @@ static func _enemies(data: Dictionary) -> String:
 	t += "\n"
 	t += _head("The Captain")
 	t += "Right-click the map (or F, then click) to send your Bumblebee Captain there. It stings nearby insects and levels up from kills around it.\n\n"
-	t += "The yellow text under the map warns you about new insects one wave early."
+	t += _head("Weather")
+	t += "Some waves bring weather that helps in one way and hurts in another.\n\n"
+	t += "The yellow text under the map warns you about weather and new insects one wave early."
 	return t

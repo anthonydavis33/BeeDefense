@@ -9,6 +9,8 @@
     "attacks_per_second": 1.0,
     "level_costs": [80, 160, 240, 320],
     "level_rate_mult": 1.5,
+    "mastery_level": 3,
+    "mastery_cost": 200,
     "targeting_default": "first"
   },
   "honeycomb": {
@@ -44,6 +46,7 @@
     "pollen_per_trip": 5
   },
   "gifts": { "every": 5, "choices": 3 },
+  "weather": { "from_wave": 3, "chance": 0.45, "_never_on_note": "Multiples of this wave stay clear: spikes and bosses are hard enough to plan for.", "never_on": 5 },
   "waves": {
     "budget_base": 60,
     "growth": 1.18,

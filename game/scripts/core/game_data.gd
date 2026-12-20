@@ -30,6 +30,8 @@ static func load_all(map: String = "meadow", difficulty: String = "normal") -> D
 		"traits": load_json(DATA_DIR + "traits.json"),
 		"combos": load_json(DATA_DIR + "combos.json"),
 		"castes": load_json(DATA_DIR + "castes.json"),
+		"masteries": load_json(DATA_DIR + "masteries.json"),
+		"weather": load_json(DATA_DIR + "weather.json"),
 		"colony": load_json(DATA_DIR + "colony.json"),
 		"gods": load_json(DATA_DIR + "gods.json"),
 		"abilities": load_json(DATA_DIR + "abilities.json"),
@@ -41,6 +43,8 @@ static func load_all(map: String = "meadow", difficulty: String = "normal") -> D
 	# A map may replace parts of the wave setup, such as its creature mix
 	data.balance.waves.merge(data.map.get("waves", {}), true)
 	data.gifts = _without_notes(data.gifts)
+	data.masteries = _without_notes(data.masteries)
+	data.weather = _without_notes(data.weather)
 	data.difficulty = _without_notes(data.difficulty)
 	var level: Dictionary = data.difficulty[difficulty]
 	data.balance.waves.budget_base *= float(level.budget_mult)

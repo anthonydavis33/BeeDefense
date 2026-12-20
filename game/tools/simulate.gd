@@ -13,6 +13,8 @@
 ##   --verbose              print a row per wave
 ##   --set=hive.range=4     override a balance value (dotted path); repeatable.
 ##                          Prefix another data file to reach it: --set=honey.purple.slow=0
+##                          weather and gifts are both a file and part of balance.json, so
+##                          write --set=balance.weather.chance=0 for the balance one.
 extends SceneTree
 
 const GameData = preload("res://scripts/core/game_data.gd")
@@ -69,7 +71,7 @@ func _load(opts: Dictionary, growth) -> Dictionary:
 		var keys := parts[0].split(".")
 		# Paths start in balance.json unless they name another data file: honey.purple.slow=0
 		var node: Dictionary = data.balance
-		if data.has(keys[0]) and keys[0] != "balance":
+		if data.has(keys[0]):
 			node = data[keys[0]]
 			keys = keys.slice(1)
 		for k in keys.slice(0, keys.size() - 1):

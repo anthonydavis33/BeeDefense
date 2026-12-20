@@ -7,5 +7,7 @@
   "strike":   { "name": "Swarm Strike", "key": "E", "kind": "strike", "unlock_wave": 8, "cooldown": 45.0, "radius": 1.5, "max_hit": 12, "damage": 60, "color": "#ffd84a",
                 "desc": "The colony dives on one spot: 60 damage to up to 12 insects, flying and hidden ones too." },
   "guards":   { "name": "Guard Bees", "key": "R", "kind": "guard", "unlock_wave": 11, "cooldown": 50.0, "stamina": 30, "half_length": 0.4, "color": "#ffb84a",
-                "desc": "Guards block the path. Walking insects stop until the guards tire; big insects and crowds tire them sooner. Flyers pass over." }
+                "desc": "Guards block the path. Walking insects stop until the guards tire; big insects and crowds tire them sooner. Flyers pass over." },
+  "lure":     { "name": "Lure", "key": "D", "kind": "lure", "unlock_wave": 14, "cooldown": 50.0, "radius": 2.5, "max_hit": 15, "duration": 4.0, "color": "#ff9fe0",
+                "desc": "A scent pulls up to 15 walking insects back to one spot and holds them there for 4 seconds, bunched up for bombs and pools. Bosses ignore it." }
 }

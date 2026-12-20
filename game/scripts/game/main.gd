@@ -105,6 +105,7 @@ var btn_plant: Button
 ## Aim mode: click the map to set the selected Mortar hive's target spot
 var aiming := false
 var btn_aim: Button
+var master_buttons: Array[Button] = []  ## the selected hive's two masteries, until it picks one
 ## Cast mode: click the map to use this player ability
 var casting := ""
 var ability_buttons: Dictionary = {}
@@ -178,10 +179,10 @@ func _process(delta: float) -> void:
 			"sting":
 				var col: Color = COL_STING if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				var caste: String = ev.get("caste", "sting")
-				var ft: float = float(ev.get("flight", 0.3 if caste == "bomb" else 0.12))
+				var ft: float = float(ev.get("flight", 0.3 if caste == "bomb" else (0.25 if caste == "fan" else 0.12)))
 				flashes.append({"from": ev.from, "to": ev.to + _lane_offset(ev.target) if ev.has("target") else ev.to, "t": ft, "max_t": ft,
 					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0)),
-					"jumps": ev.get("jumps", []), "power": float(ev.get("power", 1.0))})
+					"jumps": ev.get("jumps", []), "cone": float(ev.get("cone", 0.0)), "reach": float(ev.get("reach", 0.0)), "power": float(ev.get("power", 1.0))})
 			"wave_cleared":
 				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
 				_log_wave_end()
@@ -195,6 +196,8 @@ func _process(delta: float) -> void:
 				combo_rings.append({"pos": ev.pos, "t": 0.4, "color": Color("#ff8a1f"), "r": ev.radius})
 			"leak":
 				wave_leaks[ev.type] = wave_leaks.get(ev.type, 0) + 1
+			"weather":
+				_say("%s: %s" % [battle.weather_types[ev.weather].name, battle.weather_types[ev.weather].desc])
 			"shell":
 				var sc: Color = COL_WAX_BALL if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": sc, "r": float(ev.radius)})
@@ -427,6 +430,14 @@ func _draw() -> void:
 			draw_line(q - Vector2(4, -3), q + Vector2(4, -3), COL_HIVE, 2.0)
 		_draw_label(c + Vector2(-6, 5), str(t.charges), Color.WHITE)
 
+	for l in battle.lures:
+		var la: Dictionary = battle.abilities[l.ability]
+		var lc := Color(la.color)
+		for k in 3:
+			var grow := fposmod(l.t + k / 3.0, 1.0)  # rings closing in on the spot
+			draw_arc(_to_px(l.pos), grow * float(la.radius) * unit, 0, TAU, 32, Color(lc, 0.8 * (1.0 - grow)), 2.5)
+		draw_circle(_to_px(l.pos), 7.0, lc)
+
 	for g in battle.guards:
 		var c := _to_px(g.pos)
 		for k in 6:
@@ -579,9 +590,20 @@ func _draw() -> void:
 				# The beam thickens as the damage ramps up
 				draw_line(a, b, Color(f.color, 0.4), 2.0 + 2.0 * f.power)
 				draw_line(a, b, Color.WHITE, 1.5)
+			"fan":
+				var k: float = 1.0 - f.t / f.max_t
+				var col := Color(f.color, 0.8 * (1.0 - k))
+				var half := deg_to_rad(f.cone) / 2.0
+				var way := (b - a).angle()
+				for part in [0.5, 0.75, 1.0]:
+					draw_arc(a, f.reach * unit * part * (0.6 + 0.4 * k), way - half, way + half, 16, col, 2.5)
 			_:
 				draw_line(a, b, f.color, 2.0)
+				for j in f.get("jumps", []):
+					draw_line(b, _to_px(j), f.color, 1.5)
 
+	if battle.weather != "":
+		_draw_weather(map_size)
 	_draw_captain()
 
 	for g in beams:
@@ -621,6 +643,32 @@ func _draw() -> void:
 		_draw_area(c, battle.hive_range(selected_tree) * unit, Color.TRANSPARENT, Color(1, 0.85, 0.4, 0.6))
 		_draw_crosshair(plant_hover, float(battle.caste_of(selected_tree).blast_radius),
 			Color(0.6, 1, 0.6) if ok else Color(1, 0.4, 0.4))
+
+
+## A light tint and a few moving marks, so the weather shows without hiding the path.
+func _draw_weather(map_size: Vector2) -> void:
+	var col := Color(battle.weather_types[battle.weather].color)
+	draw_rect(Rect2(ORIGIN, map_size), Color(col, 0.22 if battle.weather == "fog" else 0.1))
+	var now := Time.get_ticks_msec() / 1000.0
+	var drift := Vector2.ZERO
+	match str(battle.weather):
+		"rain":
+			drift = Vector2(-60, 420)
+		"wind":
+			drift = Vector2(320, 20)
+		"cold":
+			drift = Vector2(-25, 60)
+		"bloom":
+			drift = Vector2(40, 35)
+		_:
+			return
+	for k in 60:
+		var at := Vector2(fposmod(k * 197.0 + drift.x * now, map_size.x), fposmod(k * 113.0 + drift.y * now, map_size.y)) + ORIGIN
+		if battle.weather in ["rain", "wind"]:
+			var tail := (at - drift * 0.04).clamp(ORIGIN, ORIGIN + map_size)
+			draw_line(tail, at, Color(col.lightened(0.3), 0.45), 1.5)
+		else:
+			draw_circle(at, 2.5, Color(col.lightened(0.3), 0.7))
 
 
 func _draw_captain() -> void:
@@ -855,6 +903,21 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 			draw_circle(nc, unit * 0.15, Color("#ffc9dc"))
 			draw_line(nc - Vector2(4, 0), nc + Vector2(4, 0), Color("#c2185b"), 2.5)
 			draw_line(nc - Vector2(0, 4), nc + Vector2(0, 4), Color("#c2185b"), 2.5)
+		"fan":
+			var fan := c + Vector2(unit * 0.42, -unit * 0.3)
+			for k in 3:
+				draw_arc(fan + Vector2(-5, 5), 4.0 + k * 4.0, -PI / 2, 0, 8, Color.WHITE, 2.0)
+		"waxworks":
+			var wx := c + Vector2(unit * 0.42, -unit * 0.3)
+			draw_rect(Rect2(wx - Vector2(6, 5), Vector2(12, 10)), COL_WAX_BALL)
+			draw_rect(Rect2(wx - Vector2(6, 5), Vector2(12, 10)), Color(0, 0, 0, 0.7), false, 1.5)
+	if h.mastery >= 0:
+		# A gold star, on the left or right by which mastery it is
+		var star := c + Vector2(unit * (-0.42 if h.mastery == 0 else 0.42), unit * 0.34)
+		var tips := PackedVector2Array()
+		for k in 10:
+			tips.append(star + Vector2.from_angle(TAU * k / 10.0 - PI / 2) * (7.0 if k % 2 == 0 else 3.2))
+		draw_colored_polygon(tips, COL_GOD)
 	if h.god != "":
 		var top := c + Vector2(0, -unit * 0.36)
 		draw_colored_polygon(PackedVector2Array([top + Vector2(-12, 4), top + Vector2(-13, -9), top + Vector2(-6, -2),
@@ -928,7 +991,7 @@ func _build_ui() -> void:
 	layer.add_child(lbl_preview)
 
 	var powers := GridContainer.new()
-	powers.columns = 2
+	powers.columns = 3
 	powers.position = Vector2(1176, 48)
 	powers.add_theme_constant_override("h_separation", 5)
 	powers.add_theme_constant_override("v_separation", 3)
@@ -939,7 +1002,7 @@ func _build_ui() -> void:
 		var b := _button("", _on_ability.bind(id))
 		b.toggle_mode = true
 		b.tooltip_text = data.abilities[id].desc
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", 11)
 		powers.add_child(b)
 		ability_buttons[id] = b
 
@@ -953,7 +1016,7 @@ func _build_ui() -> void:
 	bottom.position = Vector2(16, 690)
 	bottom.size = Vector2(1140, 36)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_theme_constant_override("separation", 10)
+	bottom.add_theme_constant_override("separation", 6)
 	layer.add_child(bottom)
 
 	for caste in data.castes:
@@ -966,6 +1029,11 @@ func _build_ui() -> void:
 	btn_build = build_buttons["sting"]
 	btn_upgrade = _button("Upgrade", _on_upgrade)
 	bottom.add_child(btn_upgrade)
+	for k in 2:
+		var b := _button("", _on_master.bind(k))
+		b.add_theme_color_override("font_color", COL_GOD)
+		master_buttons.append(b)
+		bottom.add_child(b)
 	btn_aim = _button("Aim", _on_aim)
 	btn_aim.toggle_mode = true
 	btn_aim.tooltip_text = "Click the map to choose where this Mortar shells (A)"
@@ -1268,6 +1336,8 @@ func _refresh_ui() -> void:
 		"wave":
 			lbl_phase.text = "Wave %d: %d still to spawn, %d on the path%s" % [
 				battle.wave, battle.spawn_queue.size(), battle.enemies.size(), "   (PAUSED)" if paused else ""]
+			if battle.weather != "":
+				lbl_phase.text += "      " + battle.weather_types[battle.weather].name
 		"lost":
 			lbl_phase.text = "The hive was overrun on wave %d%s. Press R to restart." % [battle.wave,
 				", after holding the whole stage" if battle.endless else ""]
@@ -1340,6 +1410,9 @@ func _describe_wave(n: int) -> String:
 ## What the next wave brings for the first time, one wave early.
 func _describe_new(n: int) -> String:
 	var lines := []
+	var sky: String = battle.weather_for(n)
+	if sky != "":
+		lines.append("FORECAST: %s: %s" % [battle.weather_types[sky].name, battle.weather_types[sky].desc])
 	if n == battle.second_from:
 		lines.append("NEW: a second trail opens, and insects split up between the two")
 	for t in battle.new_types_in(n):
@@ -1365,6 +1438,8 @@ func _refresh_selection() -> void:
 	btn_upgrade.visible = false
 	btn_sell.visible = false
 	btn_aim.visible = false
+	for b in master_buttons:
+		b.visible = false
 	opt_target.visible = false
 	honey_panel.visible = i >= 0 and battle.hives.has(i)
 	colony_panel.visible = not honey_panel.visible
@@ -1399,7 +1474,7 @@ func _refresh_selection() -> void:
 		var costs := []
 		for caste in battle.castes:
 			costs.append("%s %d" % [battle.castes[caste].name, battle.hive_cost(caste)])
-		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R abilities, right-click or F send the Captain, M sound, H help." % ", ".join(costs)
+		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R D abilities, right-click or F send the Captain, M sound, H help." % ", ".join(costs)
 		return
 	var cover: float = battle.tree_coverage[i]
 	if not battle.hives.has(i) and not battle.is_tree_ready(i):
@@ -1432,6 +1507,16 @@ func _refresh_selection() -> void:
 	if h.cells.size() < Honeycomb.FULL_CELLS:
 		lbl_selection.text += " At level %d its honeycomb grows to %d cells." % [
 			int(data.balance.honeycomb.full_comb_level), Honeycomb.FULL_CELLS]
+	var choices: Array = battle.mastery_choices(i)
+	for k in choices.size():
+		master_buttons[k].visible = true
+		master_buttons[k].text = "%s (%d)" % [choices[k].name, battle.mastery_cost()]
+		master_buttons[k].tooltip_text = choices[k].desc
+		master_buttons[k].disabled = not battle.can_master(i, k)
+	if not choices.is_empty():
+		lbl_selection.text += " MASTERY: pick one for good. %s: %s. %s: %s." % [choices[0].name, choices[0].desc, choices[1].name, choices[1].desc]
+	elif h.mastery < 0:
+		lbl_selection.text += " At level %d it can pick a mastery." % int(data.balance.hive.mastery_level)
 	btn_upgrade.visible = true
 	btn_sell.visible = true
 	btn_aim.visible = battle.is_aimed(i)
@@ -1506,7 +1591,7 @@ func _on_start() -> void:
 		paused = false
 		wave_combos.clear()
 		wave_leaks.clear()
-		_log("wave_start", {"wax": battle.wax, "hives": _hive_summary()})
+		_log("wave_start", {"wax": battle.wax, "weather": battle.weather, "hives": _hive_summary()})
 
 
 func _on_plant() -> void:
@@ -1566,7 +1651,10 @@ func _on_build(caste: String = "sting") -> void:
 		_sfx("build")
 	else:
 		_sfx("no")
-		_say("This sapling is still growing" if not battle.is_tree_ready(selected_tree) else "Not enough wax")
+		if not battle.is_caste_open(caste):
+			_say("You can only have %d of these" % int(battle.castes[caste].limit))
+		else:
+			_say("This sapling is still growing" if not battle.is_tree_ready(selected_tree) else "Not enough wax")
 
 
 func _on_upgrade() -> void:
@@ -1578,6 +1666,15 @@ func _on_upgrade() -> void:
 	else:
 		_sfx("no")
 		_say("Can't upgrade")
+
+
+func _on_master(k: int) -> void:
+	if battle.master(selected_tree, k):
+		var h: Dictionary = battle.hives[selected_tree]
+		_log("mastery", {"tree": selected_tree, "caste": h.caste, "mastery": battle.masteries[h.caste][k].name})
+		_sfx("crown")
+	else:
+		_sfx("no")
 
 
 func _on_aim() -> void:
@@ -1756,7 +1853,7 @@ func _hive_summary() -> Array:
 	var out := []
 	for i in battle.hives:
 		var h: Dictionary = battle.hives[i]
-		out.append({"tree": i, "caste": h.caste, "level": h.level, "cells": h.cells.duplicate(),
+		out.append({"tree": i, "caste": h.caste, "level": h.level, "mastery": h.mastery, "cells": h.cells.duplicate(),
 			"specials": h.infusions.map(func(inf): return inf.special), "combos": _combos_on(i)})
 	return out
 

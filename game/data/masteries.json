@@ -1,0 +1,51 @@
+{
+  "_note": "Masteries: at balance.json hive.mastery_level a hive picks one of two, for good, for hive.mastery_cost wax. `mult` multiplies numbers of its caste and `set` replaces or adds them (castes.json).",
+  "sting": [
+    { "name": "Twin stingers", "desc": "each sting also hits a second insect nearby for 60%", "set": { "chain": 1, "chain_radius": 1.6, "chain_falloff": 0.6 } },
+    { "name": "Long flight", "desc": "25% more reach and 30% more damage", "mult": { "range": 1.25, "damage_mult": 1.3 } }
+  ],
+  "bomb": [
+    { "name": "Big wax", "desc": "a wider burst that hits 3 more insects", "mult": { "splash_radius": 1.3 }, "set": { "splash_max": 7 } },
+    { "name": "Concussive wax", "desc": "every 3 seconds a bomb also stops the insects it hits for 0.8 seconds", "set": { "concuss": 0.8, "concuss_every": 3.0 } }
+  ],
+  "scout": [
+    { "name": "Coup sting", "desc": "finishes off insects left under 20% health, except bosses", "set": { "execute": 0.2 } },
+    { "name": "Watchtower", "desc": "reveals hidden insects 50% farther out and reloads 25% faster", "mult": { "reveal_radius": 1.5, "rate_mult": 1.25 } }
+  ],
+  "mortar": [
+    { "name": "Wide shells", "desc": "a 25% wider blast that hits 2 more insects", "mult": { "blast_radius": 1.25 }, "set": { "splash_max": 9 } },
+    { "name": "Short fuse", "desc": "shells land twice as fast and reload 20% faster", "mult": { "rate_mult": 1.2, "flight_seconds": 0.5 } }
+  ],
+  "swarm": [
+    { "name": "Needle stings", "desc": "stings ignore armor", "set": { "ignores_armor": true } },
+    { "name": "Frenzy", "desc": "attacks 25% faster", "mult": { "rate_mult": 1.25 } }
+  ],
+  "burst": [
+    { "name": "Long spines", "desc": "reaches 20% farther", "mult": { "range": 1.2 } },
+    { "name": "More spines", "desc": "stings up to 8 insects at once", "set": { "ring_max": 8 } }
+  ],
+  "lance": [
+    { "name": "Clean through", "desc": "passes through 2 more insects", "set": { "pierce": 5 } },
+    { "name": "Heavy lance", "desc": "30% more damage", "mult": { "damage_mult": 1.3 } }
+  ],
+  "static": [
+    { "name": "Long arcs", "desc": "jumps to 2 more insects, 20% farther apart", "mult": { "chain_radius": 1.2 }, "set": { "chain": 6 } },
+    { "name": "Strong arcs", "desc": "barely weakens as it jumps", "set": { "chain_falloff": 0.95 } }
+  ],
+  "focus": [
+    { "name": "Deep focus", "desc": "builds up to 7 times the damage", "set": { "ramp_max": 7.0 } },
+    { "name": "Quick study", "desc": "keeps half its build-up when it changes target", "set": { "ramp_keep": 0.5 } }
+  ],
+  "nurse": [
+    { "name": "Royal care", "desc": "nearby hives attack 55% faster instead of 40%", "set": { "boost_rate": 1.55 } },
+    { "name": "Pollen kitchen", "desc": "workers of nearby hives bring 50% more pollen", "set": { "boost_forage": 1.5 } }
+  ],
+  "fan": [
+    { "name": "Gale", "desc": "every 3 seconds a gust also pushes the insects it hits back", "set": { "push": 0.6, "push_every": 3.0 } },
+    { "name": "Broad wings", "desc": "a wider cone that hits 3 more insects", "set": { "cone_degrees": 130.0, "cone_max": 9 } }
+  ],
+  "waxworks": [
+    { "name": "Fine wax", "desc": "40% more wax each wave", "mult": { "wax_base": 1.4, "wax_per_level": 1.4 } },
+    { "name": "Royal pantry", "desc": "also gives 1 life each wave, up to 10 in a game", "set": { "pantry": 1, "pantry_max": 10 } }
+  ]
+}

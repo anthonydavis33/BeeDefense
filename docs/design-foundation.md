@@ -173,7 +173,7 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 
 **Player abilities:** free, unlocked by wave, with cooldowns that only run during waves. Caltrops (wave 2) hit the next 12 ground enemies to cross them, Smoke (wave 5) turns up to 15 enemies around for 2.5 s, and Swarm Strike (wave 8) deals 60 damage to up to 12 enemies.
 
-**Colony upgrades:** the late-game use for wax. Every level costs more than the last. In the simulator they take a plain honey build from wave 20 to 25, but don't push the strongest builds past 30.
+**Colony upgrades:** the late-game use for wax. Every level costs more than the last. In the simulator they take a plain honey build from wave 20 to 25, and the strongest build from 30 to 34.
 
 | Upgrade | Per level | Levels | First price |
 | --- | --- | --- | --- |
@@ -227,6 +227,45 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 **Save and resume:** the game saves at the start of each wave, and between waves when it closes. The Colony panel then offers Continue. A loss deletes the save, and so does starting a wave in a new game. Saves from another version are ignored, because the numbers may have changed.
 
 **Sound:** placeholder effects made in code, with no audio files. Each has a minimum gap so a crowded wave doesn't become a roar.
+
+**Hive masteries:** at level 3 a hive can pick one of two masteries for 200 wax. The choice is for good, so two hives of the same type can end up doing different jobs. A gold star marks a hive that has one.
+
+| Hive | First | Second |
+| --- | --- | --- |
+| Sting | **Twin stingers:** each sting also hits a second insect nearby for 60% | **Long flight:** 25% more reach and 30% more damage |
+| Bomb | **Big wax:** a wider burst that hits 3 more insects | **Concussive wax:** every 3 seconds a bomb also stops the insects it hits for 0.8 seconds |
+| Scout | **Coup sting:** finishes off insects left under 20% health, except bosses | **Watchtower:** reveals hidden insects 50% farther out and reloads 25% faster |
+| Mortar | **Wide shells:** a 25% wider blast that hits 2 more insects | **Short fuse:** shells land twice as fast and reload 20% faster |
+| Swarm | **Needle stings:** stings ignore armor | **Frenzy:** attacks 25% faster |
+| Burst | **Long spines:** reaches 20% farther | **More spines:** stings up to 8 insects at once |
+| Lance | **Clean through:** passes through 2 more insects | **Heavy lance:** 30% more damage |
+| Static | **Long arcs:** jumps to 2 more insects, 20% farther apart | **Strong arcs:** barely weakens as it jumps |
+| Focus | **Deep focus:** builds up to 7 times the damage | **Quick study:** keeps half its build-up when it changes target |
+| Nurse | **Royal care:** nearby hives attack 55% faster instead of 40% | **Pollen kitchen:** workers of nearby hives bring 50% more pollen |
+| Fanning | **Gale:** every 3 seconds a gust also pushes the insects it hits back | **Broad wings:** a wider cone that hits 3 more insects |
+| Waxworks | **Fine wax:** 40% more wax each wave | **Royal pantry:** also gives 1 life each wave, up to 10 in a game |
+
+In the simulator, masteries take a two-color honey build from wave 20 to about 25. The strongest builds gain one wave at most (35 with everything).
+
+**Weather:** from wave 3, a little under half of the waves bring weather that lasts for that wave. The forecast shows it one wave ahead. Each kind helps and hurts, so it changes plans more than it changes difficulty. Every fifth wave stays clear, because spikes and bosses are hard enough to plan for.
+
+| Weather | Effect |
+| --- | --- |
+| Rain | Insects are 10% slower, but workers bring 40% less pollen and red honey burns 30% weaker |
+| Heatwave | Red honey burns 40% hotter and poison is 20% stronger, but insects are 8% faster |
+| Strong wind | Flyers are 30% slower, but workers bring 25% less pollen |
+| Cold snap | Insects are 8% slower and slows and freezes last 40% longer, but hives attack 10% slower |
+| Fog | Insects are 12% slower, but hives reach 12% less far |
+| Full bloom | Workers bring 50% more pollen, but insects are 5% faster |
+
+**Two more hive types (Fanning and Waxworks):**
+
+| Hive | What it does | Best against |
+| --- | --- | --- |
+| Fanning | Hits up to 6 insects in a short cone and blows flyers down for 1.2 seconds | Flyers, because honey and pools then reach them |
+| Waxworks | Makes 25 wax a wave, plus 12 per level. Its own sting is weak, and you can have 2 | Nothing: it trades an early hive for wax later |
+
+**Lure (fifth ability, key D, from wave 14):** pulls up to 15 walking insects to one spot and holds them there for 4 seconds, bunched up for bombs and pools. Bosses and flyers ignore it.
 
 **Maps:** players pick one before the first wave.
 
@@ -291,5 +330,8 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 - [x] What should wax buy late in a stage? *Built: colony upgrades. Playtests should check that they feel worth buying.*
 - [ ] Does the Captain add fun, or is it one more thing to watch? Should it have its own upgrades?
 - [ ] Are some royal gifts always picked, or never?
+- [ ] Do both masteries of each hive type get picked? If one always wins, the choice isn't real.
+- [ ] Do players change anything for the weather, or just read past it?
+- [ ] Should some insects spoil honeycomb cells (the Wax Moth idea), or would that feel unfair?
 - [ ] How long is one stage: 20, 30 or 40 waves?
 - [ ] Which platform comes first, PC or mobile?

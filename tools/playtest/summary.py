@@ -67,6 +67,9 @@ def report(game):
           f"; Mortars re-aimed: {len(of('aim'))}; help opened: {len(of('help_open'))}")
     gods = ", ".join(f"{g['god']} (wave {int(g['wave'])})" for g in of("god")) or "none"
     print(f"  Abilities used: {counts(Counter(e['ability'] for e in of('ability')))}; Bee Gods: {gods}")
+    masteries = ", ".join(f"{m['mastery']} ({m['caste']})" for m in of("mastery")) or "none"
+    weather = Counter(w["weather"] for w in of("wave_start") if w.get("weather"))
+    print(f"  Masteries: {masteries}; weather: {counts(weather)}")
     print(f"  Colony upgrades: {counts(Counter(e['upgrade'] for e in of('colony')))}")
     picked = ", ".join(f"{g['gift']} (over {', '.join(o for o in g['offered'] if o != g['gift'])})" for g in of("gift"))
     print(f"  Gifts: {picked or 'none'}; Captain sent {len(of('captain'))} times")

@@ -119,5 +119,31 @@
     "boost_rate": 1.4,
     "air": true,
     "targeting": "first"
+  },
+  "fan": {
+    "name": "Fanning",
+    "desc": "Beats its wings to hit up to 6 insects in a short cone. Flyers it hits are blown down for a moment, so honey and pools reach them.",
+    "cost_mult": 1.4,
+    "range": 3.0,
+    "damage_mult": 1.2,
+    "rate_mult": 0.5,
+    "cone_degrees": 70.0,
+    "cone_max": 6,
+    "grounds": 1.2,
+    "air": true,
+    "targeting": "first"
+  },
+  "waxworks": {
+    "name": "Waxworks",
+    "desc": "Makes wax each time you clear a wave, more at higher levels. Its own sting is weak. You can have 2.",
+    "cost_mult": 1.2,
+    "range": 3.0,
+    "damage_mult": 0.5,
+    "rate_mult": 0.5,
+    "wax_base": 25,
+    "wax_per_level": 12,
+    "limit": 2,
+    "air": true,
+    "targeting": "first"
   }
 }

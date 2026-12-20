@@ -29,6 +29,8 @@ Note the wave when each of these first happens:
 | Finds the Colony panel and buys an upgrade | | |
 | Moves the Captain during a wave | | |
 | Says why they picked a gift | | |
+| Picks a hive's mastery, and why that one | | |
+| Reads the weather forecast, and whether they change anything for it | | |
 | After a win, chooses to keep going (endless) | | |
 | Meets the Honey Badger (wave 10) and stealth wasps (wave 12), and how they respond | | |
 | Grows a hive to 19 cells, and what they do with the space | | |
@@ -59,7 +61,7 @@ Collect each tester's `playtest_logs` folder, then run:
 python tools/playtest/summary.py path/to/playtest_logs
 ```
 
-Games carried on from a save are marked as resumed, and games where nothing was built are left out. For each game it lists how far they got, filled cells they changed, combos, specials, hive types, and what got through on each wave.
+Games carried on from a save are marked as resumed, and games where nothing was built are left out. For each game it lists how far they got, filled cells they changed, combos, specials, hive types, masteries, the weather they had, and what got through on each wave.
 
 | Question | Good sign | If not |
 | --- | --- | --- |

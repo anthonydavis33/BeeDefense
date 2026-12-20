@@ -19,7 +19,8 @@ func _initialize() -> void:
 			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps",
 			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
 			"_test_captain", "_test_gifts", "_test_difficulty",
-			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds"]:
+			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
+			"_test_masteries", "_test_mastery_effects", "_test_weather", "_test_fan_and_waxworks", "_test_lure"]:
 		call(test)
 	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -39,6 +40,7 @@ func _battle(wave: int = 19, map: String = "meadow"):
 	for k in b.essence:
 		b.essence[k] = 100000
 	b.wave = wave
+	b.weather_types = {}  # clear skies; _test_weather sets its own
 	b.send_captain(Vector2(0.1, 12.9))  # out of the way
 	b.start_wave()
 	b.spawn_queue.clear()
@@ -650,3 +652,167 @@ func _test_sounds() -> void:
 			jump = maxf(jump, absf(samples[k]))
 		_check("sound %s is audible and doesn't clip (%.2f)" % [id, peak], peak > 0.05 and peak < 1.0)
 		_check("sound %s starts and ends silent" % id, jump < 0.01)
+
+
+## A hive of `caste` on tree 0 that has picked mastery k.
+func _mastered(b, caste: String, k: int) -> Dictionary:
+	var h := _hive(b, 0, caste, [])
+	while h.level < int(b.cfg.hive.mastery_level):
+		b.upgrade(0)
+	b.master(0, k)
+	return h
+
+
+## A spot on the path near tree 0.
+func _near(b) -> float:
+	return b.path.nearest(b.trees[0]).dist
+
+
+func _test_masteries() -> void:
+	var b = _battle()
+	for caste in b.castes:
+		_check("%s has two masteries" % caste, b.masteries.get(caste, []).size() == 2)
+		for m in b.masteries[caste]:
+			for key in m.get("mult", {}):
+				_check("%s %s multiplies a number it has" % [caste, key], b.castes[caste].has(key))
+		for k in 2:
+			b = _battle()
+			_check("%s takes mastery %d" % [caste, k], _mastered(b, caste, k).mastery == k)
+			_add(b, "beetle", _near(b))
+			_run(b, 2.0)  # every mastery runs without errors
+			_check("%s describes it" % caste, b.masteries[caste][k].name in b.describe_attack(0))
+	b = _battle()
+	_hive(b, 0, "sting", [])
+	_check("too early to master", not b.master(0, 0))
+	for k in int(b.cfg.hive.mastery_level):
+		b.upgrade(0)
+	var wax: int = b.wax
+	var spent: int = b.hives[0].spent
+	var reach: float = b.hive_range(0)
+	_check("mastering costs wax", b.master(0, 1) and b.wax == wax - b.mastery_cost() and b.hives[0].spent == spent + b.mastery_cost())
+	_check("Long flight reaches farther", is_equal_approx(b.hive_range(0), reach * 1.25))
+	_check("it's for good", not b.master(0, 0))
+	_hive(b, 1, "sting", [])
+	_check("other hives keep their numbers", is_equal_approx(b.hive_range(1), reach))
+
+
+func _test_mastery_effects() -> void:
+	var b = _battle()
+	_mastered(b, "scout", 0)
+	var e := _add(b, "beetle", _near(b))
+	e.hp = e.max_hp * 0.15 + b.hive_damage(0)
+	var boss := _add(b, "badger", _near(b))
+	b._sting(0, e, b.hive_damage(0))
+	_check("Coup sting finishes weak insects", e.hp <= 0.0)
+	boss.hp = boss.max_hp * 0.1 + 1.0
+	b._sting(0, boss, 1.0)
+	_check("but not bosses", boss.hp > 0.0)
+
+	b = _battle()
+	_mastered(b, "swarm", 0)
+	e = _add(b, "beetle", _near(b), ["armored"])
+	b._sting(0, e, 4.0)
+	_check("Needle stings ignore armor", is_equal_approx(e.hp, e.max_hp - 4.0))
+
+	b = _battle()
+	_mastered(b, "bomb", 1)
+	e = _add(b, "beetle", _near(b))
+	_run(b, 0.1)
+	_check("Concussive wax stops insects", e.root_t > 0.0)
+
+	b = _battle()
+	_mastered(b, "focus", 1)
+	var one := _add(b, "beetle", _near(b))
+	var two := _add(b, "beetle", _near(b))
+	for k in 60:
+		b._ramp_up(0, one)
+	b._ramp_up(0, two)
+	_check("Quick study keeps half the build-up", b.hives[0].focus_n == 8)
+
+	b = _battle()
+	_hive(b, 1, "sting", [])
+	_mastered(b, "nurse", 1)
+	b.trees[1] = b.trees[0]
+	_check("Pollen kitchen boosts foraging", is_equal_approx(b.nurse_boost(1, "boost_forage"), 1.5) and b.nurse_boost(1) > 1.0)
+
+
+func _test_weather() -> void:
+	var b = Battle.new(GameData.load_all())
+	var seen := {}
+	for n in range(1, 400):
+		var w: String = b.weather_for(n)
+		_check("no weather on wave %d" % n, w == "" or (n >= int(b.cfg.weather.from_wave) and n % int(b.cfg.weather.never_on) != 0))
+		_check("the forecast holds", w == b.weather_for(n))
+		seen[w] = true
+	_check("every kind of weather comes", seen.size() == b.weather_types.size() + 1)
+	var stats := ["forage", "burn", "poison", "cold", "range", "rate", "speed", "flyer_speed"]
+	for id in b.weather_types:
+		for key in b.weather_types[id].effects:
+			_check("%s changes something real: %s" % [id, key], key in stats)
+	b = _battle()
+	b.weather_types = GameData.load_all().weather
+	var walker := _add(b, "wasp", 2.0)
+	var flyer := _add(b, "moth", 2.0, ["flying"])
+	_run(b, 1.0)
+	var walked: float = walker.dist
+	var flown: float = flyer.dist
+	b.weather = "wind"
+	_run(b, 1.0)
+	_check("wind leaves walkers alone", is_equal_approx(walker.dist - walked, walked - 2.0))
+	_check("wind slows flyers", is_equal_approx(flyer.dist - flown, (flown - 2.0) * 0.7))
+	b.weather = "rain"
+	_check("rain weakens burns and foraging", is_equal_approx(b.colony_mult("burn"), 0.7) and is_equal_approx(b.colony_mult("forage"), 0.6))
+	b.enemies.clear()
+	_run(b, 0.1)
+	_check("weather ends with the wave", b.state == "won" and b.weather == "")
+
+
+func _test_fan_and_waxworks() -> void:
+	var b = _battle(18)
+	_hive(b, 0, "fan", [R])
+	var at := _near(b)
+	var flyer := _add(b, "moth", at + 0.1, ["flying"])
+	var crowd := []
+	for k in 10:
+		crowd.append(_add(b, "beetle", at))
+	b.step(DT)
+	_check("the fan blows flyers down and burns them", flyer.grounded_t > 0.0 and flyer.burn_t > 0.0)
+	_check("it has a cap", crowd.filter(func(e): return e.hp < e.max_hp).size() == 5)
+
+	b = _battle(18)
+	_check("two Waxworks at most", b.build_hive(0, "waxworks") and b.build_hive(1, "waxworks") and not b.build_hive(2, "waxworks"))
+	b.upgrade(0)
+	_check("levels raise the income", b.wax_income(0) > b.wax_income(1))
+	while b.hives[0].level < 3:
+		b.upgrade(0)
+	b.master(0, 1)
+	var wax: int = b.wax
+	var lives: int = b.lives
+	b.step(DT)
+	_check("the wave pays out", b.wax == wax + Battle.WaveBuilder.wave_bonus(b.cfg.waves, b.wave) + b.wax_income(0) + b.wax_income(1))
+	_check("the pantry gives a life", b.lives == lives + 1)
+	b.pantry_lives = 10
+	b.state = "build"
+	b.start_wave()
+	b.spawn_queue.clear()
+	b.step(DT)
+	_check("but only so many", b.lives == lives + 1)
+
+
+func _test_lure() -> void:
+	var b = _battle()
+	var ahead := _add(b, "beetle", 11.5)
+	var behind := _add(b, "beetle", 8.5)
+	var boss := _add(b, "badger", 10.0)
+	var flyer := _add(b, "moth", 10.0, ["flying"])
+	_check("a Lure goes on the path", not b.use_ability("lure", Vector2(0.1, 0.1)) and b.use_ability("lure", b.path.position_at(10.0)))
+	_run(b, 3.9)
+	_check("it gathers walkers", absf(ahead.dist - 10.0) < 0.01 and absf(behind.dist - 10.0) < 0.01)
+	_check("bosses and flyers walk on", boss.dist > 10.5 and flyer.dist > 10.5)
+	_run(b, 1.0)
+	_check("then lets go", ahead.dist > 10.0 and b.lures.is_empty())
+	b = _battle()
+	for k in 30:
+		_add(b, "wasp", 10.0)
+	b.use_ability("lure", b.path.position_at(10.0))
+	_check("it has a cap", b.lures[0].ids.size() == 15)
