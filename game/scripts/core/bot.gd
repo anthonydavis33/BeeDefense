@@ -60,6 +60,8 @@ static func allowed_hives(b) -> int:
 	var sim: Dictionary = b.cfg.sim
 	var next: int = b.wave + 1
 	var allowed := int(sim.bot_start_hives) + floori(float(next - 1) / float(sim.bot_extra_hive_every))
+	if int(b.cfg.rules.max_hives) > 0:
+		allowed = mini(allowed, int(b.cfg.rules.max_hives))
 	return mini(allowed, b.trees.size())
 
 
@@ -111,6 +113,8 @@ static func act(b, strategy: String = "plain") -> void:
 				b.master(i, k)
 	while true:
 		var caste := next_caste(b, parts)
+		if not b.is_caste_open(caste):  # a challenge rules it out
+			caste = "sting"
 		var free := worst_free_tree(b) if caste == "scout" else best_free_tree(b)
 		if b.hives.size() < allowed_hives(b) and free >= 0:
 			if not b.build_hive(free, caste):

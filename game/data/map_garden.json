@@ -1,0 +1,66 @@
+{
+  "name": "Garden",
+  "_note": "The path crosses itself at (8, 6), so trees around the crossing cover it twice. Nothing reaches insects inside the tunnels, given as [from, to] distances along the path.",
+  "budget_mult": 1.0,
+  "unit_px": 40,
+  "size": [28, 13],
+  "path": [[0, 6], [16, 6], [16, 2], [8, 2], [8, 11], [21, 11], [21, 5], [27, 5]],
+  "tunnels": [[21.5, 26.5], [41, 46]],
+  "_waves_note": "Keys here replace the same keys in balance.json waves.",
+  "waves": {
+    "growth": 1.25,
+    "bosses": [
+      { "wave": 10, "repeat": 20, "type": "hedgehog" },
+      { "wave": 20, "repeat": 20, "type": "hornet_queen", "traits": ["flying"] }
+    ],
+    "mix": [
+      { "from_wave": 1,  "shares": { "wasp": 1.0 } },
+      { "from_wave": 4,  "shares": { "wasp": 0.6, "beetle": 0.4 } },
+      { "from_wave": 7,  "shares": { "wasp": 0.45, "beetle": 0.35, "moth": 0.2 } },
+      { "from_wave": 8,  "shares": { "wasp": 0.4, "beetle": 0.28, "moth": 0.18, "centipede": 0.14 } },
+      { "from_wave": 11, "shares": { "wasp": 0.35, "beetle": 0.24, "moth": 0.15, "centipede": 0.13, "jewel": 0.13 } },
+      { "from_wave": 12, "shares": { "wasp": 0.32, "beetle": 0.2, "moth": 0.14, "centipede": 0.11, "jewel": 0.12, "shellback": 0.11 } },
+      { "from_wave": 13, "shares": { "wasp": 0.29, "beetle": 0.17, "moth": 0.13, "centipede": 0.1, "jewel": 0.11, "shellback": 0.1, "mantis": 0.1 } },
+      { "from_wave": 14, "shares": { "wasp": 0.26, "beetle": 0.15, "moth": 0.13, "centipede": 0.1, "jewel": 0.1, "shellback": 0.08, "mantis": 0.1, "bullant": 0.08 } },
+      { "from_wave": 15, "shares": { "wasp": 0.24, "beetle": 0.14, "moth": 0.12, "centipede": 0.09, "jewel": 0.1, "shellback": 0.08, "mantis": 0.09, "bullant": 0.07, "cricket": 0.07 } },
+      { "from_wave": 16, "shares": { "wasp": 0.22, "beetle": 0.13, "moth": 0.09, "centipede": 0.09, "jewel": 0.09, "shellback": 0.08, "mantis": 0.09, "bullant": 0.07, "cricket": 0.07, "dragonfly": 0.07 } }
+    ]
+  },
+  "trees": [
+    [10.0, 4.0],
+    [6.0, 4.0],
+    [6.2, 8.3],
+    [13.2, 8.6],
+    [18.6, 8.3],
+    [18.5, 3.8],
+    [23.2, 7.4],
+    [24.0, 3.2]
+  ],
+  "saplings": [
+    [12.8, 3.9, 6],
+    [10.0, 8.2, 10],
+    [23.4, 10.0, 14]
+  ],
+  "flowers": [
+    [3.2, 4.2, "red"],
+    [11.5, 0.9, "red"],
+    [15.2, 8.4, "red"],
+    [22.4, 3.6, "red"],
+    [25.2, 9.0, "red"],
+    [4.4, 1.5, "purple"],
+    [11.6, 7.3, "purple"],
+    [19.2, 1.4, "purple"],
+    [26.2, 7.0, "purple"],
+    [4.5, 11.4, "purple"],
+    [1.2, 8.0, "green"],
+    [14.2, 4.4, "green"],
+    [19.2, 6.4, "green"],
+    [22.6, 1.6, "green"],
+    [10.4, 12.2, "green"],
+    [6.0, 0.9, "blue"],
+    [4.6, 9.6, "blue"],
+    [17.6, 9.4, "blue"],
+    [18.0, 5.2, "blue"],
+    [25.8, 3.2, "blue"]
+  ]
+}

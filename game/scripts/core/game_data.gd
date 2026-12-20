@@ -4,7 +4,7 @@ extends RefCounted
 const DATA_DIR := "res://data/"
 
 
-const MAPS := {"meadow": "map.json", "orchard": "map_orchard.json", "pond": "map_pond.json"}
+const MAPS := {"meadow": "map.json", "orchard": "map_orchard.json", "pond": "map_pond.json", "garden": "map_garden.json"}
 
 
 static func load_json(path: String) -> Variant:
@@ -20,7 +20,8 @@ static func load_json(path: String) -> Variant:
 
 ## Returns a fresh copy each call, so callers may change values (e.g. simulator overrides).
 ## `map` is a key of MAPS, `difficulty` one of difficulty.json.
-static func load_all(map: String = "meadow", difficulty: String = "normal") -> Dictionary:
+## `challenge` is one of challenges.json, or "".
+static func load_all(map: String = "meadow", difficulty: String = "normal", challenge: String = "") -> Dictionary:
 	var data := {
 		"balance": load_json(DATA_DIR + "balance.json"),
 		"enemies": load_json(DATA_DIR + "enemies.json"),
@@ -38,6 +39,7 @@ static func load_all(map: String = "meadow", difficulty: String = "normal") -> D
 		"gifts": load_json(DATA_DIR + "gifts.json"),
 		"captain": load_json(DATA_DIR + "captain.json"),
 		"difficulty": load_json(DATA_DIR + "difficulty.json"),
+		"challenges": load_json(DATA_DIR + "challenges.json"),
 	}
 	data.enemies = _without_notes(data.enemies)
 	# A map may replace parts of the wave setup, such as its creature mix
@@ -46,10 +48,26 @@ static func load_all(map: String = "meadow", difficulty: String = "normal") -> D
 	data.masteries = _without_notes(data.masteries)
 	data.weather = _without_notes(data.weather)
 	data.difficulty = _without_notes(data.difficulty)
+	data.challenges = _without_notes(data.challenges)
 	var level: Dictionary = data.difficulty[difficulty]
 	data.balance.waves.budget_base *= float(level.budget_mult)
 	data.balance.start.lives = int(level.lives)
+	if challenge != "":
+		var twist: Dictionary = data.challenges[challenge]
+		for path in twist.get("set", {}):
+			_change(data, path, func(_old): return twist.set[path])
+		for path in twist.get("mult", {}):
+			_change(data, path, func(old): return old * float(twist.mult[path]))
 	return data
+
+
+## Replace the value at a dotted path, such as balance.rules.max_hives.
+static func _change(data: Dictionary, path: String, how: Callable) -> void:
+	var keys := path.split(".")
+	var node := data
+	for k in keys.slice(0, -1):
+		node = node[k]
+	node[keys[-1]] = how.call(node[keys[-1]])
 
 
 static func _without_notes(d: Dictionary) -> Dictionary:

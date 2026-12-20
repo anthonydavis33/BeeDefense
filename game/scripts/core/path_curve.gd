@@ -6,11 +6,13 @@ extends RefCounted
 
 var length := 0.0
 var merge := 0.0  ## distance where the second trail joins the first (0 with one trail)
+var tunnels: Array = []  ## [from, to] distances where nothing can reach an enemy
 var lanes: Array = []  ## per trail: {points, cum, start}
 
 
 ## `second` must be shorter than `pts` and end with the same stretch.
-func _init(pts: Array, second: Array = []) -> void:
+func _init(pts: Array, second: Array = [], under: Array = []) -> void:
+	tunnels = under
 	_add_lane(pts)
 	length = lanes[0].cum[-1]
 	if second.is_empty():
@@ -38,6 +40,13 @@ func _add_lane(pts: Array) -> void:
 ## The distance at which a trail begins.
 func start(lane: int) -> float:
 	return lanes[lane].start
+
+
+func in_tunnel(d: float) -> bool:
+	for t in tunnels:
+		if d >= t[0] and d <= t[1]:
+			return true
+	return false
 
 
 func position_at(d: float, lane: int = 0) -> Vector2:
@@ -78,13 +87,13 @@ func distance_to(p: Vector2) -> float:
 
 
 ## Length of trail (in units) within `radius` of `center`, by sampling. The shared stretch
-## counts once.
+## counts once, and tunnels don't count.
 func coverage(center: Vector2, radius: float, step: float = 0.05) -> float:
 	var covered := 0.0
 	for lane in lanes.size():
 		var d: float = start(lane) + step * 0.5
 		while d < (length if lane == 0 else merge):
-			if position_at(d, lane).distance_to(center) <= radius:
+			if position_at(d, lane).distance_to(center) <= radius and not in_tunnel(d):
 				covered += step
 			d += step
 	return covered

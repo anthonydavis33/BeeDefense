@@ -72,6 +72,9 @@ var essence: Dictionary = {}
 var wave := 0  ## last wave started
 var state := "build"  ## build | wave | lost | won
 var endless := false  ## simulator keeps going past stage_waves
+var dealt: Dictionary = {}  ## damage done: tree index, "captain", "abilities" or "sold" -> total
+var killed: Dictionary = {}  ## enemy type -> kills
+var leaked: Dictionary = {}  ## enemy type -> how many got through
 var first_leak_wave := 0
 var leaks_this_wave := 0
 var seen_types: Dictionary = {}
@@ -118,7 +121,7 @@ func _init(data: Dictionary) -> void:
 	weather_types = data.get("weather", {})
 	weather_seed = int(data.get("seed", 1))
 	rng.seed = weather_seed
-	path = PathCurve.new(data.map.path, data.map.get("path2", []))
+	path = PathCurve.new(data.map.path, data.map.get("path2", []), data.map.get("tunnels", []))
 	second_from = int(data.map.get("second_from", 0))
 	for w in data.map.get("water", []):
 		water.append({"pos": Vector2(w[0], w[1]), "r": float(w[2])})
@@ -246,8 +249,21 @@ func can_master(i: int, k: int) -> bool:
 	return is_active() and k >= 0 and k < mastery_choices(i).size() and wax >= mastery_cost()
 
 
-## Is there room for another hive of this caste? Only a few castes have a limit.
+## Damage hive i has done and its share of everyone's, 0 to 1.
+func damage_share(i: int) -> Array:
+	var total := 0.0
+	for v in dealt.values():
+		total += v
+	return [dealt.get(i, 0.0), dealt.get(i, 0.0) / maxf(1.0, total)]
+
+
+## Is there room for another hive of this caste? Only a few castes have a limit, but a
+## challenge may add its own.
 func is_caste_open(caste: String) -> bool:
+	if int(cfg.rules.max_hives) > 0 and hives.size() >= int(cfg.rules.max_hives):
+		return false
+	if not cfg.rules.castes.is_empty() and not caste in cfg.rules.castes:
+		return false
 	if not castes[caste].has("limit"):
 		return true
 	return hives.values().filter(func(h): return h.caste == caste).size() < int(castes[caste].limit)
@@ -431,12 +447,17 @@ func ability_problem(id: String, p: Vector2) -> String:
 	if not is_active():
 		return "Not now"
 	var a: Dictionary = abilities[id]
+	if not bool(cfg.rules.abilities):
+		return "This challenge has no abilities"
 	if not is_ability_unlocked(id):
 		return "%s unlocks on wave %d" % [a.name, int(a.unlock_wave)]
 	if ability_cd[id] > 0.0:
 		return "%s is ready in %d s of wave time" % [a.name, ceili(ability_cd[id])]
-	if a.kind in ["trap", "guard", "lure"] and path.distance_to(p) > 0.6:
-		return "Drop it on the path"
+	if a.kind in ["trap", "guard", "lure"]:
+		if path.distance_to(p) > 0.6:
+			return "Drop it on the path"
+		if path.in_tunnel(path.nearest(p).dist):
+			return "It can't go inside a tunnel"
 	if not a.kind in ["trap", "guard"] and state != "wave":
 		return "Use it during a wave"
 	return ""
@@ -712,6 +733,9 @@ func sell(i: int) -> bool:
 	if not is_active() or not hives.has(i):
 		return false
 	wax += sell_value(i)
+	if dealt.has(i):
+		dealt["sold"] = dealt.get("sold", 0.0) + dealt[i]
+		dealt.erase(i)
 	hives.erase(i)
 	_crown_gods()
 	return true
@@ -851,12 +875,16 @@ func take_gift(id: String) -> bool:
 
 ## Send the Captain to p. Between waves it gets there at once.
 func send_captain(p: Vector2) -> bool:
-	if not is_active() or not Rect2(Vector2.ZERO, map_size).has_point(p):
+	if not has_captain() or not is_active() or not Rect2(Vector2.ZERO, map_size).has_point(p):
 		return false
 	captain["goal"] = p
 	if state == "build":
 		captain["pos"] = p
 	return true
+
+
+func has_captain() -> bool:
+	return bool(cfg.rules.captain)
 
 
 func captain_damage() -> float:
@@ -871,6 +899,8 @@ func captain_xp_needed() -> float:
 
 
 func _captain(dt: float) -> void:
+	if not has_captain():
+		return
 	captain["pos"] = captain.pos.move_toward(captain.goal, float(captain_type.speed) * dt)
 	captain["cooldown"] = maxf(0.0, captain.cooldown - dt)
 	if captain.cooldown > 0.0:
@@ -879,7 +909,7 @@ func _captain(dt: float) -> void:
 	if target == null:
 		return
 	captain["cooldown"] = 1.0 / float(captain_type.rate)
-	Effects.deal(target, captain_damage(), true)
+	_hurt(target, captain_damage(), true, "captain")
 	events.append({"kind": "captain", "from": captain.pos, "to": target.pos})
 	_remove_dead()
 
@@ -917,7 +947,7 @@ func use_ability(id: String, p: Vector2) -> bool:
 				Effects.turn(e, float(a.duration))
 		"strike":
 			for e in _within(p, float(a.radius), int(a.max_hit)):
-				Effects.deal(e, float(a.damage), false)
+				_hurt(e, float(a.damage), false, "abilities")
 			_remove_dead()
 	events.append({"kind": "ability", "ability": id, "pos": p, "radius": float(a.get("radius", 0.4))})
 	return true
@@ -981,7 +1011,7 @@ func start_wave() -> bool:
 ## Everything that changes during a game and still matters between waves.
 const SAVED := ["wax", "lives", "essence", "wave", "state", "endless", "first_leak_wave", "hives", "planted",
 	"infusions_made", "ability_cd", "colony", "gifts", "offer", "captain", "traps", "guards", "seen_types",
-	"seen_traits", "weather_seed", "pantry_lives", "_next_id", "_next_zone"]
+	"seen_traits", "weather_seed", "pantry_lives", "dealt", "killed", "leaked", "_next_id", "_next_zone"]
 
 
 ## A copy of the game as plain data, or {} in the middle of a wave.
@@ -1029,7 +1059,7 @@ func step(dt: float) -> void:
 	for id in ability_cd:
 		ability_cd[id] = maxf(0.0, ability_cd[id] - dt)
 	for e in enemies:
-		Effects.tick(e, dt, slow_cap)
+		Effects.tick(e, dt, slow_cap, dealt)
 	_behave(dt)
 
 	var alive: Array = []
@@ -1048,15 +1078,15 @@ func step(dt: float) -> void:
 			if g.stamina > 0.0 and e.dist <= g.dist and to >= g.dist and path.shared(g.dist, g.lane, e.lane) and Effects.reaches(e, false):
 				to = g.dist
 				g["stamina"] -= float(enemy_types[e.type].lives) * dt
-		e["dist"] = to
+		_place(e, to)
 		if e.dist >= path.length:
 			lives -= int(enemy_types[e.type].lives)
 			leaks_this_wave += 1
+			leaked[e.type] = leaked.get(e.type, 0) + 1
 			if first_leak_wave == 0:
 				first_leak_wave = wave
 			events.append({"kind": "leak", "type": e.type, "hidden": Effects.is_hidden(e)})
 		else:
-			e["pos"] = path.position_at(e.dist, e.lane)
 			alive.append(e)
 	enemies = alive
 	guards = guards.filter(func(g): return g.stamina > 0.0)
@@ -1148,11 +1178,25 @@ func step(dt: float) -> void:
 			_offer_gifts()
 
 
+## Damage with a name on it, so the player can see what each hive has done. `by` is a tree
+## index, "captain" or "abilities".
+func _hurt(e: Dictionary, amount: float, is_sting: bool, by: Variant) -> void:
+	dealt[by] = dealt.get(by, 0.0) + Effects.deal(e, amount, is_sting)
+
+
+## Put an enemy at a distance along its trail.
+func _place(e: Dictionary, dist: float) -> void:
+	e["dist"] = maxf(path.start(e.lane), dist)
+	e["pos"] = path.position_at(e.dist, e.lane)
+	e["tunnel"] = path.in_tunnel(e.dist)
+
+
 ## One hive's sting landing. Some masteries ignore armor or finish off weak insects.
 func _sting(i: int, e: Dictionary, amount: float) -> void:
 	var caste := caste_of(i)
-	Effects.deal(e, amount, not caste.get("ignores_armor", false))
-	if caste.has("execute") and not enemy_types[e.type].get("boss", false) and e.hp <= e.max_hp * float(caste.execute):
+	_hurt(e, amount, not caste.get("ignores_armor", false), i)
+	if caste.has("execute") and not enemy_types[e.type].get("boss", false) and e.hp > 0.0 and e.hp <= e.max_hp * float(caste.execute):
+		dealt[i] += e.hp
 		e["hp"] = 0.0
 
 
@@ -1174,8 +1218,7 @@ func _fan(i: int, target: Dictionary) -> void:
 	if caste.has("push") and hives[i].combo_cd.get("push", 0.0) <= 0.0:
 		hives[i].combo_cd["push"] = float(caste.push_every)
 		for e in hit:
-			e["dist"] = maxf(path.start(e.lane), e.dist - float(caste.push) * e.cc)
-			e["pos"] = path.position_at(e.dist, e.lane)
+			_place(e, e.dist - float(caste.push) * e.cc)
 
 
 ## Splash around `center`: up to splash_max ground enemies (other than `skip`) take
@@ -1301,17 +1344,17 @@ func _gods(dt: float) -> void:
 		h["god_cd"] = float(g.cooldown)
 		for e in hit:
 			if g.has("burn_dps"):
-				Effects.burn(e, float(g.burn_dps), float(g.duration), true)
+				Effects.burn(e, float(g.burn_dps), float(g.duration), true, i)
 			if g.has("slow"):
 				Effects.slow(e, "god", float(g.slow), float(g.duration), true)
 			if g.has("hex"):
 				Effects.hex(e, float(g.hex), float(g.duration))
 			if g.has("rot_stacks"):
 				for k in int(g.rot_stacks):
-					Effects.rot(e, float(g.rot_dps), int(g.rot_stacks), float(g.duration), 1.0, true)
+					Effects.rot(e, float(g.rot_dps), int(g.rot_stacks), float(g.duration), 1.0, true, i)
 			if g.has("freeze"):
 				Effects.freeze(e, float(g.freeze), 3.0)
-			Effects.deal(e, float(g.damage), false)
+			_hurt(e, float(g.damage), false, i)
 		events.append({"kind": "god", "god": h.god, "from": trees[i], "at": hit.map(func(e): return e.pos)})
 
 
@@ -1335,6 +1378,14 @@ func _behave(dt: float) -> void:
 						and other.pos.distance_to(e.pos) <= float(et.heals.radius):
 					other["hp"] = minf(other.max_hp, other.hp + float(et.heals.per_second) * dt)
 					left -= 1
+			continue
+		if et.has("rallies"):
+			if e.unhurt_t < float(et.rallies.seconds):
+				var left := int(et.rallies.max_hit)
+				for other in enemies:
+					if left > 0 and not is_same(other, e) and other.type != e.type and other.pos.distance_to(e.pos) <= float(et.rallies.radius):
+						Effects.hasten(other, float(et.rallies.haste), dt * 2.0)
+						left -= 1
 			continue
 		if et.has("slimes"):
 			if e.burn_t <= 0.0:
@@ -1362,6 +1413,9 @@ func _behave(dt: float) -> void:
 			if prey >= 0:
 				_stun_hive(prey, et.raids, e.pos)
 				e["act_cd"] = float(et.raids.every)
+		elif et.has("curls"):
+			e["curl_t"] = float(et.curls.seconds)
+			e["act_cd"] = float(et.curls.every)
 		elif et.has("charges"):
 			if e.slow <= 0.0 and e.turn_t <= 0.0:
 				Effects.hasten(e, float(et.charges.haste), float(et.charges.seconds))
@@ -1369,8 +1423,7 @@ func _behave(dt: float) -> void:
 		elif et.has("leaps"):
 			if e.slow <= 0.0 and e.turn_t <= 0.0:
 				var from: Vector2 = e.pos
-				e["dist"] += float(et.leaps.distance)
-				e["pos"] = path.position_at(e.dist, e.lane)
+				_place(e, e.dist + float(et.leaps.distance))
 				e["act_cd"] = float(et.leaps.every)
 				events.append({"kind": "leap", "from": from, "to": e.pos})
 		elif et.has("drops") and e.drops_left > 0:
@@ -1411,7 +1464,7 @@ func _spring_traps() -> void:
 			if t.charges <= 0:
 				break
 			if e.hp > 0.0 and absf(e.dist - t.dist) <= float(a.half_length) and path.shared(e.dist, e.lane, t.lane) and not t.hit.has(e.id) and Effects.reaches(e, false):
-				Effects.deal(e, float(a.damage), false)
+				_hurt(e, float(a.damage), false, "abilities")
 				t.hit[e.id] = true
 				t["charges"] -= 1
 	traps = traps.filter(func(t): return t.charges > 0)
@@ -1524,11 +1577,11 @@ func _zones(dt: float) -> void:
 			left -= 1
 			match str(s.effect):
 				"burn":
-					Effects.burn(e, float(s.dps), tick * 2.0, air)
+					Effects.burn(e, float(s.dps), tick * 2.0, air, z.hive)
 				"slow":
 					Effects.slow(e, "zone%d" % z.id, float(s.slow), tick * 1.5, air)
 				"poison":
-					Effects.poison(e, float(s.dps_per_stack), int(s.max_stacks), float(s.duration), air)
+					Effects.poison(e, float(s.dps_per_stack), int(s.max_stacks), float(s.duration), air, z.hive)
 				"chill":
 					Effects.chill(e, int(s.stacks), float(s.freeze), float(s.immune), air)
 	zones = kept
@@ -1546,10 +1599,11 @@ func _remove_dead() -> void:
 	for e in dead:
 		var et: Dictionary = enemy_types[e.type]
 		wax += roundi(float(et.wax) * colony_mult("kill_wax"))
-		if e.pos.distance_to(captain.pos) <= float(captain_type.xp_radius):
+		if has_captain() and e.pos.distance_to(captain.pos) <= float(captain_type.xp_radius):
 			_train_captain(float(et.cost))
 		if et.essence != "":
 			essence[et.essence] += int(et.get("essence_count", 1))
+		killed[e.type] = killed.get(e.type, 0) + 1
 		events.append({"kind": "kill", "type": e.type, "pos": e.pos})
 		if e.poison_spread and e.poison_stacks > 0:
 			var n = _nearest_enemy(e.pos, float(e.poison_spread_radius), e)
@@ -1557,6 +1611,7 @@ func _remove_dead() -> void:
 				n["poison_stacks"] = maxi(n.poison_stacks, e.poison_stacks)
 				n["poison_dps"] = maxf(n.poison_dps, e.poison_dps)
 				n["poison_t"] = maxf(n.poison_t, e.poison_t)
+				n["poison_by"] = e.poison_by
 				n["poison_spread"] = true
 				n["poison_spread_radius"] = e.poison_spread_radius
 		# A Bombardier goes off when it dies, unless it's frozen
@@ -1597,11 +1652,11 @@ func _apply_honey(i: int, target: Dictionary) -> void:
 	var special: bool = hz.tier >= 3
 	match ht.effect:
 		"burn":
-			Effects.burn(target, e.dps, e.duration, air)
+			Effects.burn(target, e.dps, e.duration, air, i)
 			if special:
 				var n = _nearest_enemy(target.pos, float(ht.spread_radius), target)
 				if n != null:
-					Effects.burn(n, e.dps, e.duration, air)
+					Effects.burn(n, e.dps, e.duration, air, i)
 		"slow":
 			Effects.slow(target, "hive%d" % i, e.slow, e.duration, air)
 			if special:
@@ -1609,7 +1664,7 @@ func _apply_honey(i: int, target: Dictionary) -> void:
 					if not is_same(other, target) and other.pos.distance_to(target.pos) <= float(ht.splash_radius):
 						Effects.slow(other, "hive%d" % i, e.slow, e.duration, air)
 		"poison":
-			if Effects.poison(target, e.dps, int(ht.max_stacks), e.duration, air) and special:
+			if Effects.poison(target, e.dps, int(ht.max_stacks), e.duration, air, i) and special:
 				target["poison_spread"] = true
 				target["poison_spread_radius"] = float(ht.spread_radius)
 		"freeze":
@@ -1642,12 +1697,11 @@ func _apply_combos(i: int, target: Dictionary) -> void:
 					applied = Effects.ground(e, float(c.duration)) or applied
 				"blast":
 					if not Effects.is_under(e):
-						Effects.deal(e, float(c.damage), false)
+						_hurt(e, float(c.damage), false, i)
 						applied = true
 				"push":
 					if not Effects.is_under(e):
-						e["dist"] = maxf(path.start(e.lane), e.dist - float(c.distance) * e.cc)
-						e["pos"] = path.position_at(e.dist, e.lane)
+						_place(e, e.dist - float(c.distance) * e.cc)
 						applied = true
 				"crack":
 					applied = Effects.crack(e, float(c.duration)) or applied
@@ -1668,22 +1722,22 @@ func _apply_specials(i: int, target: Dictionary) -> void:
 			"shatter":
 				Effects.chill(target, int(s.stacks), float(s.freeze), float(s.immune), air)
 				if target.freeze_t > 0.0:
-					Effects.deal(target, hive_damage(i) * float(s.bonus), true)
+					_hurt(target, hive_damage(i) * float(s.bonus), true, i)
 			"burn":
-				Effects.burn(target, float(s.dps), float(s.duration), air)
+				Effects.burn(target, float(s.dps), float(s.duration), air, i)
 			"chain_burn":
-				Effects.burn(target, float(s.dps), float(s.duration), air)
+				Effects.burn(target, float(s.dps), float(s.duration), air, i)
 				var hit: Array = [target]
 				for j in int(s.jumps):
 					var n = _nearest_enemy_excluding(target.pos, float(s.jump_radius), hit)
 					if n == null:
 						break
-					Effects.burn(n, float(s.dps), float(s.duration), air)
+					Effects.burn(n, float(s.dps), float(s.duration), air, i)
 					hit.append(n)
 			"hex":
 				Effects.hex(target, float(s.bonus), float(s.duration))
 			"rot":
-				Effects.rot(target, float(s.dps_per_stack), int(s.max_stacks), float(s.duration), float(s.armor_per_stack), air)
+				Effects.rot(target, float(s.dps_per_stack), int(s.max_stacks), float(s.duration), float(s.armor_per_stack), air, i)
 			"pool", "drift":
 				if inf.cooldown <= 0.0:
 					inf["cooldown"] = float(s.cooldown)
@@ -1691,6 +1745,7 @@ func _apply_specials(i: int, target: Dictionary) -> void:
 					zones.append({
 						"id": _next_zone,
 						"special": inf.special,
+						"hive": i,
 						"data": s,
 						"dist": target.dist,
 						"lane": target.lane,
@@ -1738,6 +1793,8 @@ func _spawn(entry: Dictionary, dist: float = 0.0, lane: int = 0) -> void:
 	var armor := 0.0
 	var status: Dictionary = Effects.new_status()
 	var health := float(et.health) * float(entry.get("hp_mult", 1.0))
+	if not et.get("boss", false):
+		health *= float(cfg.rules.enemy_health)
 	for tr in entry.traits:
 		var td: Dictionary = trait_types.get(tr, {})
 		armor += float(td.get("armor", 0.0))
@@ -1763,13 +1820,17 @@ func _spawn(entry: Dictionary, dist: float = 0.0, lane: int = 0) -> void:
 		"pos": path.position_at(dist, lane),
 	}
 	status["cc"] = float(et.get("cc", 1.0))
+	status["tunnel"] = path.in_tunnel(dist)
+	status["frenzy"] = float(et.get("frenzy", 0.0))
+	status["adapts"] = bool(et.get("adapts", false))
+	status["curl_block"] = float(et.curls.block) if et.has("curls") else 0.0
 	if et.has("shield"):
 		status["shield"] = float(et.shield.health)
 		status["shield_max"] = float(et.shield.health)
 		status["shield_rate"] = float(et.shield.per_second)
 		status["shield_delay"] = float(et.shield.delay)
 	e.merge(status)
-	for key in ["heals", "raids", "leaps", "drops", "slimes", "charges", "drains", "webs"]:
+	for key in ["heals", "raids", "leaps", "drops", "slimes", "charges", "drains", "webs", "rallies", "curls"]:
 		if et.has(key):
 			e["act_cd"] = float(et[key].get("first", et[key].get("every", 0.0)))
 			e["drops_left"] = int(et[key].get("count", 0))
@@ -1781,7 +1842,7 @@ func _pick_target(origin: Vector2, mode: String, r: float, air: bool = true, see
 	var best_score := -INF
 	for e in enemies:
 		var d: float = origin.distance_to(e.pos)
-		if d > r or (Effects.is_airborne(e) and not air) or (Effects.is_hidden(e) and not sees_stealth):
+		if d > r or e.tunnel or (Effects.is_airborne(e) and not air) or (Effects.is_hidden(e) and not sees_stealth):
 			continue
 		var score: float
 		match mode:

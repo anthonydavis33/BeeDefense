@@ -224,6 +224,31 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | Spider | Webs a hive, halving its attack speed for 5 seconds. The hive is then safe for 4 | Red honey in the center burns webs off; kill it from far away |
 | Bullfrog (boss, wave 10) | Leaps 3 units ahead every 5 seconds, in place of the Honey Badger | Any slow or hold stops the leaps |
 
+**Garden creatures:** Centipedes, Jewel Beetles and Bull Ants replace the Meadow's Herder Ants, Cicadas, Grasshoppers and Hornet Raiders.
+
+| Creature | What it does | Counters |
+| --- | --- | --- |
+| Centipede | Runs faster the more it's hurt, up to 2.2 times as fast | Any slow or hold; one big burst of damage |
+| Jewel Beetle | Shrugs off the last honey color that touched it until a different color does | Two or more colors; plain stings |
+| Bull Ant | While it's being hurt, insects near it run 50% faster | Snare or freeze it; kill it quickly |
+| Hedgehog (boss, wave 10) | Curls up for 3 seconds at a time, when stings do a tenth of their damage. It doesn't move while curled | Burn, poison, pools, abilities |
+
+**Challenges:** optional rule twists, picked before the first wave. Each one won on a map and difficulty earns a star there.
+
+| Challenge | Rule |
+| --- | --- |
+| Small colony | You can only have 4 hives. |
+| Old ways | Only Sting hives, and waves grow faster. |
+| On their own | No Captain, no abilities and no royal gifts, and waves grow faster. |
+| Lean flowers | Workers bring a quarter of the usual pollen, and waves grow faster. |
+| Stormy season | Weather on every wave, and waves grow faster. |
+| Giants | Insects have twice the health, but there are 20% fewer. Bosses stay the same. |
+| Clouds | Insects have half the health, but there are twice as many. Bosses stay the same. |
+
+In the simulator, a two-color build with essence falls on about wave 23–25 in these, against 29 without, and most of the strongest builds still win.
+
+**Damage tracking:** selecting a hive shows how much damage it has done and its share of the total. When a game ends, a summary lists who did the damage and what got through.
+
 **Save and resume:** the game saves at the start of each wave, and between waves when it closes. The Colony panel then offers Continue. A loss deletes the save, and so does starting a wave in a new game. Saves from another version are ignored, because the numbers may have changed.
 
 **Sound:** placeholder effects made in code, with no audio files. Each has a minimum gap so a crowded wave doesn't become a roar.
@@ -274,6 +299,7 @@ In the simulator, masteries take a two-color honey build from wave 20 to about 2
 | Meadow | 40 units, one S-bend | The original |
 | Orchard | 56 units, spiraling inward | Middle trees cover two or three stretches of path, but most flowers grow around the outside. It has its own creatures, and its waves grow 23% each instead of 18% |
 | Pond | Two trails of 47–48 units that join after about 19 | The second trail opens on wave 6 and takes half of each wave. Trees near the joining point cover both. Nothing can be planted on water. It has its own creatures, and its waves grow 21% each |
+| Garden | 62 units that cross over themselves | Trees by the crossing cover it twice. Two tunnels hide insects completely: no hive, pool or ability reaches them inside. It has its own creatures, and its waves grow 25% each |
 
 **What tuning showed:** fused pools never lost until each pool was capped at 15 enemies per tick, the same lesson as Bomb splash. Hornet Raiders needed a cap too, because a crowd of them could keep one hive stopped forever.
 
@@ -331,6 +357,7 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 - [ ] Does the Captain add fun, or is it one more thing to watch? Should it have its own upgrades?
 - [ ] Are some royal gifts always picked, or never?
 - [ ] Do both masteries of each hive type get picked? If one always wins, the choice isn't real.
+- [ ] Is pollen too plentiful? In the simulator, cutting it to a quarter barely changed how far builds get.
 - [ ] Do players change anything for the weather, or just read past it?
 - [ ] Should some insects spoil honeycomb cells (the Wax Moth idea), or would that feel unfair?
 - [ ] How long is one stage: 20, 30 or 40 waves?

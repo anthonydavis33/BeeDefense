@@ -73,6 +73,13 @@ var map_buttons: Dictionary = {}
 var map_id := "meadow"
 var difficulty := "normal"
 var difficulty_buttons: Dictionary = {}
+var challenge := ""  ## a key of challenges.json, or ""
+var opt_challenge: OptionButton
+var lbl_challenge: Label
+## How the game went, shown when it ends; Close or Esc hides it
+var summary_panel: PanelContainer
+var lbl_summary: RichTextLabel
+var btn_again: Button
 ## Royal gift choice: covers the map until one is picked
 var gift_panel: PanelContainer
 var gift_buttons: Array[Button] = []
@@ -143,7 +150,8 @@ func _ready() -> void:
 
 ## Starts a fresh game, or carries on from a saved battle.
 func _new_battle(from: Dictionary = {}) -> void:
-	var fresh := GameData.load_all(map_id, difficulty)
+	var fresh := GameData.load_all(map_id, difficulty, challenge)
+	summary_panel.visible = false
 	fresh["seed"] = 1 if tool_run else randi()
 	battle = Battle.new(fresh)
 	if not from.is_empty():
@@ -160,7 +168,7 @@ func _new_battle(from: Dictionary = {}) -> void:
 	wave_combos.clear()
 	wave_leaks.clear()
 	end_logged = false
-	_log("game_start", {"map": map_id, "difficulty": difficulty, "lives": battle.lives, "wax": battle.wax,
+	_log("game_start", {"map": map_id, "difficulty": difficulty, "challenge": challenge, "lives": battle.lives, "wax": battle.wax,
 		"resumed": battle.wave})
 
 
@@ -232,7 +240,8 @@ func _process(delta: float) -> void:
 			_log_wave_end()
 			_delete_save()
 			_sfx("lost")
-		_log("game_end", {"result": battle.state})
+		_log("game_end", {"result": battle.state, "damage": _damage_list()})
+		_show_summary()
 
 	for f in flashes:
 		f["t"] -= delta
@@ -334,7 +343,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_A:
 				_on_aim()
 			KEY_F:
-				sending = not sending and battle.is_active()
+				sending = not sending and battle.is_active() and battle.has_captain()
 				planting = false
 				aiming = false
 				casting = ""
@@ -345,6 +354,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_M:
 				_on_sound()
 			KEY_ESCAPE:
+				summary_panel.visible = false
 				selected_tree = -1
 				planting = false
 				aiming = false
@@ -386,6 +396,8 @@ func _draw() -> void:
 		draw_polyline(pts, COL_PATH_EDGE if open else COL_GRASS.darkened(0.2), unit * 0.9)
 		draw_polyline(pts, COL_PATH if open else COL_GRASS.lerp(COL_PATH, 0.35), unit * 0.75)
 		_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter" if open else "opens on wave %d" % battle.second_from, Color.WHITE)
+	for t in battle.path.tunnels:
+		_draw_tunnel(t[0], t[1])
 	draw_circle(pts[pts.size() - 1], unit * 0.5, Color("#7a4a1e"))
 	_draw_label(pts[pts.size() - 1] + Vector2(-unit * 0.6, -unit * 0.6), "queen", Color.WHITE)
 
@@ -482,8 +494,8 @@ func _draw() -> void:
 		var et: Dictionary = battle.enemy_types[e.type]
 		var p := _to_px(e.pos + _lane_offset(e))
 		var r := float(et.radius) * unit
-		if Effects.is_hidden(e):
-			continue  # drawn last, on top of the crowd
+		if e.tunnel or Effects.is_hidden(e):
+			continue  # in a tunnel, or drawn last, on top of the crowd
 		if Effects.is_airborne(e):
 			# Shadow on the ground, wings, and the body lifted above it
 			draw_circle(p + Vector2(3, 6), r * 0.8, Color(0, 0, 0, 0.25))
@@ -491,6 +503,10 @@ func _draw() -> void:
 			wing.a = 0.8
 			draw_circle(p + Vector2(-r * 0.9, -2), r * 0.6, wing)
 			draw_circle(p + Vector2(r * 0.9, -2), r * 0.6, wing)
+		if e.curl_t > 0.0:
+			for k in 16:  # a ball of spikes
+				var spike := Vector2.from_angle(TAU * k / 16.0)
+				draw_line(p + spike * r * 0.8, p + spike * r * 1.45, Color("#4a3826"), 3.0)
 		draw_circle(p, r, Color(et.color).lerp(STATUS_COLORS.freeze, 0.75 if e.freeze_t > 0.0 else 0.0))
 		_draw_creature_mark(e, et, p, r)
 		if et.has("hatches"):
@@ -532,7 +548,7 @@ func _draw() -> void:
 
 	# Hidden stealth enemies: a pale see-through body and a broken outline, with no health bar
 	for e in battle.enemies:
-		if Effects.is_hidden(e):
+		if not e.tunnel and Effects.is_hidden(e):
 			var p := _to_px(e.pos + _lane_offset(e))
 			var r := float(battle.enemy_types[e.type].radius) * unit
 			if Effects.is_under(e):
@@ -671,7 +687,26 @@ func _draw_weather(map_size: Vector2) -> void:
 			draw_circle(at, 2.5, Color(col.lightened(0.3), 0.7))
 
 
+## A hollow log lying over the path.
+func _draw_tunnel(from: float, to: float) -> void:
+	var log_pts := PackedVector2Array()
+	var d := from
+	while d < to:
+		log_pts.append(_to_px(battle.path.position_at(d)))
+		d += 0.25
+	log_pts.append(_to_px(battle.path.position_at(to)))
+	draw_polyline(log_pts, COL_TRUNK.darkened(0.35), unit * 1.1)
+	draw_polyline(log_pts, COL_TRUNK, unit * 0.95)
+	var side := (log_pts[-1] - log_pts[0]).normalized().orthogonal() * unit
+	for k in [-0.25, 0.05, 0.3]:
+		draw_line(log_pts[0] + side * k, log_pts[-1] + side * k, COL_TRUNK.darkened(0.2), 1.5)
+	for mouth in [log_pts[0], log_pts[-1]]:
+		draw_line(mouth - side * 0.42, mouth + side * 0.42, Color("#1e140c"), 8.0)
+
+
 func _draw_captain() -> void:
+	if not battle.has_captain():
+		return
 	var cap: Dictionary = battle.captain
 	var c := _to_px(cap.pos)
 	var r := float(battle.captain_type.range) * unit
@@ -714,6 +749,22 @@ func _draw_creature_mark(e: Dictionary, et: Dictionary, p: Vector2, r: float) ->
 		draw_circle(p, r * 0.3, Color.WHITE)
 	elif et.has("drains"):
 		draw_line(p, p + Vector2(0, r * 1.9), Color("#ff5a6f"), 2.0)
+	elif et.has("frenzy"):
+		for k in [-0.5, 0.0, 0.5]:  # legs, and redder the more it's hurt
+			draw_line(p + Vector2(-r * 1.3, r * k), p + Vector2(r * 1.3, r * k), Color(et.color).darkened(0.4), 2.0)
+		draw_circle(p, r * 0.6, Color("#ffe066").lerp(Color("#ff2a1a"), 1.0 - clampf(e.hp / e.max_hp, 0.0, 1.0)))
+	elif et.has("adapts"):
+		var shine := Color.WHITE
+		for id in battle.honey_types:
+			if battle.honey_types[id].effect == e.resist:
+				shine = Color(battle.honey_types[id].color)  # the color it now shrugs off
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 0.7), p + Vector2(r * 0.55, 0),
+			p + Vector2(0, r * 0.7), p + Vector2(-r * 0.55, 0)]), shine)
+	elif et.has("rallies"):
+		if e.unhurt_t < float(et.rallies.seconds):
+			draw_arc(p, float(et.rallies.radius) * unit, 0, TAU, 32, Color(1, 0.35, 0.2, 0.5), 2.0)
+		for side in [-1, 1]:
+			draw_line(p + Vector2(side * r * 0.3, -r * 0.8), p + Vector2(side * r * 0.7, -r * 1.5), Color(et.color).darkened(0.4), 2.5)
 	elif et.has("charges"):
 		var ahead: Vector2 = _heading(e)
 		draw_line(p + ahead * r * 0.6, p + ahead * r * 1.6, Color("#e8dcc0"), 4.0)
@@ -847,7 +898,7 @@ func _draw_range(i: int) -> void:
 	while d < battle.path.length:
 		for lane in battle.path.lanes.size():
 			var p: Vector2 = battle.path.position_at(d, lane)
-			if (lane == 0 or d < battle.path.merge) and p.distance_to(battle.trees[i]) <= range_u:
+			if (lane == 0 or d < battle.path.merge) and not battle.path.in_tunnel(d) and p.distance_to(battle.trees[i]) <= range_u:
 				draw_circle(_to_px(p), 3.0, Color(1, 1, 0.5, 0.8))
 		d += 0.25
 
@@ -1050,6 +1101,7 @@ func _build_ui() -> void:
 	_build_honey_panel(layer)
 	_build_colony_panel(layer)
 	_build_gift_panel(layer)
+	_build_summary_panel(layer)
 	ui_layer = layer
 
 
@@ -1082,6 +1134,36 @@ func _build_gift_panel(layer: CanvasLayer) -> void:
 		row.add_child(b)
 
 
+func _build_summary_panel(layer: CanvasLayer) -> void:
+	summary_panel = PanelContainer.new()
+	summary_panel.position = Vector2(280, 130)
+	summary_panel.custom_minimum_size = Vector2(640, 0)
+	var solid := StyleBoxFlat.new()
+	solid.bg_color = Color("#2b2417")
+	solid.border_color = COL_GOD
+	solid.set_border_width_all(2)
+	solid.set_content_margin_all(14)
+	summary_panel.add_theme_stylebox_override("panel", solid)
+	summary_panel.visible = false
+	layer.add_child(summary_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	summary_panel.add_child(box)
+	lbl_summary = RichTextLabel.new()
+	lbl_summary.bbcode_enabled = true
+	lbl_summary.fit_content = true
+	lbl_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl_summary.add_theme_font_size_override("normal_font_size", 14)
+	lbl_summary.add_theme_font_size_override("bold_font_size", 14)
+	box.add_child(lbl_summary)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	btn_again = _button("New game", _new_battle)
+	row.add_child(btn_again)
+	row.add_child(_button("Close", func(): summary_panel.visible = false))
+
+
 func _build_colony_panel(layer: CanvasLayer) -> void:
 	colony_panel = PanelContainer.new()
 	colony_panel.position = Vector2(1176, 116)
@@ -1111,8 +1193,27 @@ func _build_colony_panel(layer: CanvasLayer) -> void:
 	for id in GameData.MAPS:
 		var b := _button(str(id).capitalize(), _on_map.bind(id))
 		b.toggle_mode = true
+		b.add_theme_font_size_override("font_size", 13)
 		map_buttons[id] = b
 		map_row.add_child(b)
+
+	var twist_row := HBoxContainer.new()
+	box.add_child(twist_row)
+	map_row.visibility_changed.connect(func(): twist_row.visible = map_row.visible)
+	var twist_lbl := _label(14)
+	twist_lbl.text = "Challenge:"
+	twist_row.add_child(twist_lbl)
+	opt_challenge = OptionButton.new()
+	opt_challenge.focus_mode = Control.FOCUS_NONE
+	opt_challenge.add_item("None")
+	for id in data.challenges:
+		opt_challenge.add_item(data.challenges[id].name)
+	opt_challenge.item_selected.connect(_on_challenge)
+	twist_row.add_child(opt_challenge)
+	lbl_challenge = _label(12)
+	lbl_challenge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_challenge.custom_minimum_size = Vector2(400, 0)
+	box.add_child(lbl_challenge)
 
 	btn_continue = _button("", _on_continue)
 	btn_continue.tooltip_text = "Starting a wave in a new game replaces this saved one"
@@ -1449,10 +1550,23 @@ func _refresh_selection() -> void:
 		map_buttons[id].set_pressed_no_signal(id == map_id)
 		map_buttons[id].text = str(id).capitalize() + (" (%d)" % int(records[_record_key(id)]) if records.has(_record_key(id)) else "")
 		map_buttons[id].tooltip_text = "Best wave held: %d" % int(records.get(_record_key(id), 0))
+	var twists: Array = data.challenges.keys()
+	if opt_challenge.selected != twists.find(challenge) + 1:
+		opt_challenge.select(twists.find(challenge) + 1)
+	for k in twists.size():
+		# A star for each challenge won on this map and difficulty
+		var won: bool = int(records.get(_record_key(map_id, twists[k]), 0)) >= battle.stage_waves()
+		var label: String = data.challenges[twists[k]].name + (" ★" if won else "")
+		if opt_challenge.get_item_text(k + 1) != label:
+			opt_challenge.set_item_text(k + 1, label)
+	lbl_challenge.visible = challenge != ""
+	if challenge != "":
+		lbl_challenge.text = "%s: %s" % [data.challenges[challenge].name, data.challenges[challenge].desc]
 	btn_continue.visible = battle.wave == 0 and not saved.is_empty()
 	if btn_continue.visible:
-		btn_continue.text = "Continue: %s, %s, wave %d next" % [str(saved.map).capitalize(),
-			str(data.difficulty[saved.difficulty].name), int(saved.battle.wave) + 1]
+		btn_continue.text = "Continue: %s, %s%s, wave %d next" % [str(saved.map).capitalize(),
+			str(data.difficulty[saved.difficulty].name),
+			", " + str(data.challenges[saved.challenge].name) if saved.challenge != "" else "", int(saved.battle.wave) + 1]
 	btn_sound.visible = sound != null
 	if sound != null:
 		btn_sound.text = "Sound: " + sound.level_name()
@@ -1462,6 +1576,8 @@ func _refresh_selection() -> void:
 	lbl_gifts.text = "Captain: level %d, %.0f damage, range %.1f%s. Right-click the map to send it somewhere." % [
 		cap.level + 1, battle.captain_damage(), float(battle.captain_type.range),
 		", next level %d%%" % floori(100.0 * cap.xp / battle.captain_xp_needed()) if battle.captain_xp_needed() < INF else ", top level"]
+	if not battle.has_captain():
+		lbl_gifts.text = "No Captain in this challenge."
 	if not battle.gifts.is_empty():
 		lbl_gifts.text += "\nGifts: " + ", ".join(battle.gifts.map(func(id): return battle.gift_types[id].name))
 	for id in colony_buttons:
@@ -1498,6 +1614,9 @@ func _refresh_selection() -> void:
 		next_rate = " (next level: %.2f/s)" % (battle.hive_rate(i) * float(data.balance.hive.level_rate_mult))
 	lbl_selection.text = "Hive level %d/%d: %.2f stings/s%s, %.1f damage each, %.1f DPS, range %.1f, covers %.1f units of path." % [
 		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(i), cover]
+	var done: Array = battle.damage_share(i)
+	if done[0] > 0.0:
+		lbl_selection.text += " Damage so far: %s, %d%% of all." % [_big_number(done[0]), roundi(done[1] * 100)]
 	if h.stun_t > 0.0:
 		lbl_selection.text += " STOPPED for %.1f s." % h.stun_t
 	elif battle.web_mult(i) < 1.0:
@@ -1578,10 +1697,16 @@ func _on_difficulty(id: String) -> void:
 		_new_battle()
 
 
+func _on_challenge(k: int) -> void:
+	challenge = "" if k == 0 else data.challenges.keys()[k - 1]
+	_new_battle()
+
+
 func _on_start() -> void:
 	if not battle.offer.is_empty():
 		return
 	if battle.keep_going():
+		summary_panel.visible = false
 		end_logged = false
 		_log("endless")
 		return
@@ -1706,8 +1831,8 @@ func _load_records() -> void:
 			records = d
 
 
-func _record_key(map: String) -> String:
-	return map if difficulty == "normal" else map + "_" + difficulty
+func _record_key(map: String, twist: String = challenge) -> String:
+	return map + ("" if difficulty == "normal" else "_" + difficulty) + ("" if twist == "" else "+" + twist)
 
 
 func _save_record(wave: int) -> void:
@@ -1720,6 +1845,67 @@ func _save_record(wave: int) -> void:
 		f.store_string(JSON.stringify(records))
 
 
+# --- Summary -------------------------------------------------------------------
+
+## Who did how much damage, most first: [{name, damage}].
+func _damage_list() -> Array:
+	var out := []
+	for by in battle.dealt:
+		if battle.dealt[by] < 1.0:
+			continue
+		var who := str(by).capitalize()
+		if by is int and not battle.hives.has(by):
+			who = "A hive you sold"  # its poison was still working
+		elif by is int:
+			var h: Dictionary = battle.hives[by]
+			who = "%s hive, level %d" % [battle.castes[h.caste].name, h.level]
+		elif str(by) == "sold":
+			who = "Hives you sold"
+		out.append({"name": who, "damage": roundi(battle.dealt[by])})
+	out.sort_custom(func(a, b): return a.damage > b.damage)
+	return out
+
+
+func _big_number(x: float) -> String:
+	return "%d" % roundi(x) if x < 10000.0 else "%.1fk" % (x / 1000.0)
+
+
+func _show_summary() -> void:
+	if tool_run:
+		return
+	var won: bool = battle.state == "won"
+	var t := "[font_size=20][color=#f2b632]%s[/color][/font_size]\n" % (
+		"You held all %d waves!" % battle.stage_waves() if won else "The hive was overrun on wave %d" % battle.wave)
+	t += "%s, %s%s\n\n" % [map_id.capitalize(), data.difficulty[difficulty].name,
+		", %s%s" % [data.challenges[challenge].name, " ★" if won else ""] if challenge != "" else ""]
+	var list := _damage_list()
+	var total := 0.0
+	for d in list:
+		total += d.damage
+	t += "[b]Who did the damage[/b]\n"
+	for d in list.slice(0, 8):
+		var share: float = d.damage / maxf(1.0, total)
+		t += "[color=#f2b632]%s[/color] %s: %s (%d%%)\n" % ["█".repeat(maxi(1, roundi(share * 30))), d.name, _big_number(d.damage), roundi(share * 100)]
+	if list.size() > 8:
+		t += "and %d more\n" % (list.size() - 8)
+	var kills := 0
+	for n in battle.killed.values():
+		kills += n
+	t += "\n[b]Insects stopped:[/b] %d" % kills
+	t += "\n[b]Got through:[/b] %s" % _count_text(battle.leaked)
+	lbl_summary.text = t
+	summary_panel.visible = true
+
+
+func _count_text(counts: Dictionary) -> String:
+	var types := counts.keys()
+	types.sort_custom(func(a, b): return counts[a] > counts[b])
+	var parts := types.slice(0, 6).map(func(k): return "%d %s" % [counts[k], battle.enemy_types[k].name])
+	if types.size() > 6:
+		parts.append("%d other kinds" % (types.size() - 6))
+	return ", ".join(parts) if parts else "none"
+
+
 # --- Saved game ---------------------------------------------------------------
 
 func _save_game() -> void:
@@ -1728,7 +1914,7 @@ func _save_game() -> void:
 	var state: Dictionary = battle.save_state()
 	if state.is_empty():
 		return
-	saved = {"version": _version(), "map": map_id, "difficulty": difficulty, "battle": state}
+	saved = {"version": _version(), "map": map_id, "difficulty": difficulty, "challenge": challenge, "battle": state}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_var(saved)
@@ -1753,6 +1939,7 @@ func _delete_save() -> void:
 func _on_continue() -> void:
 	map_id = saved.map
 	difficulty = saved.difficulty
+	challenge = saved.challenge
 	data = GameData.load_all(map_id)
 	_new_battle(saved.battle)
 	_say("Welcome back")

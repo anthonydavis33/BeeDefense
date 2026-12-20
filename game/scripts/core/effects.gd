@@ -21,6 +21,9 @@ static func new_status() -> Dictionary:
 		"resist": "", "regen": 0.0, "cc": 1.0,
 		"shield": 0.0, "shield_max": 0.0, "shield_rate": 0.0, "shield_delay": 0.0, "unhurt_t": 0.0,
 		"burrows": false, "burrow_up": 0.0, "burrow_down": 0.0, "burrow_clock": 0.0, "surface_t": 0.0,
+		"tunnel": false, "frenzy": 0.0, "adapts": false,
+		"curl_t": 0.0, "curl_block": 0.0,
+		"burn_by": "", "poison_by": "", "rot_by": "",  # who to credit: a tree index, "captain" or "abilities"
 	}
 
 
@@ -34,9 +37,9 @@ static func reaches(e: Dictionary, air: bool) -> bool:
 
 
 ## Burrowing: underground part of the time. Nothing reaches it there, but pools on the path
-## and anything that reveals it force it up.
+## and anything that reveals it force it up. A tunnel on the map hides everyone in it.
 static func is_under(e: Dictionary) -> bool:
-	return e.burrows and e.burrow_clock >= e.burrow_up and e.surface_t <= 0.0 and e.reveal_t <= 0.0
+	return e.tunnel or e.burrows and e.burrow_clock >= e.burrow_up and e.surface_t <= 0.0 and e.reveal_t <= 0.0
 
 
 static func surface(e: Dictionary, duration: float) -> void:
@@ -79,9 +82,11 @@ static func is_held(e: Dictionary) -> bool:
 ## Fraction of normal speed this step: 0 while held, negative while smoke turns it around.
 ## `cc` is below 1 for bosses, which shrug off most crowd control.
 static func speed_factor(e: Dictionary) -> float:
-	if is_held(e):
+	if is_held(e) or e.curl_t > 0.0:
 		return 0.0
 	var f: float = 1.0 - e.slow * e.cc
+	if e.frenzy > 0.0:
+		f *= 1.0 + e.frenzy * (1.0 - clampf(e.hp / e.max_hp, 0.0, 1.0))
 	if e.haste_t > 0.0:
 		f *= 1.0 + e.haste
 	return -f if e.turn_t > 0.0 else f
@@ -91,6 +96,7 @@ static func speed_factor(e: Dictionary) -> float:
 static func chill(e: Dictionary, stacks: int, duration: float, immune: float, air: bool) -> bool:
 	if not reaches(e, air) or e.resist == "freeze" or e.freeze_t > 0.0 or e.thaw_t > 0.0:
 		return false
+	_adapt(e, "freeze")
 	e["chill"] += 1
 	e["chill_t"] = 4.0
 	if e.chill >= stacks:
@@ -115,6 +121,12 @@ static func crack(e: Dictionary, duration: float) -> bool:
 	return true
 
 
+## A Jewel Beetle shrugs off whichever honey touched it last, until another one does.
+static func _adapt(e: Dictionary, effect: String) -> void:
+	if e.adapts:
+		e["resist"] = effect
+
+
 ## Smoke: walks back the way it came.
 static func turn(e: Dictionary, duration: float) -> void:
 	e["turn_t"] = maxf(e.turn_t, duration * e.cc)
@@ -134,32 +146,39 @@ static func effective_armor(e: Dictionary) -> float:
 	return maxf(0.0, e.armor - stripped)
 
 
-## Applies damage (shield first) and returns what landed. Armor only reduces stings; burn and poison ignore it.
+## Applies damage (shield first) and returns what it took off, without overkill. Armor only reduces stings; burn and poison ignore it.
 ## Hex raises all damage taken.
 static func deal(e: Dictionary, amount: float, is_sting: bool) -> float:
 	if is_sting:
 		amount = maxf(1.0, amount - effective_armor(e))
+		if e.curl_t > 0.0:
+			amount *= 1.0 - e.curl_block
 	if e.vuln_t > 0.0:
 		amount *= 1.0 + e.vuln
 	e["unhurt_t"] = 0.0
 	var soaked := minf(e.shield, amount)
+	var left: float = maxf(0.0, e.hp)
 	e["shield"] -= soaked
 	e["hp"] -= amount - soaked
-	return amount
+	return soaked + minf(left, amount - soaked)
 
 
-static func burn(e: Dictionary, dps: float, duration: float, air: bool) -> bool:
+static func burn(e: Dictionary, dps: float, duration: float, air: bool, by: Variant = "") -> bool:
 	if not reaches(e, air) or e.resist == "burn":
 		return false
 	if e.burn_t <= 0.0 or dps >= e.burn_dps:
 		e["burn_dps"] = dps
+		e["burn_by"] = by
+	_adapt(e, "burn")
 	e["burn_t"] = maxf(e.burn_t, duration)
 	return true
 
 
-static func poison(e: Dictionary, dps_per_stack: float, max_stacks: int, duration: float, air: bool) -> bool:
+static func poison(e: Dictionary, dps_per_stack: float, max_stacks: int, duration: float, air: bool, by: Variant = "") -> bool:
 	if not reaches(e, air) or e.resist == "poison":
 		return false
+	_adapt(e, "poison")
+	e["poison_by"] = by
 	# A source only adds stacks up to its own cap, so a weak area effect can't pump
 	# every enemy to a strong single-target poison's cap.
 	if e.poison_stacks < max_stacks:
@@ -169,9 +188,11 @@ static func poison(e: Dictionary, dps_per_stack: float, max_stacks: int, duratio
 	return true
 
 
-static func rot(e: Dictionary, dps_per_stack: float, max_stacks: int, duration: float, armor_per_stack: float, air: bool) -> bool:
+static func rot(e: Dictionary, dps_per_stack: float, max_stacks: int, duration: float, armor_per_stack: float, air: bool, by: Variant = "") -> bool:
 	if not reaches(e, air) or e.resist == "poison":
 		return false
+	_adapt(e, "poison")
+	e["rot_by"] = by
 	e["rot_stacks"] = mini(e.rot_stacks + 1, max_stacks)
 	e["rot_dps"] = maxf(e.rot_dps, dps_per_stack)
 	e["rot_strip"] = maxf(e.rot_strip, armor_per_stack)
@@ -183,6 +204,7 @@ static func rot(e: Dictionary, dps_per_stack: float, max_stacks: int, duration: 
 static func slow(e: Dictionary, source: String, amount: float, duration: float, air: bool) -> bool:
 	if not reaches(e, air) or e.resist == "slow":
 		return false
+	_adapt(e, "slow")
 	var cur: Array = e.slows.get(source, [0.0, 0.0])
 	e.slows[source] = [maxf(cur[0], amount), maxf(cur[1], duration)]
 	return true
@@ -198,8 +220,8 @@ static func is_festering(e: Dictionary) -> bool:
 	return e.burn_t > 0.0 or e.poison_t > 0.0 or e.rot_t > 0.0
 
 
-## Advance timers and apply damage over time.
-static func tick(e: Dictionary, dt: float, slow_cap: float) -> void:
+## Advance timers and apply damage over time, adding it to `dealt` under whoever caused it.
+static func tick(e: Dictionary, dt: float, slow_cap: float, dealt: Dictionary) -> void:
 	e["unhurt_t"] += dt
 	if e.regen > 0.0 and e.hp > 0.0 and not is_festering(e):
 		e["hp"] = minf(e.max_hp, e.hp + e.regen * dt)
@@ -207,22 +229,22 @@ static func tick(e: Dictionary, dt: float, slow_cap: float) -> void:
 		e["shield"] = minf(e.shield_max, e.shield + e.shield_rate * dt)
 	if e.burrows and not is_held(e):
 		e["burrow_clock"] = fmod(e.burrow_clock + dt, e.burrow_up + e.burrow_down)
-	for key in ["chill_t", "freeze_t", "thaw_t", "crack_t", "turn_t", "surface_t", "haste_t"]:
+	for key in ["chill_t", "freeze_t", "thaw_t", "crack_t", "turn_t", "surface_t", "haste_t", "curl_t"]:
 		if e[key] > 0.0:
 			e[key] -= dt
 	if e.chill_t <= 0.0:
 		e["chill"] = 0
 	if e.burn_t > 0.0:
-		deal(e, e.burn_dps * minf(dt, e.burn_t), false)
+		dealt[e.burn_by] = dealt.get(e.burn_by, 0.0) + deal(e, e.burn_dps * minf(dt, e.burn_t), false)
 		e["burn_t"] -= dt
 	if e.poison_t > 0.0:
-		deal(e, e.poison_stacks * e.poison_dps * minf(dt, e.poison_t), false)
+		dealt[e.poison_by] = dealt.get(e.poison_by, 0.0) + deal(e, e.poison_stacks * e.poison_dps * minf(dt, e.poison_t), false)
 		e["poison_t"] -= dt
 		if e.poison_t <= 0.0:
 			e["poison_stacks"] = 0
 			e["poison_spread"] = false
 	if e.rot_t > 0.0:
-		deal(e, e.rot_stacks * e.rot_dps * minf(dt, e.rot_t), false)
+		dealt[e.rot_by] = dealt.get(e.rot_by, 0.0) + deal(e, e.rot_stacks * e.rot_dps * minf(dt, e.rot_t), false)
 		e["rot_t"] -= dt
 		if e.rot_t <= 0.0:
 			e["rot_stacks"] = 0

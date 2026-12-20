@@ -47,6 +47,16 @@
   "bullfrog": { "name": "Bullfrog", "boss": true, "health": 1300, "speed": 0.6, "cost": 0, "wax": 100, "lives": 10, "essence": "Shell", "essence_count": 15, "color": "#4f8f3a", "radius": 0.6, "cc": 0.35,
                 "hint": "a huge boss that leaps ahead unless it's slowed or held", "leaps": { "distance": 3.0, "every": 5.0 } },
 
+  "_garden_note": "centipede, jewel, bullant and hedgehog only appear in the Garden.",
+  "centipede": { "name": "Centipede", "health": 85, "speed": 0.8, "cost": 7, "wax": 11, "lives": 2, "essence": "Shell", "color": "#a8452f", "radius": 0.34,
+                 "hint": "runs faster the more it's hurt, up to 2.2 times as fast", "frenzy": 1.2 },
+  "jewel":     { "name": "Jewel Beetle", "health": 60, "speed": 1.1, "cost": 6, "wax": 10, "lives": 2, "essence": "Wing", "color": "#2fb59a", "radius": 0.3,
+                 "hint": "shrugs off the last honey color that touched it until a different color does", "adapts": true },
+  "bullant":   { "name": "Bull Ant", "health": 75, "speed": 1.1, "cost": 7, "wax": 11, "lives": 2, "essence": "Fang", "color": "#d0342c", "radius": 0.32,
+                 "hint": "insects near it run 50% faster while it's being hurt, unless it's held; kill it quickly or snare it", "rallies": { "radius": 1.8, "haste": 0.5, "max_hit": 8, "seconds": 0.5 } },
+  "hedgehog":  { "name": "Hedgehog", "boss": true, "health": 1200, "speed": 0.7, "cost": 0, "wax": 100, "lives": 10, "essence": "Shell", "essence_count": 15, "color": "#8a6a4a", "radius": 0.6, "cc": 0.35,
+                 "hint": "a huge boss that curls up for 3 seconds at a time, when stings barely hurt it; burns, poison and pools still do", "curls": { "every": 9.0, "seconds": 3.0, "first": 5.0, "block": 0.9 } },
+
   "badger":       { "name": "Honey Badger", "boss": true, "health": 1200, "speed": 0.6, "cost": 0, "wax": 100, "lives": 10, "essence": "Shell", "essence_count": 15, "joins_at": 10, "color": "#3b3b3b", "radius": 0.6, "cc": 0.35,
                     "hint": "a huge armored boss that shrugs off most slows and holds" },
   "hornet_queen": { "name": "Hornet Queen", "boss": true, "health": 1800, "speed": 0.6, "cost": 0, "wax": 200, "lives": 10, "essence": "Wing", "essence_count": 20, "joins_at": 20, "color": "#d1521f", "radius": 0.6, "cc": 0.35,

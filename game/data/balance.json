@@ -1,6 +1,8 @@
 {
   "start": { "lives": 20, "wax": 250 },
   "stage_waves": 20,
+  "_rules_note": "Changed by challenges.json. max_hives 0 and an empty castes list mean no limit. enemy_health doesn't apply to bosses.",
+  "rules": { "max_hives": 0, "castes": [], "captain": true, "abilities": true, "enemy_health": 1.0 },
   "hive": {
     "cost": 100,
     "sell_refund": 0.7,

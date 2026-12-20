@@ -49,7 +49,8 @@ def report(game):
     for w in of("wave_end"):
         triggers.update(w["combo_triggers"])
 
-    print(f"  Map: {game[0].get('map', 'meadow')}, {game[0].get('difficulty', 'normal')}")
+    print(f"  Map: {game[0].get('map', 'meadow')}, {game[0].get('difficulty', 'normal')}"
+          + (f", challenge: {game[0]['challenge']}" if game[0].get("challenge") else ""))
     if game[0].get("resumed"):
         print(f"  Resumed a saved game after wave {int(game[0]['resumed'])}")
     result = end[0]["result"] if end else "stopped early"
@@ -73,6 +74,8 @@ def report(game):
     print(f"  Colony upgrades: {counts(Counter(e['upgrade'] for e in of('colony')))}")
     picked = ", ".join(f"{g['gift']} (over {', '.join(o for o in g['offered'] if o != g['gift'])})" for g in of("gift"))
     print(f"  Gifts: {picked or 'none'}; Captain sent {len(of('captain'))} times")
+    if end and end[-1].get("damage"):
+        print("  Most damage: " + ", ".join(f"{d['name']} {int(d['damage'])}" for d in end[-1]["damage"][:5]))
     for w in of("wave_end"):
         if w["leaks"]:
             print(f"    Wave {int(w['wave'])}: {counts(Counter(w['leaks']))} got through, {int(w['lives'])} lives left")

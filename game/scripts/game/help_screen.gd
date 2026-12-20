@@ -113,7 +113,7 @@ static func _honey(data: Dictionary) -> String:
 	t += "\n" + _head("Essence types")
 	t += "[b]Fang[/b]: stronger stings.\n[b]Shell[/b]: pools on the path.\n[b]Wing[/b]: more reach, and hits flyers.\nEach one works differently with each color.\n\n"
 	t += _head("Colony")
-	t += "With no hive selected, the panel on the right sells upgrades for every hive. Before the first wave, it also lets you pick a map and difficulty.\n"
+	t += "With no hive selected, the panel on the right sells upgrades for every hive. Before the first wave, it also lets you pick a map, a difficulty and a challenge.\n"
 	t += "Every %d waves the queen offers %d gifts. Pick one; it lasts all game.\n\n" % [int(data.balance.gifts.every), int(data.balance.gifts.choices)]
 	t += _head("Special insects")
 	for id in data.traits:

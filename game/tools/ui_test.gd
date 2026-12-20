@@ -156,9 +156,11 @@ func _process(_delta: float) -> bool:
 			pass
 		23:
 			_check("stage is lost", b.state == "lost")
+			_check("a summary shows what got through", main.summary_panel.visible and "1 Wasp" in main.lbl_summary.text)
 			_check("a lost game isn't kept", main.saved.is_empty() and not FileAccess.file_exists(main.save_path))
 			_key(KEY_R)
 		24:
+			_check("and goes away in a new game", not main.summary_panel.visible)
 			_check("R restarts", b != main.battle or main.battle.wave == 0)
 			b.wax = 1000
 		25:
@@ -187,6 +189,7 @@ func _process(_delta: float) -> bool:
 		27, 28:
 			pass
 		29:
+			_check("a win shows a summary too", main.summary_panel.visible)
 			_check("holding the last wave wins", b.state == "won" and int(main.records.get("orchard", 0)) == 20)
 			_click_control(main.btn_start)
 		30:
@@ -219,6 +222,10 @@ func _process(_delta: float) -> bool:
 			_check("the sound button turns it down", main.sound.level == 1)
 			_key(KEY_M)
 			_check("and M off", main.sound.level == 2)
+			main.opt_challenge.item_selected.emit(1)
+			var twist: String = main.data.challenges.keys()[0]
+			_check("picking a challenge starts it", main.challenge == twist and main.battle.cfg.rules.max_hives == 4)
+			_check("it has its own record", main._record_key("meadow") == "meadow_hard+" + twist)
 			main.sound.queue_free()
 			main._load_sound()
 			_check("the sound setting is kept", main.sound.level == 2)
@@ -239,7 +246,7 @@ func _check_log() -> void:
 			if not seen.has(d.event):
 				seen[d.event] = []
 			seen[d.event].append(d)
-	var want := {"session_start": 1, "game_start": 6, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
+	var want := {"session_start": 1, "game_start": 7, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "build": 1, "aim": 1,
 		"paint": 7, "infuse": 1, "upgrade": 1, "mastery": 1, "ability": 2, "wave_start": 2, "wave_end": 4, "game_end": 3, "endless": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()

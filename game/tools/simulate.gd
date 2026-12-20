@@ -9,6 +9,7 @@
 ##   --strategy=dominant    honey strategy from bot.gd, a comma list, or "all"
 ##   --map=orchard          a map from GameData.MAPS (default meadow)
 ##   --difficulty=hard      easy, normal (default) or hard
+##   --challenge=small      a rule twist from challenges.json
 ##   --seed=2               which royal gifts are offered (default 1)
 ##   --verbose              print a row per wave
 ##   --set=hive.range=4     override a balance value (dotted path); repeatable.
@@ -64,7 +65,7 @@ func _initialize() -> void:
 
 
 func _load(opts: Dictionary, growth) -> Dictionary:
-	var data := GameData.load_all(str(opts.get("map", "meadow")), str(opts.get("difficulty", "normal")))
+	var data := GameData.load_all(str(opts.get("map", "meadow")), str(opts.get("difficulty", "normal")), str(opts.get("challenge", "")))
 	data["seed"] = int(opts.get("seed", 1))
 	for kv in opts.get("set", []):
 		var parts: PackedStringArray = str(kv).split("=")

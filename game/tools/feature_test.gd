@@ -20,7 +20,8 @@ func _initialize() -> void:
 			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
 			"_test_captain", "_test_gifts", "_test_difficulty",
 			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
-			"_test_masteries", "_test_mastery_effects", "_test_weather", "_test_fan_and_waxworks", "_test_lure"]:
+			"_test_masteries", "_test_mastery_effects", "_test_weather", "_test_fan_and_waxworks", "_test_lure",
+			"_test_tunnels", "_test_garden_creatures", "_test_challenges", "_test_damage"]:
 		call(test)
 	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -816,3 +817,125 @@ func _test_lure() -> void:
 		_add(b, "wasp", 10.0)
 	b.use_ability("lure", b.path.position_at(10.0))
 	_check("it has a cap", b.lures[0].ids.size() == 15)
+
+
+func _test_tunnels() -> void:
+	var b = _battle(19, "garden")
+	for t in b.path.tunnels:
+		_check("a tunnel is on the path", t[0] > 0.0 and t[1] > t[0] and t[1] < b.path.length)
+	var from: float = b.path.tunnels[0][0]
+	var inside := _add(b, "beetle", from + 2.0)
+	_add(b, "badger", 0.0)
+	_check("an insect in a tunnel can't be reached", Effects.is_under(inside) and b._within(inside.pos, 1.0, 9).is_empty())
+	_check("not even by a Scout", b._pick_target(inside.pos, "first", 1.0, true, true) == null)
+	Effects.reveal(inside, 5.0, true)
+	_check("or by revealing it", Effects.is_under(inside))
+	_check("nothing can be dropped in there", b.ability_problem("caltrops", inside.pos) != "" and b.ability_problem("caltrops", b.path.position_at(5.0)) == "")
+	b._place(inside, float(b.path.tunnels[0][1]) + 0.1)
+	_check("it can be reached once it's out", not Effects.is_under(inside))
+	var mid: Vector2 = b.path.position_at(from + 2.5)
+	_check("tunnels don't count as coverage", b.path.coverage(mid, 1.0) < 0.1)
+
+
+func _test_garden_creatures() -> void:
+	var b = _battle(19, "garden")
+	var c := _add(b, "centipede", 5.0)
+	var calm: float = Effects.speed_factor(c)
+	c["hp"] = c.max_hp * 0.5
+	_check("a hurt Centipede runs faster", is_equal_approx(Effects.speed_factor(c), calm * 1.6))
+
+	var j := _add(b, "jewel", 5.0)
+	_check("a Jewel Beetle can burn once", Effects.burn(j, 5.0, 3.0, false) and not Effects.burn(j, 5.0, 3.0, false))
+	_check("then another color gets through", Effects.slow(j, "x", 0.3, 1.0, false) and not Effects.slow(j, "x", 0.3, 1.0, false))
+	_check("and the first works again", Effects.burn(j, 5.0, 3.0, false))
+	_check("stings always do", Effects.deal(j, 5.0, true) == 5.0)
+
+	b = _battle(19, "garden")
+	var ant := _add(b, "bullant", 5.0)
+	var near := _add(b, "wasp", 5.0)
+	var far := _add(b, "wasp", 14.0)
+	_run(b, 1.0)
+	_check("a calm Bull Ant does nothing", near.haste_t <= 0.0)
+	Effects.deal(ant, 1.0, false)
+	b._behave(DT)
+	_check("a hurt one rallies those near it", near.haste_t > 0.0 and far.haste_t <= 0.0)
+	near["haste_t"] = 0.0
+	Effects.root(ant, 1.0)
+	b._behave(DT)
+	_check("unless it's held", near.haste_t <= 0.0)
+
+	b = _battle(19, "garden")
+	var hog := _add(b, "hedgehog", 5.0)
+	hog["act_cd"] = 0.0
+	b._behave(DT)
+	var at: float = hog.dist
+	_check("a curled Hedgehog shrugs off stings", is_equal_approx(Effects.deal(hog, 10.0, true), 1.0))
+	_check("but not burns", is_equal_approx(Effects.deal(hog, 10.0, false), 10.0))
+	_run(b, 2.0)
+	_check("and stays put", is_equal_approx(hog.dist, at))
+	_run(b, 2.0)
+	_check("then walks on", hog.dist > at)
+	b = Battle.new(GameData.load_all("garden"))
+	_check("the Hedgehog comes on wave 10", b.wave_counts(10).has("hedgehog"))
+
+
+func _challenge(id: String):
+	var b = Battle.new(GameData.load_all("meadow", "normal", id))
+	b.wax = 100000
+	return b
+
+
+func _test_challenges() -> void:
+	var plain = Battle.new(GameData.load_all())
+	for id in GameData.load_all().challenges:
+		var b = _challenge(id)
+		Bot.act(b, "split+auto+bomb")
+		_check("%s starts" % id, b.start_wave())
+		_run(b, 2.0)
+	var b = _challenge("small")
+	for t in 5:
+		b.build_hive(t)
+	_check("Small colony stops at 4 hives", b.hives.size() == 4)
+	b.sell(0)
+	_check("selling makes room", b.build_hive(0))
+	b = _challenge("oldways")
+	_check("Old ways has only Sting hives", not b.build_hive(0, "bomb") and b.build_hive(0, "sting"))
+	b = _challenge("alone")
+	_check("On their own has no Captain", not b.send_captain(Vector2(5, 5)))
+	b.wave = 4
+	b.start_wave()
+	_check("or abilities", not b.use_ability("caltrops", b.path.position_at(5.0)))
+	b.spawn_queue.clear()
+	b.step(DT)
+	_check("or gifts", b.state == "build" and b.offer.is_empty())
+	b = _challenge("storms")
+	_check("Stormy season always has weather", range(1, 41).all(func(n): return b.weather_for(n) != ""))
+	b = _challenge("lean")
+	_check("Lean flowers quarters the pollen", is_equal_approx(b.pollen_per_trip(), plain.pollen_per_trip() / 4.0))
+	b = _challenge("giants")
+	b.start_wave()
+	_check("Giants have twice the health", _add(b, "wasp", 1.0).max_hp == 40.0)
+	_check("but not the bosses", _add(b, "badger", 1.0).max_hp == 1200.0)
+
+
+## Everything the hives, Captain and abilities do must be credited to someone.
+func _test_damage() -> void:
+	var b = Battle.new(GameData.load_all())
+	b.weather_types = {}
+	b.endless = true
+	b.lives = 100000
+	_play(b, 12)
+	var total := 0.0
+	for v in b.dealt.values():
+		total += v
+	var health := 0.0
+	for type in b.killed:
+		health += float(b.enemy_types[type].health) * b.killed[type]
+	_check("damage adds up to at least the health of what died", total >= health * 0.999)
+	_check("and nobody is missing a name", not b.dealt.has(""))
+	_check("some went to the Captain and hives", b.dealt.get("captain", 0.0) > 0.0 and b.dealt.keys().any(func(k): return k is int))
+	var i: int = b.hives.keys()[0]
+	var share: Array = b.damage_share(i)
+	_check("a hive knows its share", share[0] > 0.0 and share[1] > 0.0 and share[1] < 1.0)
+	b.sell(i)
+	_check("a sold hive's damage is kept", is_equal_approx(b.dealt.sold, share[0]) and not b.dealt.has(i))
