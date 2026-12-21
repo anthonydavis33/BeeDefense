@@ -9,6 +9,7 @@ signal playtest(map: Dictionary)
 const HexMap = preload("res://scripts/core/hex_map.gd")
 const MapCheck = preload("res://scripts/core/map_check.gd")
 const GameData = preload("res://scripts/core/game_data.gd")
+const Share = preload("res://scripts/core/share.gd")
 
 const ORIGIN := Vector2(30, 70)
 const PX := 40.0  ## pixels per map unit, as in the game
@@ -506,6 +507,18 @@ func _build_ui() -> void:
 	open_row.add_child(_ui.open)
 	open_row.add_child(_button("Open", _on_open))
 	_fill_open_list()
+	var code_row := HBoxContainer.new()
+	box.add_child(code_row)
+	_ui.code = LineEdit.new()
+	_ui.code.placeholder_text = "Paste a share code here"
+	_ui.code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	code_row.add_child(_ui.code)
+	_ui.share = _button("Share code", _on_share)
+	_ui.share.tooltip_text = "Put this map in one line of text, and copy it"
+	code_row.add_child(_ui.share)
+	_ui.paste = _button("Use code", _on_paste)
+	_ui.paste.tooltip_text = "Open the map in the code (or on the clipboard)"
+	code_row.add_child(_ui.paste)
 
 	var name_row := HBoxContainer.new()
 	box.add_child(name_row)
@@ -884,6 +897,37 @@ func _on_open() -> void:
 			map_name = map_name + " copy"
 			_ui.name.text = map_name
 		_ui.status.text = "Opened %s" % path.get_file()
+
+
+## The map's share code, also copied to the clipboard.
+func share_code() -> String:
+	var code := Share.encode(to_map())
+	_ui.code.text = code
+	DisplayServer.clipboard_set(code)
+	_ui.status.text = "Share code copied (%d letters)" % code.length()
+	return code
+
+
+## Opens the map in `code`, or in the code box, or on the clipboard. False if none holds a map.
+func use_code(code: String = "") -> bool:
+	for text in [code, _ui.code.text, DisplayServer.clipboard_get()]:
+		var m := Share.decode(text)
+		if not m.is_empty():
+			stop_report()
+			report_state = ""
+			load_map(m)
+			_ui.status.text = "Opened %s from a share code" % map_name
+			return true
+	_ui.status.text = "That isn't a share code"
+	return false
+
+
+func _on_share() -> void:
+	share_code()
+
+
+func _on_paste() -> void:
+	use_code()
 
 
 func _on_playtest() -> void:

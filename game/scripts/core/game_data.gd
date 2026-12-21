@@ -5,6 +5,9 @@ const HexMap = preload("res://scripts/core/hex_map.gd")
 const DATA_DIR := "res://data/"
 
 
+## Data files a mod may add to or replace entries in, by putting a file of the same name in its folder.
+const MOD_FILES := ["enemies", "traits", "honey", "specials", "combos", "gods", "castes", "masteries",
+	"gifts", "champions", "weather", "abilities", "colony", "challenges"]
 const MAPS := {"meadow": "map.json", "orchard": "map_orchard.json", "pond": "map_pond.json", "garden": "map_garden.json", "thicket": "map_thicket.json"}
 
 
@@ -22,12 +25,13 @@ static func load_json(path: String) -> Variant:
 ## Returns a fresh copy each call, so callers may change values (e.g. simulator overrides).
 ## `map` is a key of MAPS, `difficulty` one of difficulty.json.
 ## `challenge` is one of challenges.json, or "". `custom` is a map file's contents to use instead
-## of `map` (the editor's maps).
-static func load_all(map: String = "meadow", difficulty: String = "normal", challenge: String = "", custom: Dictionary = {}) -> Dictionary:
+## of `map` (the editor's maps). `mods` are data mods from scripts/core/mods.gd `find`, applied in
+## order: their files first, then their `set` and `mult`. A mod's maps are keyed "<mod>/<file>".
+static func load_all(map: String = "meadow", difficulty: String = "normal", challenge: String = "", custom: Dictionary = {}, mods: Array = []) -> Dictionary:
 	var data := {
 		"balance": load_json(DATA_DIR + "balance.json"),
 		"enemies": load_json(DATA_DIR + "enemies.json"),
-		"map": HexMap.compile(custom.duplicate(true) if not custom.is_empty() else load_json(DATA_DIR + MAPS[map])),
+		"map": HexMap.compile(custom.duplicate(true) if not custom.is_empty() else load_json(map_path(map, mods))),
 		"honey": load_json(DATA_DIR + "honey.json"),
 		"specials": load_json(DATA_DIR + "specials.json"),
 		"traits": load_json(DATA_DIR + "traits.json"),
@@ -46,6 +50,11 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 		"goals": load_json(DATA_DIR + "goals.json"),
 		"tips": load_json(DATA_DIR + "tips.json"),
 	}
+	for mod in mods:
+		for f in MOD_FILES:
+			var extra: Variant = load_json(mod.path.path_join(f + ".json")) if FileAccess.file_exists(mod.path.path_join(f + ".json")) else null
+			if extra is Dictionary:
+				data[f].merge(extra, true)
 	data.map = trails_of(data.map)
 	data.enemies = _without_notes(data.enemies)
 	# A map may replace parts of the wave setup, such as its creature mix
@@ -60,6 +69,11 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 	var level: Dictionary = data.difficulty[difficulty]
 	data.balance.waves.budget_base *= float(level.budget_mult)
 	data.balance.start.lives = int(level.lives)
+	for mod in mods:
+		for path in mod.get("set", {}):
+			_change(data, path, func(_old): return mod.set[path])
+		for path in mod.get("mult", {}):
+			_change(data, path, func(old): return old * float(mod.mult[path]))
 	if challenge != "":
 		var twist: Dictionary = data.challenges[challenge]
 		for path in twist.get("set", {}):
@@ -79,13 +93,29 @@ static func trails_of(m: Dictionary) -> Dictionary:
 	return m
 
 
-## Replace the value at a dotted path, such as balance.rules.max_hives.
-static func _change(data: Dictionary, path: String, how: Callable) -> void:
+## Replace the value at a dotted path, such as balance.rules.max_hives. False (and nothing
+## changed) if there's no value there.
+static func _change(data: Dictionary, path: String, how: Callable) -> bool:
+	var node: Variant = data
 	var keys := path.split(".")
-	var node := data
 	for k in keys.slice(0, -1):
+		if not (node is Dictionary and node.has(k)):
+			return false
 		node = node[k]
+	if not (node is Dictionary and node.has(keys[-1])):
+		return false
 	node[keys[-1]] = how.call(node[keys[-1]])
+	return true
+
+
+## Where a map's file is: a built-in map, or one a mod adds ("<mod>/<file>").
+static func map_path(map: String, mods: Array = []) -> String:
+	if MAPS.has(map):
+		return DATA_DIR + MAPS[map]
+	for mod in mods:
+		if mod.get("maps", {}).has(map):
+			return mod.maps[map]
+	return DATA_DIR + MAPS.meadow
 
 
 static func _without_notes(d: Dictionary) -> Dictionary:

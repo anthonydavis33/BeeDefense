@@ -59,9 +59,6 @@ func _cell(cell: int) -> Vector2:
 	return main.hex_ctl.get_global_rect().position + main._cell_center(cell)
 
 
-var before_records: Dictionary = {}
-
-
 func _process(_delta: float) -> bool:
 	wait += 1
 	if wait < 3:  # give the UI a few frames to lay out after each step
@@ -273,7 +270,6 @@ func _process(_delta: float) -> bool:
 			main._load_sound()
 			_check("the sound setting is kept", main.sound.level == 2)
 			# Make a map, play it and go back to the editor
-			before_records = main.records.duplicate()
 			main._show_editor()
 			_check("the editor opens", main.overlay == "editor" and main.help.cells.size() == 28 * 16)
 			_key(KEY_SPACE)
@@ -282,10 +278,7 @@ func _process(_delta: float) -> bool:
 		35:
 			_click_control(main.help._ui["Playtest"])
 			_check("Playtest plays the map", main.help == null and main.map_id == "custom" and main.battle.nest_routes.size() == 2 and main.battle.wave == 0)
-			main.battle.wave = 1
-			main._save_record(1)
-			_check("without records", main.records == before_records)
-			main.battle.wave = 0
+			_check("its records go by the map's contents", main._record_key("custom").begins_with("custom:" + main.Share.map_hash(main.custom_map)))
 			main._show_editor()
 			_check("the editor comes back with it", main.help != null and main.help.map_name == "Thicket")
 		36:

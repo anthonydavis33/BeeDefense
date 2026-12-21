@@ -1,6 +1,6 @@
 # Maps: hex tiles, dynamic maps, an editor and mods
 
-Status: steps 1 to 5 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails; events, obstacles, switches and burrows; the Thicket, a map that uses them; the map editor). Share codes and data mods are next. The rest is a proposal. It covers three things that depend on each other:
+Status: steps 1 to 6 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails; events, obstacles, switches and burrows; the Thicket, a map that uses them; the map editor; share codes and data mods). What's left is step 7. How to make maps and mods is in [modding.md](modding.md). It covers three things that depend on each other:
 
 1. Maps drawn on hex tiles instead of a path of points.
 2. Maps that change during a game: several starts, teleports, switchable routes, obstacles you pay to clear, areas that open later.
@@ -299,6 +299,20 @@ The map editor (`scripts/game/map_editor.gd`) opens from the "Map editor" button
 `tools/editor_test.gd` checks that the Meadow and the Thicket come out of the editor exactly as they went in, along with painting, fill, mirror, burrows, gates, prices, wave changes, the preview, saving, opening, the check and the report. The UI test plays a map from the editor and goes back.
 
 Not built yet: map size is fixed by the map you start from (the starter is 28 by 16), there's no undo, and wave events can only change a hex (messages and switch flips in a map file are kept but can't be added in the editor).
+
+## Step 6 results
+
+**Share codes** (`scripts/core/share.gd`): a map file without its notes, deflated and base64'd, as `BEE1-<size>-<data>`. The Thicket is 870 letters. The editor's **Share code** button copies one, and **Use code** opens the map in the code box or on the clipboard. Codes that aren't one, or that are cut short, are refused.
+
+**Records by contents:** an editor map's records are keyed `custom:<hash>`, a hash of the map without its notes, so changing a map starts its records over. Editor maps now keep records and saved games like the built-in maps (the save holds the map).
+
+**Data mods** (`scripts/core/mods.gd`, guide in [modding.md](modding.md)): a folder in `user://mods` with a `mod.json` holding a name, version, game version, description, and `set` and `mult` as challenges have. Files named like the game's data files add or replace entries (`GameData.MOD_FILES`), and maps in `maps/` become map buttons keyed `<mod>/<file>`. `GameData.load_all` takes the mods as its fifth argument: files first, then `set` and `mult`, then the challenge. The Colony panel lists mods with a checkbox each, kept in the settings. Modded games keep records apart (`+mods:<id>@<version>`) and don't count toward goals, and a save that used a mod that's gone isn't offered.
+
+**The mod check** says in words what's wrong: a mod.json that isn't JSON, a file mods can't change, a value a mod changes that isn't there or isn't a number, an insect without the fields the rules read, an insect a wave mix, boss, hatch or drop names that doesn't exist, a trait that doesn't exist, and a honey color without its three specials, a god or a combo with every other color. A mod with any of these can't be turned on. A mod for another version only warns. Traits don't list their counters in the data, so "every trait needs two counters" stays a design rule the check can't see.
+
+The simulator takes `--mods=` (a comma list of mod folders). `tools/mods/example` is a small mod to copy, and `tools/mod_test.gd` writes sample mods, good and broken, and checks loading, merging, a mod's map, the check's messages, the Colony panel, records and saves, and share codes.
+
+Not built yet: script mods (new code), Steam Workshop, and listing saved and shared maps in the map picker (they open from the editor).
 
 ## Questions to settle
 

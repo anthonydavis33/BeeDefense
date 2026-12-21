@@ -1,0 +1,9 @@
+{
+  "_note": "Entries here are added to data/gifts.json (or replace one with the same key).",
+  "honeydew": {
+    "name": "Honeydew",
+    "stat": "forage",
+    "amount": 0.25,
+    "desc": "Workers carry 25% more pollen."
+  }
+}

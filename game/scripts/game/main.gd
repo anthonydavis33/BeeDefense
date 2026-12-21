@@ -10,6 +10,8 @@ const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 const HelpScreen = preload("res://scripts/game/help_screen.gd")
 const GuideScreen = preload("res://scripts/game/guide_screen.gd")
 const MapEditor = preload("res://scripts/game/map_editor.gd")
+const Mods = preload("res://scripts/core/mods.gd")
+const Share = preload("res://scripts/core/share.gd")
 const Tips = preload("res://scripts/game/tips.gd")
 const Goals = preload("res://scripts/core/goals.gd")
 const Sound = preload("res://scripts/game/sound.gd")
@@ -115,6 +117,12 @@ var btn_guide: Button
 var btn_editor: Button  ## back to the editor, while playtesting its map
 var custom_map: Dictionary = {}  ## the editor's map being played; map_id is then "custom"
 var editor_map: Dictionary = {}  ## the editor's work, kept while it's closed
+var mods_dir := Mods.DIR  ## where data mods are looked for
+var mods_found: Array = []  ## Mods.find: every mod there, used or not
+var mod_problems: Dictionary = {}  ## mod id -> what's wrong with it; a mod with problems can't be turned on
+var enabled_mods: Array = []  ## ids of the mods in use, kept in the settings
+var mod_row: HFlowContainer
+var mod_map_buttons: Dictionary = {}
 ## First-game tips; finished ones are kept in the profile
 var tip_panel: PanelContainer
 var lbl_tip: Label
@@ -166,6 +174,8 @@ var map_layer: Node2D  ## draws hex tiles behind the rest of the map
 
 
 func _ready() -> void:
+	if not tool_run:
+		_load_mods()
 	data = _load_data()
 	unit = float(data.map.unit_px)
 	_build_ui()
@@ -205,7 +215,7 @@ func _new_battle(from: Dictionary = {}) -> void:
 	wave_leaks.clear()
 	end_logged = false
 	goals_now = []
-	_log("game_start", {"map": map_id, "difficulty": difficulty, "challenge": challenge, "lives": battle.lives, "wax": battle.wax,
+	_log("game_start", {"map": map_id, "difficulty": difficulty, "challenge": challenge, "mods": enabled_mods.duplicate(), "lives": battle.lives, "wax": battle.wax,
 		"resumed": battle.wave})
 
 
@@ -1583,6 +1593,10 @@ func _build_colony_panel(layer: CanvasLayer) -> void:
 		opt_challenge.add_item(data.challenges[id].name)
 	opt_challenge.item_selected.connect(_on_challenge)
 	twist_row.add_child(opt_challenge)
+	mod_row = HFlowContainer.new()
+	box.add_child(mod_row)
+	map_row.visibility_changed.connect(func(): mod_row.visible = map_row.visible and not mods_found.is_empty())
+	_fill_mod_row()
 	lbl_challenge = _label(12)
 	lbl_challenge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl_challenge.custom_minimum_size = Vector2(400, 0)
@@ -1940,6 +1954,8 @@ func _refresh_selection() -> void:
 		map_buttons[id].set_pressed_no_signal(id == map_id)
 		map_buttons[id].text = str(id).capitalize() + (" (%d)" % int(records[_record_key(id)]) if records.has(_record_key(id)) else "")
 		map_buttons[id].tooltip_text = "Best wave held: %d" % int(records.get(_record_key(id), 0))
+	for id in mod_map_buttons:
+		mod_map_buttons[id].set_pressed_no_signal(id == map_id)
 	var twists: Array = data.challenges.keys()
 	if opt_challenge.selected != twists.find(challenge) + 1:
 		opt_challenge.select(twists.find(challenge) + 1)
@@ -2318,13 +2334,20 @@ func _load_records() -> void:
 			records = d
 
 
+## Records are kept apart per map, difficulty, challenge and set of mods. An editor map is known by
+## a hash of its contents, so changing it starts its records over.
 func _record_key(map: String, twist: String = challenge) -> String:
-	return map + ("" if difficulty == "normal" else "_" + difficulty) + ("" if twist == "" else "+" + twist)
+	if map == "custom":
+		map = "custom:" + Share.map_hash(custom_map)
+	var mods := _active_mods().map(func(m): return m.id + ("@" + m.version if m.version != "" else ""))
+	mods.sort()
+	return map + ("" if difficulty == "normal" else "_" + difficulty) + ("" if twist == "" else "+" + twist) \
+		+ ("" if mods.is_empty() else "+mods:" + ",".join(mods))
 
 
 func _save_record(wave: int) -> void:
 	var key := _record_key(map_id)
-	if tool_run or not custom_map.is_empty() or wave <= int(records.get(key, 0)):
+	if tool_run or wave <= int(records.get(key, 0)):
 		return
 	records[key] = wave
 	var f := FileAccess.open(record_path, FileAccess.WRITE)
@@ -2409,7 +2432,7 @@ func _load_profile() -> void:
 
 ## Called after each wave and when a game ends, so the profile is saved here too.
 func _check_goals() -> void:
-	if tool_run:
+	if tool_run or not _active_mods().is_empty():  # modded games don't count toward goals
 		return
 	var reached := Goals.check(data.goals, battle, profile, records)
 	for id in reached:
@@ -2433,12 +2456,13 @@ func _save_profile() -> void:
 # --- Saved game ---------------------------------------------------------------
 
 func _save_game() -> void:
-	if tool_run or battle.wave == 0 or not custom_map.is_empty():
+	if tool_run or battle.wave == 0:
 		return
 	var state: Dictionary = battle.save_state()
 	if state.is_empty():
 		return
-	saved = {"version": _version(), "map": map_id, "difficulty": difficulty, "challenge": challenge, "battle": state}
+	saved = {"version": _version(), "map": map_id, "difficulty": difficulty, "challenge": challenge, "battle": state,
+		"custom": custom_map, "mods": enabled_mods.duplicate()}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_var(saved)
@@ -2450,7 +2474,15 @@ func _load_save() -> void:
 	if f == null:
 		return
 	var d: Variant = f.get_var()
-	if d is Dictionary and d.get("version") == _version() and GameData.MAPS.has(d.get("map")):
+	if not (d is Dictionary and d.get("version") == _version()):
+		return
+	# Only if the mods it used are all still here, and its map can still be found
+	var mods: Array = d.get("mods", [])
+	if not mods.all(func(id): return mods_found.any(func(m): return m.id == id) and not _mod_blocked(id)):
+		return
+	var map: String = str(d.get("map"))
+	var mod_map := mods_found.any(func(m): return m.id in mods and m.maps.has(map))
+	if GameData.MAPS.has(map) or mod_map or (map == "custom" and not d.get("custom", {}).is_empty()):
 		saved = d
 
 
@@ -2464,7 +2496,9 @@ func _on_continue() -> void:
 	map_id = saved.map
 	difficulty = saved.difficulty
 	challenge = saved.challenge
-	custom_map = {}
+	custom_map = saved.get("custom", {})
+	enabled_mods = saved.get("mods", []).duplicate()
+	_fill_mod_row()
 	data = _load_data()
 	_new_battle(saved.battle)
 	_say("Welcome back")
@@ -2490,6 +2524,7 @@ func _on_sound() -> void:
 	sound.level = (sound.level + 1) % Sound.LEVELS.size()
 	sound.play("level")
 	var cfg := ConfigFile.new()
+	cfg.load(settings_path)  # keep the other settings
 	cfg.set_value("sound", "level", sound.level)
 	cfg.save(settings_path)
 
@@ -2556,7 +2591,89 @@ func _on_playtest(m: Dictionary) -> void:
 
 
 func _load_data(diff: String = "normal", twist: String = "") -> Dictionary:
-	return GameData.load_all("meadow" if not custom_map.is_empty() else map_id, diff, twist, custom_map)
+	return GameData.load_all("meadow" if not custom_map.is_empty() else map_id, diff, twist, custom_map, _active_mods())
+
+
+# --- Data mods -------------------------------------------------------------------
+
+func _active_mods() -> Array:
+	return mods_found.filter(func(m): return m.id in enabled_mods)
+
+
+## Finds the mods, checks each one on its own, and turns back on the ones used last time.
+func _load_mods() -> void:
+	mods_found = Mods.find(mods_dir)
+	mod_problems = {}
+	for mod in mods_found:
+		var p: Array = Mods.check([mod])
+		if Mods.other_version(mod, _version()):
+			p.append("made for version %s of the game, not %s" % [mod.game, _version()])
+		if not p.is_empty():
+			mod_problems[mod.id] = p
+	var cfg := ConfigFile.new()
+	if not tool_run and cfg.load(settings_path) == OK:
+		enabled_mods = Array(cfg.get_value("mods", "enabled", []))
+	enabled_mods = enabled_mods.filter(func(id): return mods_found.any(func(m): return m.id == id) and not _mod_blocked(id))
+	if mod_row != null:
+		_fill_mod_row()
+
+
+## Problems that stop a mod being used (another version only warns).
+func _mod_blocked(id: String) -> bool:
+	return mod_problems.get(id, []).any(func(p): return not p.begins_with("made for version"))
+
+
+func _fill_mod_row() -> void:
+	for c in mod_row.get_children():
+		c.queue_free()
+	for id in mod_map_buttons:
+		mod_map_buttons[id].queue_free()
+	mod_map_buttons = {}
+	mod_row.visible = not mods_found.is_empty() and map_row.visible
+	if mods_found.is_empty():
+		return
+	var lbl := _label(14)
+	lbl.text = "Mods:"
+	mod_row.add_child(lbl)
+	for mod in mods_found:
+		var box := CheckBox.new()
+		box.text = mod.name + (" " + mod.version if mod.version != "" else "")
+		box.focus_mode = Control.FOCUS_NONE
+		box.add_theme_font_size_override("font_size", 13)
+		box.button_pressed = mod.id in enabled_mods
+		box.disabled = _mod_blocked(mod.id)
+		var tip: Array = [mod.desc] if mod.desc != "" else []
+		tip.append_array(mod_problems.get(mod.id, []))
+		box.tooltip_text = "\n".join(tip)
+		box.toggled.connect(_on_mod.bind(mod.id))
+		mod_row.add_child(box)
+		if mod.id in enabled_mods:
+			for map in mod.maps:
+				var b := _button(str(GameData.load_json(mod.maps[map]).get("name", map)), _on_map.bind(map))
+				b.toggle_mode = true
+				b.add_theme_font_size_override("font_size", 13)
+				b.tooltip_text = "A map from %s" % mod.name
+				mod_map_buttons[map] = b
+				map_row.add_child(b)
+
+
+func _on_mod(on: bool, id: String) -> void:
+	if on and not id in enabled_mods:
+		enabled_mods.append(id)
+	elif not on:
+		enabled_mods.erase(id)
+		if map_id.begins_with(id + "/"):
+			map_id = "meadow"
+	if not tool_run:
+		var cfg := ConfigFile.new()
+		cfg.load(settings_path)
+		cfg.set_value("mods", "enabled", enabled_mods)
+		cfg.save(settings_path)
+	_fill_mod_row.call_deferred()
+	data = _load_data()
+	_new_battle()
+	_say("%s %s" % [mods_found.filter(func(m): return m.id == id)[0].name, "on" if on else "off"])
+	_log("mod", {"mod": id, "on": on})
 
 
 func _show_guide() -> void:

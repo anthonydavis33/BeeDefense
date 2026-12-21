@@ -9,6 +9,7 @@
 ##   --strategy=dominant    honey strategy from bot.gd, a comma list, or "all"
 ##   --map=orchard          a map from GameData.MAPS (default meadow)
 ##   --map-file=user://maps/my_map.json   a map file instead, such as one from the map editor
+##   --mods=user://mods/big_wasps,...    data mods to play with (a mod's map: --map=big_wasps/arena)
 ##   --difficulty=hard      easy, normal (default) or hard
 ##   --challenge=small      a rule twist from challenges.json
 ##   --seed=2               which royal gifts are offered (default 1)
@@ -23,6 +24,7 @@ const GameData = preload("res://scripts/core/game_data.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Bot = preload("res://scripts/core/bot.gd")
 const WaveBuilder = preload("res://scripts/core/wave_builder.gd")
+const Mods = preload("res://scripts/core/mods.gd")
 
 
 func _initialize() -> void:
@@ -67,7 +69,17 @@ func _initialize() -> void:
 
 func _load(opts: Dictionary, growth) -> Dictionary:
 	var custom: Dictionary = GameData.load_json(str(opts["map-file"])) if opts.has("map-file") else {}
-	var data := GameData.load_all(str(opts.get("map", "meadow")), str(opts.get("difficulty", "normal")), str(opts.get("challenge", "")), custom)
+	var mods: Array = []
+	for path in str(opts.get("mods", "")).split(",", false):
+		var found := Mods.find(path.get_base_dir()).filter(func(m): return m.id == path.get_file())
+		if found.is_empty():
+			push_error("No mod at %s" % path)
+			quit(1)
+			return {}
+		for p in Mods.check(found):
+			print("mod problem: ", p)
+		mods.append(found[0])
+	var data := GameData.load_all(str(opts.get("map", "meadow")), str(opts.get("difficulty", "normal")), str(opts.get("challenge", "")), custom, mods)
 	data["seed"] = int(opts.get("seed", 1))
 	for kv in opts.get("set", []):
 		var parts: PackedStringArray = str(kv).split("=")
