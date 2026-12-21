@@ -1,6 +1,6 @@
 # Maps: hex tiles, dynamic maps, an editor and mods
 
-Status: step 1 of the build order is built (hex format, the Meadow converted, hex drawing). The rest is a proposal. It covers three things that depend on each other:
+Status: steps 1 and 2 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails). The rest is a proposal. It covers three things that depend on each other:
 
 1. Maps drawn on hex tiles instead of a path of points.
 2. Maps that change during a game: several starts, teleports, switchable routes, obstacles you pay to clear, areas that open later.
@@ -222,6 +222,10 @@ Simulator, wave lost on, old Meadow against hex Meadow (seed 1 unless noted):
 The one clear drop is auto essence, two to four waves. Purple alone is very sensitive to which flowers sit nearest a tree and swung between 15 and 20 across conversions.
 
 Drawing: the hex tiles are drawn on their own layer and only redrawn when the map changes. Sending them every frame cost about a fifth of the frame rate.
+
+## Step 2 results
+
+Maps now list `trails`, each with the wave it opens on, and a hex map makes one trail per nest. `path_curve.gd` measures every trail back from the queen and works out where each pair joins (`joins[a][b]`), so any number of trails can merge in any order. Insects take turns between the open trails. Tunnels can belong to any trail. The Orchard, Pond and Garden files moved to `trails`, and the simulator gives exactly the same output on all four maps as before, wave by wave. A test builds a hex map with three nests opening on waves 0, 3 and 5.
 
 ## Questions to settle
 

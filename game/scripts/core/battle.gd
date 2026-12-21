@@ -42,7 +42,7 @@ var captain: Dictionary = {}  ## {pos, goal, cooldown, xp, level}
 var traps: Array = []  ## caltrops on the path: {dist, pos, charges, hit}; they last between waves
 var guards: Array = []  ## Guard Bees on the path: {ability, dist, pos, stamina}
 var path
-var second_from := 0  ## wave the second trail opens on; 0 if the map has only one
+var trail_from: Array = []  ## per trail, the wave it opens on (0: open from the start)
 var water: Array = []  ## ponds nothing can be planted in: {pos, r}
 var hex_cells: Dictionary = {}  ## on a hex map, [col, row] -> tile; saplings are planted on grass hexes
 var map_size := Vector2.ZERO
@@ -128,8 +128,11 @@ func _init(data: Dictionary) -> void:
 	champion_types = data.get("champions", {})
 	weather_seed = int(data.get("seed", 1))
 	rng.seed = weather_seed
-	path = PathCurve.new(data.map.path, data.map.get("path2", []), data.map.get("tunnels", []))
-	second_from = int(data.map.get("second_from", 0))
+	var points: Array = []
+	for t in data.map.trails:
+		points.append(t.points)
+		trail_from.append(int(t.get("from_wave", 0)))
+	path = PathCurve.new(points, data.map.get("tunnels", []))
 	for w in data.map.get("water", []):
 		water.append({"pos": Vector2(w[0], w[1]), "r": float(w[2])})
 	hex_cells = data.map.get("hex", {}).get("cells", {})
@@ -225,8 +228,13 @@ func default_aim(i: int) -> Vector2:
 	return best
 
 
-func is_second_open(n: int) -> bool:
-	return second_from > 0 and n >= second_from
+func is_trail_open(lane: int, n: int) -> bool:
+	return n >= int(trail_from[lane])
+
+
+## The trails insects take on wave n.
+func open_trails(n: int) -> Array:
+	return range(trail_from.size()).filter(func(l): return is_trail_open(l, n))
 
 
 ## Weather for wave n, or "". It depends only on the game's seed and n, so the forecast
@@ -503,7 +511,8 @@ func ability_problem(id: String, p: Vector2) -> String:
 	if a.kind in ["trap", "guard", "lure"]:
 		if path.distance_to(p) > 0.6:
 			return "Drop it on the path"
-		if path.in_tunnel(path.nearest(p).dist):
+		var spot: Dictionary = path.nearest(p)
+		if path.in_tunnel(spot.dist, spot.lane):
 			return "It can't go inside a tunnel"
 	if not a.kind in ["trap", "guard"] and state != "wave":
 		return "Use it during a wave"
@@ -1055,9 +1064,10 @@ func start_wave() -> bool:
 	var champ := champion_for(wave)
 	if not champ.is_empty():
 		spawn_queue.insert(spawn_queue.size() / 2, champ)
-	if is_second_open(wave):
+	var open := open_trails(wave)
+	if open.size() > 1:
 		for k in spawn_queue.size():
-			spawn_queue[k]["lane"] = k % 2
+			spawn_queue[k]["lane"] = open[k % open.size()]
 	for s in spawn_queue:
 		seen_types[s.type] = true
 		for tr in s.traits:
@@ -1249,7 +1259,7 @@ func _hurt(e: Dictionary, amount: float, is_sting: bool, by: Variant) -> void:
 func _place(e: Dictionary, dist: float) -> void:
 	e["dist"] = maxf(path.start(e.lane), dist)
 	e["pos"] = path.position_at(e.dist, e.lane)
-	e["tunnel"] = path.in_tunnel(e.dist)
+	e["tunnel"] = path.in_tunnel(e.dist, e.lane)
 
 
 ## A Martyr's sting uses up pollen, from whichever color it has most of. Returns the damage
@@ -1962,7 +1972,7 @@ func _spawn(entry: Dictionary, dist: float = 0.0, lane: int = 0) -> void:
 		"pos": path.position_at(dist, lane),
 	}
 	status["cc"] = float(champ.get("cc", et.get("cc", 1.0)))
-	status["tunnel"] = path.in_tunnel(dist)
+	status["tunnel"] = path.in_tunnel(dist, lane)
 	status["frenzy"] = float(et.get("frenzy", 0.0))
 	status["adapts"] = bool(et.get("adapts", false))
 	status["curl_block"] = float(et.curls.block) if et.has("curls") else 0.0

@@ -45,6 +45,7 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 		"goals": load_json(DATA_DIR + "goals.json"),
 		"tips": load_json(DATA_DIR + "tips.json"),
 	}
+	data.map = trails_of(data.map)
 	data.enemies = _without_notes(data.enemies)
 	# A map may replace parts of the wave setup, such as its creature mix
 	data.balance.waves.merge(data.map.get("waves", {}), true)
@@ -65,6 +66,16 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 		for path in twist.get("mult", {}):
 			_change(data, path, func(old): return old * float(twist.mult[path]))
 	return data
+
+
+## A map's trails as [{points, from_wave}]. Older map files give `path`, and maybe `path2`
+## opening on wave `second_from`.
+static func trails_of(m: Dictionary) -> Dictionary:
+	if not m.has("trails"):
+		m["trails"] = [{"points": m.path, "from_wave": 0}]
+		if m.has("path2"):
+			m.trails.append({"points": m.path2, "from_wave": int(m.get("second_from", 0))})
+	return m
 
 
 ## Replace the value at a dotted path, such as balance.rules.max_hives.

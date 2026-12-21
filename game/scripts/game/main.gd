@@ -468,11 +468,11 @@ func _draw() -> void:
 		pts = PackedVector2Array()
 		for p in battle.path.lanes[lane].points:
 			pts.append(_to_px(p))
-		var open: bool = lane == 0 or battle.is_second_open(battle.wave + (0 if battle.state == "wave" else 1))
+		var open: bool = battle.is_trail_open(lane, battle.wave + (0 if battle.state == "wave" else 1))
 		if not hex:
 			draw_polyline(pts, COL_PATH_EDGE if open else COL_GRASS.darkened(0.2), unit * 0.9)
 			draw_polyline(pts, COL_PATH if open else COL_GRASS.lerp(COL_PATH, 0.35), unit * 0.75)
-		_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter" if open else "opens on wave %d" % battle.second_from, Color.WHITE)
+		_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter" if open else "opens on wave %d" % battle.trail_from[lane], Color.WHITE)
 	for t in battle.path.tunnels:
 		_draw_tunnel(t[0], t[1])
 	draw_circle(pts[pts.size() - 1], unit * 0.5, Color("#7a4a1e"))
@@ -1051,7 +1051,7 @@ func _draw_range(i: int) -> void:
 	while d < battle.path.length:
 		for lane in battle.path.lanes.size():
 			var p: Vector2 = battle.path.position_at(d, lane)
-			if (lane == 0 or d < battle.path.merge) and not battle.path.in_tunnel(d) and p.distance_to(battle.trees[i]) <= range_u:
+			if d < battle.path.own_end(lane) and not battle.path.in_tunnel(d, lane) and p.distance_to(battle.trees[i]) <= range_u:
 				draw_circle(_to_px(p), 3.0, Color(1, 1, 0.5, 0.8))
 		d += 0.25
 
@@ -1722,8 +1722,10 @@ func _describe_new(n: int) -> String:
 	var sky: String = battle.weather_for(n)
 	if sky != "":
 		lines.append("FORECAST: %s: %s" % [battle.weather_types[sky].name, battle.weather_types[sky].desc])
-	if n == battle.second_from:
-		lines.append("NEW: a second trail opens, and insects split up between the two")
+	var opening: int = battle.trail_from.count(n)
+	if n > 0 and opening > 0:
+		lines.append("NEW: %s, and insects split up between the %d open trails" % ["a new trail opens" if opening == 1 else "%d new trails open" % opening,
+			battle.open_trails(n).size()])
 	var champ: Dictionary = battle.champion_for(n)
 	if not champ.is_empty():
 		var base: Dictionary = battle.enemy_types[champ.type]

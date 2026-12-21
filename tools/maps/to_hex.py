@@ -128,6 +128,11 @@ def nearest_free(x, y, taken, cols, rows):
 
 
 def convert(m):
+    if "trails" in m:
+        if len(m["trails"]) > 1:
+            sys.exit("Maps with more than one trail aren't supported yet: draw the extra nests by hand")
+        m = dict(m, path=m["trails"][0]["points"])
+        del m["trails"]
     width, height = m["size"]
     cols = int(round(width))
     rows = int(math.floor(height / H)) + 1

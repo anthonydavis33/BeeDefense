@@ -117,15 +117,29 @@ static func compile(m: Dictionary) -> Dictionary:
 	if nests.is_empty() or queen.x < 0:
 		push_error("%s: a hex map needs a nest (N) and a queen (Q)" % m.get("name", "map"))
 		return out
-	var lanes: Array = []
+	# One trail per nest, the longest first. `nests` gives the wave a nest opens on, keyed "col,row"
+	var opens: Dictionary = m.get("nests", {})
+	var trails: Array = []
 	var steps := _steps_to(queen, cells)
 	for n in nests:
-		lanes.append(_route(n, steps))
-	# The longest trail is the main one; a second, shorter one joins it (see path_curve.gd)
-	lanes.sort_custom(func(a, b): return a.size() > b.size())
-	out["path"] = _points(lanes[0])
-	if lanes.size() > 1:
-		out["path2"] = _points(lanes[1])
+		var route := _route(n, steps)
+		trails.append({"route": route, "from_wave": int(opens.get("%d,%d" % [n.x, n.y], 0))})
+	trails.sort_custom(func(a, b): return a.route.size() > b.route.size())
+	# Where a trail first meets an earlier one. Smoothing keeps these hexes, so trails that
+	# share a stretch get the very same points along it and path_curve.gd sees them join.
+	var junctions := {}
+	var seen := {}
+	for t in trails:
+		for cell in t.route:
+			if seen.has(cell):
+				junctions[cell] = true
+				break
+		for cell in t.route:
+			seen[cell] = true
+	out["trails"] = []
+	for t in trails:
+		out.trails.append({"points": _points(t.route, junctions), "from_wave": t.from_wave})
+	out["path"] = out.trails[0].points
 	# Number trees from the entrance to the queen, so tree 0 is the first one insects pass
 	var by_progress := func(a, b): return _progress(out.path, a) < _progress(out.path, b)
 	trees.sort_custom(by_progress)
@@ -169,12 +183,17 @@ static func _route(nest: Vector2i, steps: Dictionary) -> Array:
 	return out
 
 
-## Hex centers along a route, with the zigzag of a hex line smoothed out.
-static func _points(route: Array) -> Array:
+## Hex centers along a route, with the zigzag of a hex line smoothed out. Junction hexes are
+## kept, and each piece between them is smoothed on its own.
+static func _points(route: Array, junctions: Dictionary = {}) -> Array:
 	var pts: Array = []
-	for cell in route:
-		pts.append(center(cell))
-	pts = _simplify(pts)
+	var piece: Array = []
+	for k in route.size():
+		piece.append(center(route[k]))
+		if (junctions.has(route[k]) and piece.size() > 1) or k == route.size() - 1:
+			var smooth := _simplify(piece)
+			pts += smooth if pts.is_empty() else smooth.slice(1)
+			piece = [center(route[k])]
 	var out: Array = []
 	for p in pts:
 		out.append([snappedf(p.x, 0.001), snappedf(p.y, 0.001)])

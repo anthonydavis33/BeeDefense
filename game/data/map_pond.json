@@ -1,12 +1,13 @@
 {
   "name": "Pond",
-  "_note": "Two trails: the long one along the south bank is open from the start, and path2 opens on wave second_from. They join at the corner where their points become the same. path2 must be the shorter one. Nothing can be planted on water ([x, y, radius]).",
+  "_note": "Two trails: the long one along the south bank is open from the start, and the north one opens on wave 6. They join at the corner where their points become the same. Nothing can be planted on water ([x, y, radius]).",
   "budget_mult": 1.0,
   "unit_px": 40,
   "size": [28, 13],
-  "path":  [[0, 11], [14, 11], [14, 6], [20, 6], [20, 2], [25, 2], [25, 10], [19, 10]],
-  "path2": [[0, 2], [9, 2], [9, 6], [14, 6], [20, 6], [20, 2], [25, 2], [25, 10], [19, 10]],
-  "second_from": 6,
+  "trails": [
+    { "from_wave": 0, "points": [[0, 11], [14, 11], [14, 6], [20, 6], [20, 2], [25, 2], [25, 10], [19, 10]] },
+    { "from_wave": 6, "points": [[0, 2], [9, 2], [9, 6], [14, 6], [20, 6], [20, 2], [25, 2], [25, 10], [19, 10]] }
+  ],
   "water": [[4.6, 6.5, 2.1], [2.6, 6.9, 1.5]],
   "_waves_note": "Keys here replace the same keys in balance.json waves.",
   "waves": {

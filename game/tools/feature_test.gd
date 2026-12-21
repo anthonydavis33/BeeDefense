@@ -19,7 +19,7 @@ var failures := 0
 
 func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
-			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex",
+			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex", "_test_nests",
 			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
 			"_test_captain", "_test_gifts", "_test_difficulty",
 			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
@@ -380,6 +380,48 @@ func _test_hex() -> void:
 	_check("a planted tree stands in its hex", t >= 0 and b.trees[t] == spot)
 
 
+## A hex map with three nests: two open later, and their trails join on the way to the queen.
+func _test_nests() -> void:
+	var m := HexMap.compile({"name": "nests", "size": [12, 6], "nests": {"0,5": 3, "6,0": 5}, "tiles": [
+		". . . . . . N . . . . .",
+		" . . . . . . # . . . . .",
+		"N # # # # # # # # # # Q",
+		" . . . # . . . . . . . .",
+		". . . . # . . . . . . .",
+		" N # # # . . . . . . . .",
+	]})
+	m = GameData.trails_of(m)
+	_check("one trail per nest", m.trails.size() == 3)
+	var waves: Array = m.trails.map(func(t): return t.from_wave)
+	waves.sort()
+	_check("each nest opens on its wave", waves == [0, 3, 5])
+	_check("the longest trail comes first", m.trails[0].points.size() >= 2 and m.trails[0].from_wave == 3)
+	var data := GameData.load_all()
+	data.map = m
+	var b = Battle.new(data)
+	var path = b.path
+	for l in 3:
+		_check("trail %d ends at the queen" % l, path.position_at(path.length, l).distance_to(HexMap.center(Vector2i(11, 2))) < 0.01)
+	for l in [1, 2]:
+		var j: float = path.joins[l][0]
+		_check("trail %d joins the first" % l, j > path.start(l) and j < path.length)
+		_check("and runs with it from there", path.position_at(j + 1.0, l).is_equal_approx(path.position_at(j + 1.0, 0)))
+		_check("but not before", path.position_at(j - 1.0, l).distance_to(path.position_at(j - 1.0, 0)) > 0.5)
+		_check("each stretch counts once", path.own_end(l) == j)
+	var all: float = path.coverage(Vector2(6, 2), 100.0)
+	var want: float = path.length + path.own_end(1) - path.start(1) + path.own_end(2) - path.start(2)
+	_check("coverage counts every stretch once", absf(all - want) < 0.2)
+	b.lives = 1000
+	for n in [2, 4, 6]:
+		b.wave = n - 1
+		b.state = "build"
+		b.start_wave()
+		var used := {}
+		for s in b.spawn_queue:
+			used[int(s.get("lane", 0))] = true
+		_check("wave %d uses %d trails" % [n, b.open_trails(n).size()], used.size() == b.open_trails(n).size())
+
+
 func _test_maps() -> void:
 	for id in GameData.MAPS:
 		var b = Battle.new(GameData.load_all(id))
@@ -569,17 +611,18 @@ func _test_trails() -> void:
 	var path = b.path
 	_check("the first trail is the longer one", path.lanes[1].start > 0.0)
 	_check("both trails end at the queen", path.position_at(path.length, 0) == path.position_at(path.length, 1))
-	_check("they join", path.merge > path.lanes[1].start and path.merge < path.length)
-	for d in [path.merge, path.merge + 3.0, path.length - 1.0]:
+	var merge: float = path.joins[0][1]
+	_check("they join", merge > path.lanes[1].start and merge < path.length and path.joins[1][0] == merge)
+	for d in [merge, merge + 3.0, path.length - 1.0]:
 		_check("and stay together at %.1f" % d, path.position_at(d, 0).distance_to(path.position_at(d, 1)) < 0.01)
-	_check("but are apart before", path.position_at(path.merge - 2.0, 0).distance_to(path.position_at(path.merge - 2.0, 1)) > 2.0)
-	_check("the shared part counts once", absf(path.coverage(Vector2(14, 6), 100.0) - (path.length + path.merge - path.lanes[1].start)) < 0.2)
+	_check("but are apart before", path.position_at(merge - 2.0, 0).distance_to(path.position_at(merge - 2.0, 1)) > 2.0)
+	_check("the shared part counts once", absf(path.coverage(Vector2(14, 6), 100.0) - (path.length + merge - path.lanes[1].start)) < 0.2)
 	_check("nearest finds the second trail", path.nearest(Vector2(4, 2.2)).lane == 1)
 	_check("nothing grows in water", b.plant_problem(b.water[0].pos) != "")
 
 	b = Battle.new(GameData.load_all("pond"))
 	b.lives = 1000
-	b.wave = b.second_from - 2
+	b.wave = b.trail_from[1] - 2
 	b.start_wave()
 	_check("one trail at first", b.spawn_queue.all(func(s): return int(s.get("lane", 0)) == 0))
 	b.state = "build"

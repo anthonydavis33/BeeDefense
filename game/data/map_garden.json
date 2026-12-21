@@ -4,7 +4,7 @@
   "budget_mult": 1.0,
   "unit_px": 40,
   "size": [28, 13],
-  "path": [[0, 6], [16, 6], [16, 2], [8, 2], [8, 11], [21, 11], [21, 5], [27, 5]],
+  "trails": [{ "from_wave": 0, "points": [[0, 6], [16, 6], [16, 2], [8, 2], [8, 11], [21, 11], [21, 5], [27, 5]] }],
   "tunnels": [[21.5, 26.5], [41, 46]],
   "_waves_note": "Keys here replace the same keys in balance.json waves.",
   "waves": {
