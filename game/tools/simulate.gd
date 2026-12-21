@@ -8,6 +8,7 @@
 ##   --waves=60             stop after this many waves
 ##   --strategy=dominant    honey strategy from bot.gd, a comma list, or "all"
 ##   --map=orchard          a map from GameData.MAPS (default meadow)
+##   --map-file=user://maps/my_map.json   a map file instead, such as one from the map editor
 ##   --difficulty=hard      easy, normal (default) or hard
 ##   --challenge=small      a rule twist from challenges.json
 ##   --seed=2               which royal gifts are offered (default 1)
@@ -65,7 +66,8 @@ func _initialize() -> void:
 
 
 func _load(opts: Dictionary, growth) -> Dictionary:
-	var data := GameData.load_all(str(opts.get("map", "meadow")), str(opts.get("difficulty", "normal")), str(opts.get("challenge", "")))
+	var custom: Dictionary = GameData.load_json(str(opts["map-file"])) if opts.has("map-file") else {}
+	var data := GameData.load_all(str(opts.get("map", "meadow")), str(opts.get("difficulty", "normal")), str(opts.get("challenge", "")), custom)
 	data["seed"] = int(opts.get("seed", 1))
 	for kv in opts.get("set", []):
 		var parts: PackedStringArray = str(kv).split("=")

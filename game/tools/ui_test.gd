@@ -59,6 +59,9 @@ func _cell(cell: int) -> Vector2:
 	return main.hex_ctl.get_global_rect().position + main._cell_center(cell)
 
 
+var before_records: Dictionary = {}
+
+
 func _process(_delta: float) -> bool:
 	wait += 1
 	if wait < 3:  # give the UI a few frames to lay out after each step
@@ -269,6 +272,27 @@ func _process(_delta: float) -> bool:
 			main.sound.queue_free()
 			main._load_sound()
 			_check("the sound setting is kept", main.sound.level == 2)
+			# Make a map, play it and go back to the editor
+			before_records = main.records.duplicate()
+			main._show_editor()
+			_check("the editor opens", main.overlay == "editor" and main.help.cells.size() == 28 * 16)
+			_key(KEY_SPACE)
+			_check("keys don't close it", main.help != null)
+			main.help.open_file("res://data/map_thicket.json")
+		35:
+			_click_control(main.help._ui["Playtest"])
+			_check("Playtest plays the map", main.help == null and main.map_id == "custom" and main.battle.nest_routes.size() == 2 and main.battle.wave == 0)
+			main.battle.wave = 1
+			main._save_record(1)
+			_check("without records", main.records == before_records)
+			main.battle.wave = 0
+			main._show_editor()
+			_check("the editor comes back with it", main.help != null and main.help.map_name == "Thicket")
+		36:
+			_click_control(main.help._ui["Close"])
+			_check("and closes", main.help == null and not main.editor_map.is_empty())
+			main._on_map("meadow")
+			_check("a map button leaves it", main.map_id == "meadow" and main.custom_map.is_empty())
 			_check_log()
 			print("UI OK" if failures == 0 else "UI FAIL: %d" % failures)
 			quit(0 if failures == 0 else 1)
@@ -286,8 +310,9 @@ func _check_log() -> void:
 			if not seen.has(d.event):
 				seen[d.event] = []
 			seen[d.event].append(d)
-	var want := {"session_start": 1, "game_start": 7, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "guide_open": 1, "guide_close": 1, "build": 5, "aim": 1,
-		"paint": 7, "infuse": 1, "upgrade": 1, "mastery": 1, "ability": 2, "inspect": 1, "tips_off": 1, "auto": 2, "wave_start": 3, "wave_end": 4, "game_end": 3, "endless": 1}
+	var want := {"session_start": 1, "game_start": 9, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "guide_open": 1, "guide_close": 1, "build": 5, "aim": 1,
+		"paint": 7, "infuse": 1, "upgrade": 1, "mastery": 1, "ability": 2, "inspect": 1, "tips_off": 1, "auto": 2, "wave_start": 3, "wave_end": 4, "game_end": 3, "endless": 1,
+		"editor_open": 2, "editor_close": 2, "playtest": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()
 		_check("log has %d %s, got %d" % [want[k], k, n], n == want[k])

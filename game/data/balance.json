@@ -38,6 +38,21 @@
     "pay_mult": 1.0,
     "switch_cooldown": 20
   },
+  "editor": {
+    "_note": "The map editor's check and balance report (scripts/core/map_check.gd). The check warns below these; the report runs these bots on the map and shows the wave each loses on next to its target on the Meadow.",
+    "min_trees": 6,
+    "min_route": 25,
+    "max_burrow_skip": 7,
+    "min_cover": 2.5,
+    "tree_room": 1.4,
+    "report_waves": 40,
+    "report": [
+      {"strategy": "plain", "target": "15"},
+      {"strategy": "red", "target": "20"},
+      {"strategy": "split", "target": "20-24"},
+      {"strategy": "split+auto", "target": "28"}
+    ]
+  },
   "planting": {
     "_note": "Plant a sapling with essence; it can hold a hive grow_waves waves later. Cost grows per tree planted.",
     "cost": { "Shell": 30 },

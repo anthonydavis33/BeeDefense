@@ -9,6 +9,7 @@ const HexMap = preload("res://scripts/core/hex_map.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 const HelpScreen = preload("res://scripts/game/help_screen.gd")
 const GuideScreen = preload("res://scripts/game/guide_screen.gd")
+const MapEditor = preload("res://scripts/game/map_editor.gd")
 const Tips = preload("res://scripts/game/tips.gd")
 const Goals = preload("res://scripts/core/goals.gd")
 const Sound = preload("res://scripts/game/sound.gd")
@@ -111,6 +112,9 @@ var lbl_goal: Label  ## announces a goal
 var goal_time := 0.0
 var btn_sound: Button
 var btn_guide: Button
+var btn_editor: Button  ## back to the editor, while playtesting its map
+var custom_map: Dictionary = {}  ## the editor's map being played; map_id is then "custom"
+var editor_map: Dictionary = {}  ## the editor's work, kept while it's closed
 ## First-game tips; finished ones are kept in the profile
 var tip_panel: PanelContainer
 var lbl_tip: Label
@@ -162,7 +166,7 @@ var map_layer: Node2D  ## draws hex tiles behind the rest of the map
 
 
 func _ready() -> void:
-	data = GameData.load_all(map_id)
+	data = _load_data()
 	unit = float(data.map.unit_px)
 	_build_ui()
 	if not tool_run:
@@ -180,7 +184,7 @@ func _ready() -> void:
 
 ## Starts a fresh game, or carries on from a saved battle.
 func _new_battle(from: Dictionary = {}) -> void:
-	var fresh := GameData.load_all(map_id, difficulty, challenge)
+	var fresh := _load_data(difficulty, challenge)
 	summary_panel.visible = false
 	fresh["seed"] = 1 if tool_run else randi()
 	battle = Battle.new(fresh)
@@ -309,6 +313,8 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if help != null:
+		if help is MapEditor:
+			return  # it closes with its own button, so a stray key can't lose work
 		if event is InputEventKey and event.pressed and not event.echo \
 				and event.keycode in [KEY_H, KEY_G, KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
 			_close_help()
@@ -1343,6 +1349,10 @@ func _build_ui() -> void:
 	btn_sound = _button("Sound", _on_sound)
 	btn_sound.tooltip_text = "Sound on, quiet or off (M)"
 	top.add_child(btn_sound)
+	btn_editor = _button("Editor", _show_editor)
+	btn_editor.tooltip_text = "Back to the map editor"
+	btn_editor.visible = false
+	top.add_child(btn_editor)
 	btn_start = _button("Start wave", _on_start)
 	top.add_child(btn_start)
 	btn_auto = _button("Auto", _on_auto)
@@ -1555,6 +1565,10 @@ func _build_colony_panel(layer: CanvasLayer) -> void:
 		b.add_theme_font_size_override("font_size", 13)
 		map_buttons[id] = b
 		map_row.add_child(b)
+	var make := _button("Map editor", _show_editor)
+	make.add_theme_font_size_override("font_size", 13)
+	make.tooltip_text = "Draw your own map, check it and play it"
+	map_row.add_child(make)
 
 	var twist_row := HBoxContainer.new()
 	box.add_child(twist_row)
@@ -1921,6 +1935,7 @@ func _refresh_selection() -> void:
 	colony_panel.visible = not honey_panel.visible
 	# Changing map starts over, so only offer it before the first wave or after the last
 	map_row.visible = battle.wave == 0 or not battle.is_active()
+	btn_editor.visible = not custom_map.is_empty()
 	for id in map_buttons:
 		map_buttons[id].set_pressed_no_signal(id == map_id)
 		map_buttons[id].text = str(id).capitalize() + (" (%d)" % int(records[_record_key(id)]) if records.has(_record_key(id)) else "")
@@ -2223,10 +2238,11 @@ func _on_colony(id: String) -> void:
 
 
 func _on_map(id: String) -> void:
-	if id == map_id:
+	if id == map_id and custom_map.is_empty():
 		return
 	map_id = id
-	data = GameData.load_all(map_id)
+	custom_map = {}
+	data = _load_data()
 	_new_battle()
 
 
@@ -2308,7 +2324,7 @@ func _record_key(map: String, twist: String = challenge) -> String:
 
 func _save_record(wave: int) -> void:
 	var key := _record_key(map_id)
-	if tool_run or wave <= int(records.get(key, 0)):
+	if tool_run or not custom_map.is_empty() or wave <= int(records.get(key, 0)):
 		return
 	records[key] = wave
 	var f := FileAccess.open(record_path, FileAccess.WRITE)
@@ -2417,7 +2433,7 @@ func _save_profile() -> void:
 # --- Saved game ---------------------------------------------------------------
 
 func _save_game() -> void:
-	if tool_run or battle.wave == 0:
+	if tool_run or battle.wave == 0 or not custom_map.is_empty():
 		return
 	var state: Dictionary = battle.save_state()
 	if state.is_empty():
@@ -2448,7 +2464,8 @@ func _on_continue() -> void:
 	map_id = saved.map
 	difficulty = saved.difficulty
 	challenge = saved.challenge
-	data = GameData.load_all(map_id)
+	custom_map = {}
+	data = _load_data()
 	_new_battle(saved.battle)
 	_say("Welcome back")
 
@@ -2517,6 +2534,31 @@ func _show_help() -> void:
 	_open_overlay("help")
 
 
+func _show_editor() -> void:
+	if help != null:
+		return
+	help = MapEditor.new()
+	help.setup(custom_map if not custom_map.is_empty() else editor_map)
+	help.playtest.connect(_on_playtest)
+	_open_overlay("editor")
+
+
+## Plays the editor's map from wave 1. Records and saved games are left alone.
+func _on_playtest(m: Dictionary) -> void:
+	editor_map = m
+	custom_map = m
+	map_id = "custom"
+	_close_help()
+	data = _load_data()
+	_new_battle()
+	_say("Playtesting %s" % str(m.get("name", "your map")))
+	_log("playtest", {"name": str(m.get("name", ""))})
+
+
+func _load_data(diff: String = "normal", twist: String = "") -> Dictionary:
+	return GameData.load_all("meadow" if not custom_map.is_empty() else map_id, diff, twist, custom_map)
+
+
 func _show_guide() -> void:
 	if help != null:
 		return
@@ -2533,6 +2575,8 @@ func _open_overlay(kind: String) -> void:
 
 
 func _close_help() -> void:
+	if help is MapEditor:
+		editor_map = help.to_map()  # kept for next time
 	if help != null:
 		help.queue_free()
 		help = null

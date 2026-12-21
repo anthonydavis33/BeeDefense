@@ -37,6 +37,24 @@ const SETTABLE := ["grass", "tree", "water", "bramble", "rock", "log", "flower:r
 	"flower:green", "flower:blue", "flower:amber"]
 
 
+static var problems: Array = []  ## what the last `compile` found wrong, for the map check
+static var _quiet := false
+
+
+static func _problem(text: String) -> void:
+	problems.append(text)
+	if not _quiet:
+		push_error(text)
+
+
+## What's wrong with a map file, as sentences; [] when it compiles cleanly.
+static func problems_of(m: Dictionary) -> Array:
+	_quiet = true
+	compile(m.duplicate(true))
+	_quiet = false
+	return problems.duplicate()
+
+
 static func key_of(cell: Vector2i) -> String:
 	return "%d,%d" % [cell.x, cell.y]
 
@@ -90,6 +108,7 @@ static func corners(c: Vector2) -> PackedVector2Array:
 
 ## Turn a hex map into plain map data. Maps without `tiles` come back unchanged.
 static func compile(m: Dictionary) -> Dictionary:
+	problems = []
 	if not m.has("tiles"):
 		return m
 	var legend: Dictionary = LEGEND.duplicate()
@@ -104,7 +123,7 @@ static func compile(m: Dictionary) -> Dictionary:
 			var ch := line[2 * col + (row & 1)]
 			if ch != " ":
 				if not legend.has(ch):
-					push_error("%s: unknown tile '%s' at [%d, %d]" % [m.get("name", "map"), ch, col, row])
+					_problem("%s: unknown tile '%s' at [%d, %d]" % [m.get("name", "map"), ch, col, row])
 				else:
 					cells[Vector2i(col, row)] = legend[ch]
 			col += 1
@@ -130,7 +149,7 @@ static func compile(m: Dictionary) -> Dictionary:
 				"sapling":
 					var key := "%d,%d" % [col, row]
 					if not waves.has(key):
-						push_error("%s: sapling at [%s] has no wave in `saplings`" % [m.get("name", "map"), key])
+						_problem("%s: sapling at [%s] has no wave in `saplings`" % [m.get("name", "map"), key])
 					saplings.append([c.x, c.y, int(waves.get(key, 1))])
 				"water":
 					water.append([c.x, c.y, RADIUS])
@@ -142,7 +161,7 @@ static func compile(m: Dictionary) -> Dictionary:
 				flowers.append([c.x, c.y, tile.substr(7)])
 				cells[cell] = "grass"
 	if nests.is_empty() or queen.x < 0:
-		push_error("%s: a hex map needs a nest (N) and a queen (Q)" % m.get("name", "map"))
+		_problem("%s: a hex map needs a nest (N) and a queen (Q)" % m.get("name", "map"))
 		return out
 	var name: String = m.get("name", "map")
 	var toggles := _toggles(m, cells, name)
@@ -161,7 +180,7 @@ static func compile(m: Dictionary) -> Dictionary:
 	if m.has("boss_nest"):
 		boss_nest = trails.map(func(t): return key_of(t.nest_cell)).find(str(m.boss_nest))
 		if boss_nest < 0:
-			push_error("%s: boss_nest %s isn't a nest" % [m.get("name", "map"), m.boss_nest])
+			_problem("%s: boss_nest %s isn't a nest" % [m.get("name", "map"), m.boss_nest])
 	# Every other setting of the toggles, for walkers and for flyers. A route seen before reuses
 	# its trail. routes[nest][setting] = [walkers' trail, flyers' trail]
 	var known := {}
@@ -181,7 +200,7 @@ static func compile(m: Dictionary) -> Dictionary:
 			for walkers in [true, false]:
 				var route := _route(trails[k].nest_cell, queen, cells, toggles, state, walkers)
 				if route.size() < 2:
-					push_error("%s: the nest at %s can't reach the queen with toggles %s" % [name, key_of(trails[k].nest_cell), key])
+					_problem("%s: the nest at %s can't reach the queen with toggles %s" % [name, key_of(trails[k].nest_cell), key])
 				if not known.has(str(route)):
 					known[str(route)] = trails.size()
 					trails.append({"route": route, "from_wave": trails[k].from_wave, "nest": k})
@@ -224,7 +243,7 @@ static func compile(m: Dictionary) -> Dictionary:
 	for a in out.trails.size():
 		for b in a:
 			if out.trails[a].points == out.trails[b].points:
-				push_error("%s: two routes come out the same; a burrow has to cut a corner" % name)
+				_problem("%s: two routes come out the same; a burrow has to cut a corner" % name)
 	if not toggles.is_empty():
 		out["toggles"] = toggles
 		out["routes"] = routes
@@ -234,7 +253,7 @@ static func compile(m: Dictionary) -> Dictionary:
 	for key in m.get("under", {}):
 		under[cell_of(key)] = str(m.under[key])
 		if not under[cell_of(key)] in SETTABLE:
-			push_error("%s: can't hide '%s' under %s" % [name, m.under[key], key])
+			_problem("%s: can't hide '%s' under %s" % [name, m.under[key], key])
 	out["under"] = under
 	# Number trees from the entrance to the queen, so tree 0 is the first one insects pass
 	var by_progress := func(a, b): return _progress(out.path, a) < _progress(out.path, b)
@@ -261,21 +280,21 @@ static func _toggles(m: Dictionary, cells: Dictionary, name: String) -> Array:
 			for g in list:
 				cs.append(cell_of(g))
 				if cells.get(cell_of(g), "") != "gate":
-					push_error("%s: switch %s lists %s, which isn't a gate (G)" % [name, key, g])
+					_problem("%s: switch %s lists %s, which isn't a gate (G)" % [name, key, g])
 			gates.append(cs)
 		if cells.get(cell_of(key), "") != "switch" or gates.size() != 2:
-			push_error("%s: switch %s needs an S tile and two lists of gates" % [name, key])
+			_problem("%s: switch %s needs an S tile and two lists of gates" % [name, key])
 		out.append({"kind": "switch", "cell": cell_of(key), "gates": gates, "start": int(s.get("start", 0))})
 	for key in m.get("burrows", {}):
 		var b: Dictionary = m.burrows[key]
 		if cells.get(cell_of(key), "") != "burrow" or cells.get(cell_of(b.to), "") != "burrow":
-			push_error("%s: burrow %s to %s needs an O tile at both ends" % [name, key, b.to])
+			_problem("%s: burrow %s to %s needs an O tile at both ends" % [name, key, b.to])
 		out.append({"kind": "burrow", "cell": cell_of(key), "to": cell_of(b.to), "start": 1 if b.get("plugged", false) else 0})
 	if out.size() > MAX_TOGGLES:
-		push_error("%s: at most %d switches and burrows" % [name, MAX_TOGGLES])
+		_problem("%s: at most %d switches and burrows" % [name, MAX_TOGGLES])
 	for cell in cells:
 		if cells[cell] == "gate" and not out.any(func(t): return t.kind == "switch" and t.gates.any(func(l): return cell in l)):
-			push_error("%s: gate %s belongs to no switch" % [name, key_of(cell)])
+			_problem("%s: gate %s belongs to no switch" % [name, key_of(cell)])
 	return out
 
 
@@ -286,7 +305,7 @@ static func _events(m: Dictionary, cells: Dictionary, toggles: Array, name: Stri
 	for ev in m.get("events", []):
 		var id := str(ev.get("id", ""))
 		if id == "" or ids.has(id):
-			push_error("%s: every event needs its own id (%s)" % [name, id])
+			_problem("%s: every event needs its own id (%s)" % [name, id])
 		ids[id] = true
 		var when: Dictionary = ev.get("when", {})
 		var e := {"id": id, "name": str(ev.get("name", id)), "warn": str(ev.get("warn", "")), "do": []}
@@ -295,9 +314,9 @@ static func _events(m: Dictionary, cells: Dictionary, toggles: Array, name: Stri
 		elif when.has("pay"):
 			e["pay"] = when.pay
 			if not ev.has("at"):
-				push_error("%s: event %s is paid for, so it needs an `at` hex to click" % [name, id])
+				_problem("%s: event %s is paid for, so it needs an `at` hex to click" % [name, id])
 		else:
-			push_error("%s: event %s needs `when` with `wave` or `pay`" % [name, id])
+			_problem("%s: event %s needs `when` with `wave` or `pay`" % [name, id])
 		if ev.has("at"):
 			e["at"] = cell_of(ev.at)
 		for a in ev.get("do", []):
@@ -308,16 +327,16 @@ static func _events(m: Dictionary, cells: Dictionary, toggles: Array, name: Stri
 			if a.has("message"):
 				act = {"kind": "message", "text": str(a.message)}
 			if act.is_empty():
-				push_error("%s: event %s has an action I don't know: %s" % [name, id, a])
+				_problem("%s: event %s has an action I don't know: %s" % [name, id, a])
 				continue
 			if act.kind in ["clear", "set_tile"]:
 				var tile: String = cells.get(act.at, "")
 				if tile in WALKABLE or tile in ["tree", "switch", ""]:
-					push_error("%s: event %s can't change the %s hex at %s" % [name, id, tile, key_of(act.at)])
+					_problem("%s: event %s can't change the %s hex at %s" % [name, id, tile, key_of(act.at)])
 				if act.kind == "set_tile":
 					act["to"] = str(a.get("to", "grass"))
 					if not act.to in SETTABLE:
-						push_error("%s: event %s can't make a '%s' hex" % [name, id, act.to])
+						_problem("%s: event %s can't make a '%s' hex" % [name, id, act.to])
 			if act.kind in ["plug", "unplug", "set_switch"]:
 				var want := "switch" if act.kind == "set_switch" else "burrow"
 				act["toggle"] = -1
@@ -325,7 +344,7 @@ static func _events(m: Dictionary, cells: Dictionary, toggles: Array, name: Stri
 					if toggles[t].kind == want and toggles[t].cell == act.at:
 						act.toggle = t
 				if act.toggle < 0:
-					push_error("%s: event %s: no %s at %s" % [name, id, want, key_of(act.at)])
+					_problem("%s: event %s: no %s at %s" % [name, id, want, key_of(act.at)])
 				act["to"] = int(a.get("to", 0)) if act.kind == "set_switch" else (1 if act.kind == "plug" else 0)
 			e.do.append(act)
 		out.append(e)
@@ -376,7 +395,7 @@ static func _route(nest: Vector2i, queen: Vector2i, cells: Dictionary, toggles: 
 				steps[n] = steps[cell] + 1
 				todo.append(n)
 	if not steps.has(nest):
-		push_error("The nest at %s can't reach the queen" % nest)
+		_problem("The nest at %s can't reach the queen" % key_of(nest))
 		return [nest]
 	var out: Array = [nest]
 	var cell := nest

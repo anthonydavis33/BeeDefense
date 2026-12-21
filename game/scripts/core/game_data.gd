@@ -21,12 +21,13 @@ static func load_json(path: String) -> Variant:
 
 ## Returns a fresh copy each call, so callers may change values (e.g. simulator overrides).
 ## `map` is a key of MAPS, `difficulty` one of difficulty.json.
-## `challenge` is one of challenges.json, or "".
-static func load_all(map: String = "meadow", difficulty: String = "normal", challenge: String = "") -> Dictionary:
+## `challenge` is one of challenges.json, or "". `custom` is a map file's contents to use instead
+## of `map` (the editor's maps).
+static func load_all(map: String = "meadow", difficulty: String = "normal", challenge: String = "", custom: Dictionary = {}) -> Dictionary:
 	var data := {
 		"balance": load_json(DATA_DIR + "balance.json"),
 		"enemies": load_json(DATA_DIR + "enemies.json"),
-		"map": HexMap.compile(load_json(DATA_DIR + MAPS[map])),
+		"map": HexMap.compile(custom.duplicate(true) if not custom.is_empty() else load_json(DATA_DIR + MAPS[map])),
 		"honey": load_json(DATA_DIR + "honey.json"),
 		"specials": load_json(DATA_DIR + "specials.json"),
 		"traits": load_json(DATA_DIR + "traits.json"),

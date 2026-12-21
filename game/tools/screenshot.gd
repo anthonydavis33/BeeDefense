@@ -1,5 +1,6 @@
 ## Renders the game mid-wave and saves a PNG. Needs a window (not --headless).
 ##   godot --path game --script res://tools/screenshot.gd -- --out=C:/path/shot.png --wave=7
+## --editor opens the map editor on the map instead (--select=col,row picks a hex there).
 extends SceneTree
 
 const Bot = preload("res://scripts/core/bot.gd")
@@ -14,6 +15,8 @@ var want_stealth := false
 var want_enemy := ""
 var select_caste := ""  ## "none" shows the colony panel
 var map := "meadow"
+var editor := false
+var editor_select := ""
 var strategy := "split+auto+plant+mortar+lance+nurse+ability"  ## --strategy= for another bot
 
 
@@ -35,6 +38,10 @@ func _initialize() -> void:
 			want_enemy = a.substr(8)
 		elif a.begins_with("--caste="):
 			select_caste = a.substr(8)
+		elif a == "--editor":
+			editor = true
+		elif a.begins_with("--select="):
+			editor_select = a.substr(9)
 	main = load("res://scenes/main.tscn").instantiate()
 	main.tool_run = true
 	main.map_id = map
@@ -50,6 +57,14 @@ func _process(_delta: float) -> bool:
 			print("saved ", out_path)
 			quit(0)
 			return true
+		return false
+	if editor:
+		if main.help == null:
+			main._show_editor()
+			main.help.open_file("res://data/" + main.GameData.MAPS[map])
+			if editor_select != "":
+				main.help.select(main.HexMap.cell_of(editor_select))
+			shot_frames = 5
 		return false
 	main.speed = 3
 	if b.state == "build":

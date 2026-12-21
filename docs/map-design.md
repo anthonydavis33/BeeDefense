@@ -1,6 +1,6 @@
 # Maps: hex tiles, dynamic maps, an editor and mods
 
-Status: steps 1 to 4 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails; events, obstacles, switches and burrows; the Thicket, a map that uses them). The editor is next. The rest is a proposal. It covers three things that depend on each other:
+Status: steps 1 to 5 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails; events, obstacles, switches and burrows; the Thicket, a map that uses them; the map editor). Share codes and data mods are next. The rest is a proposal. It covers three things that depend on each other:
 
 1. Maps drawn on hex tiles instead of a path of points.
 2. Maps that change during a game: several starts, teleports, switchable routes, obstacles you pay to clear, areas that open later.
@@ -281,6 +281,24 @@ Simulator, wave lost on (seed 1 unless noted):
 | hard plain, split | 10, 19 | 12, 20 |
 
 Weak builds lose a wave or two to the second nest, which needs hives ready before it opens. Builds that mix colors gain a wave or two: the busiest trees cover more path than on the Meadow (13 units at the loop tree), and almost every tree can forage three colors. A full smoke run wins the stage.
+
+## Step 5 results
+
+The map editor (`scripts/game/map_editor.gd`) opens from the "Map editor" button in the Colony panel, before the first wave. It edits a map file's contents directly, so what it saves is the same format as the built-in maps.
+
+- **Brushes:** one per tile, with Paint (click or drag), Fill (the joined hexes of one tile) and Mirror (the matching hex on the other half). There is only one queen: painting a new one turns the old one into path.
+- **Select** (or right-click with any tool) shows what a hex does: the wave a nest opens on and whether bosses come from it, the wave a sapling grows, what an obstacle hides and what clearing it costs, which hole a burrow joins and what plugging it costs, which gates a switch opens in each position, and changes on a wave ("on wave 14 this hex becomes water", with forecast text). Two burrow holes painted one after the other join up by themselves.
+- **Show the map at wave n** draws the map as it is on that wave: nests and saplings not open yet are dark, and wave changes are applied.
+- **Trails:** the routes the game works out are drawn over the tiles as you edit, with the switches and burrows as they start.
+- **Check** (`scripts/core/map_check.gd`) runs after every change. Errors (no queen, a nest that can't reach it, a burrow with one hole, an event on a hex that can't change) stop a playtest. Warnings are advice: fewer than 6 trees, a missing flower color, a route under 25 units, a burrow that skips more than 7 units, a tree that covers under 2.5 units or reaches one color, and trees that touch. The limits are in `balance.json` `editor`.
+- **Playtest** plays the map from wave 1. Records and saved games are left alone, and an "Editor" button goes back to it. The editor keeps its work while it's closed, and keys that close other screens don't close it.
+- **Balance report** plays plain, red, split and split + auto essence on the map, one after another on a thread, and shows the wave each loses on next to its target on the Meadow. A full run of the four takes about a minute.
+- **Save** writes `user://maps/<name>.json`, and **Open** lists saved maps and the built-in hex maps (opened as copies).
+- The simulator plays a saved map with `--map-file=`, and `GameData.load_all` takes a map's contents as its fourth argument.
+
+`tools/editor_test.gd` checks that the Meadow and the Thicket come out of the editor exactly as they went in, along with painting, fill, mirror, burrows, gates, prices, wave changes, the preview, saving, opening, the check and the report. The UI test plays a map from the editor and goes back.
+
+Not built yet: map size is fixed by the map you start from (the starter is 28 by 16), there's no undo, and wave events can only change a hex (messages and switch flips in a map file are kept but can't be added in the editor).
 
 ## Questions to settle
 
