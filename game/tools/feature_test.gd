@@ -10,6 +10,7 @@ const Tips = preload("res://scripts/game/tips.gd")
 const Goals = preload("res://scripts/core/goals.gd")
 const Sound = preload("res://scripts/game/sound.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
+const HexMap = preload("res://scripts/core/hex_map.gd")
 
 const DT := 0.05
 
@@ -18,7 +19,7 @@ var failures := 0
 
 func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
-			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps",
+			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex",
 			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
 			"_test_captain", "_test_gifts", "_test_difficulty",
 			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
@@ -354,6 +355,29 @@ func _test_colony() -> void:
 	_check("power upgrades have a limit", b.colony.brood == int(b.colony_types.brood.max_level) and b.colony_cost("brood") == -1)
 	b.wax = 0
 	_check("can't buy without wax", not b.buy_colony("jelly"))
+
+
+func _test_hex() -> void:
+	for cell in [Vector2i(0, 0), Vector2i(5, 3), Vector2i(12, 8), Vector2i(27, 15)]:
+		_check("hex %s round trip" % cell, HexMap.cell_at(HexMap.center(cell) + Vector2(0.2, -0.2)) == cell)
+		for n in HexMap.neighbors(cell):
+			_check("hex %s neighbor %s is one apart" % [cell, n], is_equal_approx(HexMap.center(cell).distance_to(HexMap.center(n)), 1.0))
+	var m := HexMap.compile({"name": "test", "tiles": [
+		"N # # . .",
+		" . . # . .",
+		". . T # Q",
+		" . s r . .",
+	], "saplings": {"1,3": 4}})
+	_check("a hex path runs from nest to queen", m.path[0] == [0.0, 0.0] and m.path[-1] == [4.0, snappedf(2 * HexMap.H, 0.001)])
+	_check("hex trees, saplings and flowers", m.trees.size() == 1 and m.saplings.size() == 1 and m.saplings[0][2] == 4
+		and Vector2(m.saplings[0][0], m.saplings[0][1]).is_equal_approx(HexMap.center(Vector2i(1, 3))) and m.flowers[0][2] == "red")
+	var b = _battle()
+	_check("the Meadow is a hex map", not b.hex_cells.is_empty())
+	var spot: Vector2 = b.plant_spot(Vector2(14.3, 1.6))
+	_check("planting snaps to a hex", spot == HexMap.center(HexMap.cell_at(Vector2(14.3, 1.6))))
+	_check("no planting on the path", b.plant_problem(b.path.position_at(5.0)) != "")
+	var t: int = b.plant(Vector2(14.3, 1.6))
+	_check("a planted tree stands in its hex", t >= 0 and b.trees[t] == spot)
 
 
 func _test_maps() -> void:

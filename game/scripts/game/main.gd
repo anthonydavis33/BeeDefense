@@ -5,6 +5,7 @@ extends Node2D
 const GameData = preload("res://scripts/core/game_data.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Effects = preload("res://scripts/core/effects.gd")
+const HexMap = preload("res://scripts/core/hex_map.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 const HelpScreen = preload("res://scripts/game/help_screen.gd")
 const GuideScreen = preload("res://scripts/game/guide_screen.gd")
@@ -155,6 +156,8 @@ var log_dirs: Array = PlaytestLog.default_dirs()
 var wave_combos := {}  ## combo triggers this wave, for the log
 var wave_leaks := {}  ## enemy type -> leaks this wave, for the log
 var end_logged := false
+var hex_cache: Dictionary = {}  ## hex tile shapes in pixels for the current map
+var map_layer: Node2D  ## draws hex tiles behind the rest of the map
 
 
 func _ready() -> void:
@@ -434,6 +437,10 @@ func _enemy_at(px: Vector2) -> int:
 	return best
 
 
+func _from_px(px: Vector2) -> Vector2:
+	return (px - ORIGIN) / unit
+
+
 func _to_px(u: Vector2) -> Vector2:
 	return ORIGIN + u * unit
 
@@ -442,10 +449,18 @@ func _to_px(u: Vector2) -> Vector2:
 
 func _draw() -> void:
 	var map_size := Vector2(data.map.size[0], data.map.size[1]) * unit
-	draw_rect(Rect2(ORIGIN, map_size), COL_GRASS)
+	var hex: bool = data.map.has("hex")
+	if hex:
+		_update_map_layer()
+	else:
+		draw_rect(Rect2(ORIGIN, map_size), COL_GRASS)
+		if not hex_cache.is_empty():
+			hex_cache = {}
+			map_layer.queue_redraw()
 
 	for w in battle.water:
-		_draw_area(_to_px(w.pos), w.r * unit, COL_WATER, Color.TRANSPARENT)
+		if not hex:
+			_draw_area(_to_px(w.pos), w.r * unit, COL_WATER, Color.TRANSPARENT)
 
 	# The second trail goes first, so the one that's open from the start lies on top
 	var pts := PackedVector2Array()
@@ -454,8 +469,9 @@ func _draw() -> void:
 		for p in battle.path.lanes[lane].points:
 			pts.append(_to_px(p))
 		var open: bool = lane == 0 or battle.is_second_open(battle.wave + (0 if battle.state == "wave" else 1))
-		draw_polyline(pts, COL_PATH_EDGE if open else COL_GRASS.darkened(0.2), unit * 0.9)
-		draw_polyline(pts, COL_PATH if open else COL_GRASS.lerp(COL_PATH, 0.35), unit * 0.75)
+		if not hex:
+			draw_polyline(pts, COL_PATH_EDGE if open else COL_GRASS.darkened(0.2), unit * 0.9)
+			draw_polyline(pts, COL_PATH if open else COL_GRASS.lerp(COL_PATH, 0.35), unit * 0.75)
 		_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter" if open else "opens on wave %d" % battle.second_from, Color.WHITE)
 	for t in battle.path.tunnels:
 		_draw_tunnel(t[0], t[1])
@@ -735,6 +751,70 @@ func _draw() -> void:
 
 
 ## A light tint and a few moving marks, so the weather shows without hiding the path.
+## Hex tiles sit on a layer of their own behind everything else, drawn again only when the map
+## changes. Sending hundreds of hexes every frame cost about a fifth of the frame rate.
+func _update_map_layer() -> void:
+	if map_layer == null:
+		map_layer = Node2D.new()
+		map_layer.show_behind_parent = true
+		map_layer.draw.connect(_draw_map_layer)
+		add_child(map_layer)
+	if not is_same(hex_cache.get("map"), data.map):
+		_build_hex_cache()
+		map_layer.queue_redraw()
+
+
+func _draw_map_layer() -> void:
+	if hex_cache.is_empty():
+		return
+	map_layer.draw_rect(Rect2(ORIGIN, Vector2(data.map.size[0], data.map.size[1]) * unit), COL_GRASS)
+	for t in hex_cache.tiles:
+		map_layer.draw_colored_polygon(t.poly, t.color)
+	map_layer.draw_multiline(hex_cache.edges, Color(0, 0, 0, 0.10), 1.0)
+	map_layer.draw_multiline(hex_cache.path_edges, COL_PATH_EDGE, 2.0)
+
+
+func _build_hex_cache() -> void:
+	var cells: Dictionary = data.map.hex.cells
+	var box := PackedVector2Array([ORIGIN, ORIGIN + Vector2(data.map.size[0] * unit, 0),
+		ORIGIN + Vector2(data.map.size[0], data.map.size[1]) * unit, ORIGIN + Vector2(0, data.map.size[1] * unit)])
+	var tiles: Array = []
+	var edges := PackedVector2Array()
+	var path_edges := PackedVector2Array()
+	for cell in cells:
+		var tile: String = cells[cell]
+		var col: Color
+		match tile:
+			"path", "queen":
+				col = COL_PATH
+			"nest":
+				col = COL_PATH.darkened(0.15)
+			"water":
+				col = COL_WATER
+			_:
+				# A faint pattern so the grass reads as tiles
+				col = COL_GRASS.lightened(0.04 * ((cell.x * 2 + cell.y) % 3) - 0.02)
+		var corners := PackedVector2Array()
+		for p in HexMap.corners(HexMap.center(cell)):
+			corners.append(_to_px(p))
+		for part in Geometry2D.intersect_polygons(corners, box):
+			tiles.append({"poly": part, "color": col})
+		var walk: bool = tile in HexMap.WALKABLE
+		for k in 6:
+			var a := corners[k]
+			var b := corners[(k + 1) % 6]
+			if not Rect2(box[0], box[2] - box[0]).grow(1.0).has_point((a + b) * 0.5):
+				continue
+			# Each edge once; a path tile's edge next to a non-path tile is the path's border
+			var other: Vector2i = HexMap.cell_at((_from_px(a) + _from_px(b)) * 0.5 * 2.0 - HexMap.center(cell))
+			var other_walk: bool = cells.get(other, "") in HexMap.WALKABLE
+			if walk and not other_walk:
+				path_edges.append_array([a, b])
+			elif cell < other or not cells.has(other):
+				edges.append_array([a, b])
+	hex_cache = {"map": data.map, "tiles": tiles, "edges": edges, "path_edges": path_edges}
+
+
 func _draw_weather(map_size: Vector2) -> void:
 	var col := Color(battle.weather_types[battle.weather].color)
 	draw_rect(Rect2(ORIGIN, map_size), Color(col, 0.22 if battle.weather == "fog" else 0.1))
@@ -877,13 +957,13 @@ func _draw_crosshair(u: Vector2, radius: float, col: Color) -> void:
 
 
 func _draw_plant_ghost() -> void:
-	var c := _to_px(plant_hover)
+	var c := _to_px(battle.plant_spot(plant_hover))
 	var ok: bool = battle.plant_problem(plant_hover) == ""
 	var r: float = battle.hive_range() * unit
 	_draw_area(c, r, Color(0.6, 1, 0.6, 0.10) if ok else Color(1, 0.4, 0.4, 0.10),
 		Color(0.6, 1, 0.6, 0.7) if ok else Color(1, 0.4, 0.4, 0.7))
 	draw_circle(c, unit * 0.22, COL_SAPLING if ok else Color(1, 0.4, 0.4))
-	_draw_label(c + Vector2(14, -10), "covers %.1f" % battle.path_coverage_at(plant_hover), Color.WHITE)
+	_draw_label(c + Vector2(14, -10), "covers %.1f" % battle.path_coverage_at(battle.plant_spot(plant_hover)), Color.WHITE)
 
 
 ## Color of a special: its honey color (key is "<color>_<Essence>").

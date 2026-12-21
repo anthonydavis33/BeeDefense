@@ -4,6 +4,7 @@
 extends RefCounted
 
 const PathCurve = preload("res://scripts/core/path_curve.gd")
+const HexMap = preload("res://scripts/core/hex_map.gd")
 const WaveBuilder = preload("res://scripts/core/wave_builder.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 const Effects = preload("res://scripts/core/effects.gd")
@@ -43,6 +44,7 @@ var guards: Array = []  ## Guard Bees on the path: {ability, dist, pos, stamina}
 var path
 var second_from := 0  ## wave the second trail opens on; 0 if the map has only one
 var water: Array = []  ## ponds nothing can be planted in: {pos, r}
+var hex_cells: Dictionary = {}  ## on a hex map, [col, row] -> tile; saplings are planted on grass hexes
 var map_size := Vector2.ZERO
 var trees: Array[Vector2] = []
 var tree_coverage: Array[float] = []
@@ -130,6 +132,7 @@ func _init(data: Dictionary) -> void:
 	second_from = int(data.map.get("second_from", 0))
 	for w in data.map.get("water", []):
 		water.append({"pos": Vector2(w[0], w[1]), "r": float(w[2])})
+	hex_cells = data.map.get("hex", {}).get("cells", {})
 	captain_type = data.captain
 	var post: Vector2 = path.position_at(path.length * 0.5)
 	captain = {"pos": post, "goal": post, "cooldown": 0.0, "xp": 0.0, "level": 0}
@@ -352,12 +355,20 @@ func plant_cost() -> Dictionary:
 	return out
 
 
+## Where a tree planted at `p` would stand: the middle of its hex on a hex map.
+func plant_spot(p: Vector2) -> Vector2:
+	return p if hex_cells.is_empty() else HexMap.center(HexMap.cell_at(p))
+
+
 ## Why planting at `p` would fail, or "".
 func plant_problem(p: Vector2) -> String:
 	if not is_active():
 		return "Not now"
+	p = plant_spot(p)
 	if p.x < 0.3 or p.y < 0.3 or p.x > map_size.x - 0.3 or p.y > map_size.y - 0.3:
 		return "Outside the map"
+	if not hex_cells.is_empty() and hex_cells.get(HexMap.cell_at(p), "") != "grass":
+		return "Trees only grow on grass"
 	for w in water:
 		if w.pos.distance_to(p) < w.r + 0.3:
 			return "Trees don't grow in water"
@@ -1015,7 +1026,7 @@ func plant(p: Vector2) -> int:
 	for k in cost:
 		essence[k] -= cost[k]
 	planted += 1
-	_add_tree(p, _upcoming_wave() + (1 if state == "wave" else 0) + int(cfg.planting.grow_waves), "planted")
+	_add_tree(plant_spot(p), _upcoming_wave() + (1 if state == "wave" else 0) + int(cfg.planting.grow_waves), "planted")
 	return trees.size() - 1
 
 

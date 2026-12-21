@@ -1,6 +1,7 @@
 ## Loads the JSON data files. The game and the simulator both read balance from here.
 extends RefCounted
 
+const HexMap = preload("res://scripts/core/hex_map.gd")
 const DATA_DIR := "res://data/"
 
 
@@ -25,7 +26,7 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 	var data := {
 		"balance": load_json(DATA_DIR + "balance.json"),
 		"enemies": load_json(DATA_DIR + "enemies.json"),
-		"map": load_json(DATA_DIR + MAPS[map]),
+		"map": HexMap.compile(load_json(DATA_DIR + MAPS[map])),
 		"honey": load_json(DATA_DIR + "honey.json"),
 		"specials": load_json(DATA_DIR + "specials.json"),
 		"traits": load_json(DATA_DIR + "traits.json"),

@@ -1,0 +1,241 @@
+# Maps: hex tiles, dynamic maps, an editor and mods
+
+Status: step 1 of the build order is built (hex format, the Meadow converted, hex drawing). The rest is a proposal. It covers three things that depend on each other:
+
+1. Maps drawn on hex tiles instead of a path of points.
+2. Maps that change during a game: several starts, teleports, switchable routes, obstacles you pay to clear, areas that open later.
+3. Tools for us, content creators and modders: a text format, an in-game editor with a balance check, share codes and data mods.
+
+## What other tower defense games do
+
+| Idea | Where it shows up | What it does for play |
+| --- | --- | --- |
+| Several entrances | Kingdom Rush (most maps in the later games), BTD6 Flooded Valley (top and bottom at once) | Splits the player's coverage. The interesting question is where the routes meet. |
+| Starts that change during a game | Sanctum 2, a student thesis project | Keeps players adapting instead of building one fixed answer. |
+| Pay to remove an obstacle | BTD6 "removables": a set price per map, not scaled by difficulty, and a challenge rule can change or ban it | Turns spare money into space. On Heirophant's Forest, removing a blocked spring floods a lakebed and makes the bloons walk a longer path. |
+| Route switches | BTD6 Workshop gizmos change which track is active, plus a conveyor that speeds bloons up 50% | Lets the player route enemies past their best defense. |
+| Moving parts | BTD6 Geared (rotating ring carrying towers) and Sanctuary | Spectacle more than strategy, and costly to build. |
+| Map changes over time | Kingdom Rush 6 maps change during the stage. Another TD has earthquakes that widen the play area each wave. | Gives the map a story arc across a game. |
+| Path that grows | Rogue Tower, Rogue Castle | The route gets longer as the game goes, so placement keeps mattering. |
+| Hex tiles that build the path | Hexguardian: killed enemies drop hex tiles that extend routes, improve build spots, or close a loop to stop a portal spawning | Map making becomes part of play. |
+| Clickable map events | Kingdom Rush: small things on the map you can click, pre-placed towers, background events | Small, cheap moments of delight. |
+| Portals | Portal Sentinels is built around enemy portals and mazes. Kingdom Rush Origins teleports enemies back as a tower power. | Breaks the "one line" reading of the map. |
+| Sharing | BTD6 Challenge Editor and Map Editor: test it, then share a 7-letter code through the Content Browser. Infinitode 2 has a map editor. | Gives content creators something to make and post. |
+
+What I take from this:
+
+- **Every change should be visible before it happens.** Sanctum and Kingdom Rush change maps to keep players thinking, not to punish them. We already forecast weather and champions a wave ahead; map events should work the same way.
+- **Paying to clear things works best when it buys space, not power.** BTD6 removables open room for towers or lengthen the route. That suits us: a cleared bramble frees a tree or a flower.
+- **Moving parts are the least value for the effort.** I'd skip them.
+- **Mazing (players blocking the path to make enemies walk farther) is a different genre.** Our hives live in trees beside a fixed path, so I'd keep the path in the map maker's hands and let the player change it only through switches and clearing.
+
+## 1. Hex tile maps
+
+### The grid
+
+- Pointy-top hexes in axial coordinates (q, r), as in the Red Blob Games hex guide. Distance, neighbors and lines are short formulas there.
+- One hex is one map unit across, so ranges in the data files keep their meaning. Today's maps are 28 × 13 units, so about 28 × 15 hexes.
+- Use the same hex orientation as the honeycomb panel, so the game has one visual language.
+
+### Tiles
+
+| Tile | Meaning |
+| --- | --- |
+| grass | Empty. Saplings can be planted here. |
+| path | Enemies walk along the centers of connected path tiles. |
+| nest | Where a lane starts (enemies enter). |
+| queen | Where every lane ends. |
+| tree | A hive spot. |
+| sapling | A tree that becomes usable at a set wave (as now). |
+| flower:red ... flower:amber | A flower patch. |
+| water | Blocks planting (the Pond's circles become tiles). |
+| tunnel | A path tile where nothing reaches enemies (the Garden). |
+| rock, bramble, log | Obstacles: block planting, may hide a tree or a flower, and some can be cleared. |
+| bridge | A path tile that crosses another path tile, so a route can cross itself. |
+
+### Compiling to what we have
+
+The key design decision: **a hex map compiles into the map data the rules already use.** The loader walks the path tiles from each nest to the queen and turns the hex centers into the point lists that `path_curve.gd` reads. Trees, saplings, flowers and water become today's coordinates.
+
+So the battle rules, the simulator, saving and the bot keep working unchanged. Hexes are the authoring and drawing layer. The first step is converting the Meadow to hex and checking that the simulator's ladder lands within a wave of where it is now.
+
+Where a path forks or crosses, walking the tiles is ambiguous. A map can then list the route explicitly as a sequence of hexes. The editor always writes it, so this only matters for hand-written files.
+
+### Text format
+
+Maps stay single JSON files. The tiles go in as rows of characters, so a modder can draw a map in a text editor and git diffs stay readable. Odd rows are shifted half a hex, as on the screen.
+
+```json
+{
+  "format": 2,
+  "name": "Thicket",
+  "author": "you",
+  "legend": {".": "grass", "#": "path", "N": "nest", "Q": "queen", "T": "tree",
+             "r": "flower:red", "b": "flower:blue", "~": "water", "x": "bramble"},
+  "tiles": [
+    "N####......T.....",
+    " ...#..r..T....b.",
+    "....###########..",
+    " ..T.....x....#..",
+    "......~~......#Q."
+  ],
+  "saplings": [{"at": [9, 3], "from_wave": 6}],
+  "events": [],
+  "waves": {"growth": 1.2}
+}
+```
+
+## 2. Dynamic maps
+
+### One idea underneath: lanes
+
+The Pond already has two lanes, and the rules measure every enemy's `dist` so that a bigger number is always closer to the queen on any lane. That one idea carries almost everything:
+
+| Feature | As lanes |
+| --- | --- |
+| Several starts | One lane per nest. |
+| A route switch | Two lanes from the same nest. The switch picks which lane new enemies use; enemies already walking keep theirs. |
+| A teleport | A lane whose points jump from the entry tile to the exit tile. `dist` jumps forward by the length of path skipped, so "bigger is closer" still holds. |
+| A cleared shortcut or a blocked one | A lane that opens or closes. |
+| A path that grows | A new nest farther back, opening at a set wave. |
+
+The change to `path_curve.gd` is to generalize from "the first lane and an optional second lane" to any number of lanes, each measured backwards from the queen. Today's rule that `path2` must be shorter and end with the same points becomes the general rule that lanes share their tail into the queen. `path.shared()` already exists for comparing two enemies.
+
+### Events
+
+Everything that changes is an event in the map file: a trigger plus actions, run by the rules in `scripts/core`, so the simulator and saved games see the same thing.
+
+```json
+"events": [
+  {"id": "east_nest", "when": {"wave": 8}, "do": [{"open_lane": "east"}],
+   "warn": "Insects will come from the east from wave 8"},
+  {"id": "old_log", "when": {"pay": {"wax": 400}}, "at": [12, 6],
+   "do": [{"clear": [12, 6]}, {"open_tree": [12, 6]}]},
+  {"id": "sluice", "when": {"switch": true}, "at": [18, 4],
+   "lanes": ["north", "south"], "cooldown_waves": 1}
+]
+```
+
+Triggers:
+
+- `wave`: at the start of a wave. These are shown a wave early, like the weather forecast.
+- `pay`: the player clicks the tile and pays wax or essence. Each clearing can cost more than the last, like infusions do.
+- `switch`: the player flips it between waves, or during a wave with a cooldown.
+- `kills`, `boss_killed`: after a goal in this game.
+- `random`: picked from the game's seed, like weather and champions, so the forecast and loaded games agree.
+
+Actions: `open_lane`, `close_lane`, `set_lane` (for switches), `clear` (remove an obstacle tile), `open_tree`, `add_flower`, `set_tile` (for example water rising over grass), and `message`.
+
+### The features, with a rule for each
+
+**Several starts (nests).** Each nest has a lane, a wave it opens from, and optionally its own share of the wave. Draw the lanes so they meet: a tree at a junction is worth more than one on a branch, which gives the map a clear point of interest.
+
+**Teleports (burrows).** In a bee game these can be holes: an insect drops into one and comes out of another. Rules:
+- Teleports only carry walkers; flyers stay on the path. This gives Flying another meaning.
+- A teleport should skip less path than the hives near its exit can cover, so it shifts where the fighting happens rather than deleting the map.
+- Inside the hole is a tunnel (nothing reaches them), and pools placed at the exit catch them as they come out.
+- The player could pay to plug a burrow (a `pay` event), which closes the shortcut lane.
+
+**Route switches (sluices, gates).** A switch that the player flips is a strong tool, because the player can always send enemies down the longer route. Options for keeping it a choice:
+- The two routes pass different trees and flowers, so the "short" one may be where your hives already are.
+- Flipping costs a little wax or has a cooldown measured in waves.
+- Or the switch flips on a schedule shown in the forecast, and the player just plans for it.
+
+My recommendation is the first option for most maps, with the cooldown as a backstop.
+
+**Obstacles you pay to clear.** Brambles, logs and stones that hide a tree spot, a flower patch, a sapling site or a shortcut. Clearing buys room, not raw power. Prices go up with each clearing, so it is a late use for wax like the colony upgrades. A challenge can change or ban them, as BTD6 does.
+
+**Areas that open later.** A meadow corner overgrown until wave 10, a tree spot behind water until the water drops at wave 15. These generalize today's saplings: the map gets bigger as the game goes on, giving the player new decisions in the late game.
+
+**Changes the player doesn't control.** Water rising over part of the map (Pond), a fallen branch that blocks one route at wave 12 (forcing the other), a nest that opens farther back so the path grows (Rogue Tower's idea). All are announced a wave ahead.
+
+**Seasons (a bee idea of our own).** Flowers bloom and fade by wave: spring flowers early, late bloomers from wave 12. This would push players to repaint honeycombs mid-game. It touches the pollen economy heavily, so I'd try it on one map first rather than make it general.
+
+### What the rules need to keep
+
+- **Visible ahead of time:** every `wave` and `random` event appears in the "Next wave" line one wave before.
+- **Saved:** event state (cleared tiles, switch positions, open lanes) goes in `SAVED`, and `_test_save` covers a map with events.
+- **The bot:** the simulator bot needs to clear obstacles when it has spare wax, and to set switches toward its strongest hives, or the balance ladder can't measure dynamic maps.
+- **Counters:** a feature that only helps enemies (a teleport, a new nest) needs at least two things the player can do about it, as traits do.
+- **Caps:** nothing on a map deals damage without the usual caps.
+
+## 3. Tools
+
+### For us and content creators: an in-game editor
+
+A new screen (`scripts/game/map_editor.gd`) with:
+
+- A hex brush for each tile, plus erase, fill and a mirror tool.
+- Route tools: click hexes in order to set a lane, drag a nest, link two burrows.
+- An events list: add, edit and preview each event, and a slider to view the map at any wave.
+- **Check:** the queen is reachable from every nest, every lane ends at the queen, there are enough trees, each honey color has flowers, no tree sits on the path, and teleports don't skip too much.
+- **Playtest:** play the map straight from the editor.
+- **Balance report:** runs the simulator bot on the map in the background (plain, red, split and split+auto) and shows the wave each one loses on, next to the targets. As far as I've found, no other tower defense editor tells the creator how hard the map is. It would also give us a quick way to tune our own maps.
+
+### Sharing
+
+- Maps save to `user://maps/<name>.json`.
+- **Share codes:** the map compressed and encoded as text, to paste anywhere (BTD6 does this with 7-letter codes, but those need a server; ours would be longer and need none).
+- Records key on a hash of the map's contents, so changing a map starts its records over.
+- Steam Workshop can come later if the game goes on Steam. The file format above works with it unchanged.
+
+### For modders: data mods first
+
+Every balance number already lives in `game/data`, and challenges already change data by path with `set` and `mult`. That's most of a mod system:
+
+- `user://mods/<mod name>/mod.json` holds a name, version, game version, and the same `set` and `mult` as challenges.
+- A mod can also add whole files: new maps, enemies, specials and gifts.
+- The Colony panel lists mods with a checkbox each. Records and goals are kept apart for modded games.
+- A validator gives clear errors (unknown enemy in a wave mix, a trait with no counter, a missing color).
+
+**Script mods (new code) can wait.** Godot can load extra code from `.pck` files, but its own docs warn that a downloaded mod can contain malicious code, and GDScript has no sandbox. Data mods can't do harm, and they cover maps, numbers and new combinations of existing mechanics. New mechanics stay with us for now.
+
+## Build order
+
+1. **Hex format and converter.** Load hex maps by compiling them into today's map data. Convert the Meadow and check that the simulator ladder lands within a wave of now. Draw hex tiles in `main.gd`.
+2. **Lanes for any number of routes.** Generalize `path_curve.gd`, then move the Pond's `path2` and the Garden's tunnels onto it.
+3. **Events.** Triggers, actions, forecasting, saving and the bot. First: extra nests, paid clearing, switches and burrows.
+4. **A new map built to show this off,** with its balance ladder tuned.
+5. **The editor,** with the check, playtest and balance report.
+6. **Share codes and data mods.**
+7. Later: convert the other three maps, try seasons on one map, and add Steam Workshop if the game goes on Steam.
+
+## Step 1 results
+
+The Meadow is now a hex map (`game/data/map.json`), converted with `tools/maps/to_hex.py`. The path's corners snapped to hex centers, so it runs about half a unit lower in places and is 39.4 units long instead of 40. Trees and flowers moved by up to a hex. The converter picks each tree's hex to keep its path coverage and nearest flower colors close to before, and weighs staying in place heavily (moving trees to match coverage exactly changed their flowers and did worse).
+
+Simulator, wave lost on, old Meadow against hex Meadow (seed 1 unless noted):
+
+| Build | Old | Hex | Target |
+| --- | --- | --- | --- |
+| plain | 15 | 15 | 15 |
+| red, amber | 20, 20 | 20, 20 | 20 |
+| purple, blue | 18, 19 | 15, 20 | 18–19 |
+| split (seeds 1, 2, 3) | 24, 24, 24 | 20, 24, 24 | 20–24 |
+| split, no gifts | 20 | 20 | 20 |
+| split + auto essence (seeds 1, 2, 3) | 29, 29, 29 | 27, 27, 25 | 28 |
+| split + auto + plant | 28 | 29 | 28–30 |
+| plain + abilities | 18 | 20 | 17 |
+| strongest (split + auto + plant + master1 + colony) | 34 | over 35 (no leaks through 35) | 34–35 |
+| castes, colony, masteries, easy, hard | | within a wave of their targets | |
+
+The one clear drop is auto essence, two to four waves. Purple alone is very sensitive to which flowers sit nearest a tree and swung between 15 and 20 across conversions.
+
+Drawing: the hex tiles are drawn on their own layer and only redrawn when the map changes. Sending them every frame cost about a fifth of the frame rate.
+
+## Questions to settle
+
+1. **Where hives can go:** keep hives on trees only, with saplings as today? Trees are the game's identity, and they let map makers control where players can build.
+2. **Old maps:** convert all four maps to hex (my recommendation, one at a time, checking balance each time), or leave them as they are?
+3. **Route switches:** controlled by the player with a cooldown, or flipped on a forecast schedule?
+4. **Mods:** start with data mods only?
+
+## Sources
+
+- [Bloons Wiki: Removable](https://www.bloonswiki.com/Removable), [Obstacle Demolition](https://www.bloonswiki.com/Obstacle_Demolition), [Flooded Valley](https://www.bloonswiki.com/Flooded_Valley), [Geared](https://www.bloonswiki.com/Geared), [Workshop](https://www.bloonswiki.com/Workshop_(BTD6)), [Challenge Editor](https://www.bloonswiki.com/Challenge_Editor), [Map Editor](https://www.bloonswiki.com/Map_Editor)
+- [Kingdom Rush: the wonderful campaign level design](https://www.gamedeveloper.com/design/kingdom-rush---the-wonderful-campaign-level-design), [Kingdom Rush 5 Alliance review](https://gamingtrend.com/reviews/kingdom-rush-5-alliance-td-review-lacking-depth-where-it-matters/), [Kingdom Rush 6 beginner's guide](https://www.pocketgamer.com/kingdom-rush-6-genesis/beginners-guide/)
+- [Sanctum 2 level design update](https://www.moddb.com/news/sanctum-2-level-design-update/)
+- [Rogue Tower on Steam](https://store.steampowered.com/app/1843760/Rogue_Tower), [Rogue Castle](https://tomparadise.itch.io/rogue-castle)
+- [Hexguardian](https://store.epicgames.com/p/hexguardian-2b0cbe), [Portal Sentinels](https://store.steampowered.com/app/3630370/), [Infinitode 2](https://store.steampowered.com/app/937310/)
+- [Red Blob Games: Hexagonal Grids](https://www.redblobgames.com/grids/hexagons/)
+- [Godot docs: Exporting packs, patches, and mods](https://docs.godotengine.org/en/stable/tutorials/export/exporting_pcks.html)
