@@ -42,6 +42,7 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 		"challenges": load_json(DATA_DIR + "challenges.json"),
 		"champions": load_json(DATA_DIR + "champions.json"),
 		"goals": load_json(DATA_DIR + "goals.json"),
+		"tips": load_json(DATA_DIR + "tips.json"),
 	}
 	data.enemies = _without_notes(data.enemies)
 	# A map may replace parts of the wave setup, such as its creature mix

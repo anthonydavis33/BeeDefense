@@ -23,7 +23,7 @@ Two rules from the design doc still apply to everything below:
 
 ---
 
-**Also built since this list was written:** Burst, Lance and Nurse hives; the Swarm Strike ability; Herder Ant, Grasshopper, Shellback, Hornet Raider, Mole Cricket and Dragonfly; the Honey Badger and Hornet Queen bosses; and the Regrowing, Burrowing and color-resistant traits. Then: Static and Focus hives, the Guard Bees ability, and the Orchard's Gnat, Slug, Rhino Beetle (the Charger) and Bombardier. Then: the Pond's Mosquito, Flatworm (the Splitter), Spider and Bullfrog boss, and the Bumblebee Captain (the Hero). Then: Fanning hives (the Cone), Waxworks (Income), the Lure ability (Pull), and as hive masteries the Coup sting (Execute) and Concussive wax (Stun). Then: the Garden's Bull Ant (the Enrager), Jewel Beetle (close to the Mirror mantis), Centipede and Hedgehog boss. Then: Martyr (the Kamikaze, paid in pollen) and Lookout (the Range buff) hives, and champions.
+**Also built since this list was written:** Burst, Lance and Nurse hives; the Swarm Strike ability; Herder Ant, Grasshopper, Shellback, Hornet Raider, Mole Cricket and Dragonfly; the Honey Badger and Hornet Queen bosses; and the Regrowing, Burrowing and color-resistant traits. Then: Static and Focus hives, the Guard Bees ability, and the Orchard's Gnat, Slug, Rhino Beetle (the Charger) and Bombardier. Then: the Pond's Mosquito, Flatworm (the Splitter), Spider and Bullfrog boss, and the Bumblebee Captain (the Hero). Then: Fanning hives (the Cone), Waxworks (Income), the Lure ability (Pull), and as hive masteries the Coup sting (Execute) and Concussive wax (Stun). Then: the Garden's Bull Ant (the Enrager), Jewel Beetle (close to the Mirror mantis), Centipede and Hedgehog boss. Then: Martyr (the Kamikaze, paid in pollen) and Lookout (the Range buff) hives, and champions. Then: Amber honey, with a Hush combo that stops insects using their powers.
 
 ---
 
@@ -75,13 +75,13 @@ Two rules from the design doc still apply to everything below:
 | Armor shred | Lowers armor | Acid, corrosion | Rot | **Built** |
 | Freeze | Frozen solid; can shatter for bonus damage | Ice towers | Frost honey, Shatter | **Built** |
 | Stun | Stops everything briefly, including abilities | Blast towers | Concussive wax (Bomb mastery) | **Built** |
-| Sticky / glue | Slow that lasts until it wears off, spreads by contact | Glue towers | **Amber honey** (propolis is the real bee glue) | New |
+| Sticky / glue | Slow that lasts until it wears off, spreads by contact | Glue towers | **Amber honey** (propolis is the real bee glue) | **Built** |
 | Knockback | Pushes enemies back along the path | Wind and gust towers | Gust combo | **Built** |
 | Pull / gather | Drags enemies together | Vortex towers | Lure ability: clumps enemies for bombs | **Built** |
 | Confuse | Enemies walk backward briefly | Charm effects | Smoke ability | **Built** |
 | Reveal | Lets stealth enemies be targeted | Radar and detector towers | Scout hive, Toxic Pool | **Built** |
 | Execute | Instantly kills enemies below a health % | Finisher towers | Coup sting (Scout mastery) | **Built** |
-| Bounty | Extra currency from kills | Bounty towers | **Harvest**: extra essence or wax per kill | New |
+| Bounty | Extra currency from kills | Bounty towers | **Harvest**: the amber and green border combo | **Built** |
 | Shatter / reaction | Bonus when two effects meet (frozen + bomb, burning + poison) | Element combo TDs | All six color pairs have a border combo | **Built** |
 
 ### Support, economy and player abilities

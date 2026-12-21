@@ -6,6 +6,7 @@ const Battle = preload("res://scripts/core/battle.gd")
 const Effects = preload("res://scripts/core/effects.gd")
 const GameData = preload("res://scripts/core/game_data.gd")
 const Bot = preload("res://scripts/core/bot.gd")
+const Tips = preload("res://scripts/game/tips.gd")
 const Goals = preload("res://scripts/core/goals.gd")
 const Sound = preload("res://scripts/game/sound.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
@@ -23,7 +24,8 @@ func _initialize() -> void:
 			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
 			"_test_masteries", "_test_mastery_effects", "_test_weather", "_test_fan_and_waxworks", "_test_lure",
 			"_test_tunnels", "_test_garden_creatures", "_test_challenges", "_test_damage",
-			"_test_champions", "_test_martyr_and_lookout", "_test_goals"]:
+			"_test_champions", "_test_martyr_and_lookout", "_test_goals",
+			"_test_amber", "_test_tips"]:
 		call(test)
 	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -1053,3 +1055,91 @@ func _test_goals() -> void:
 		p.kills[t] = 500
 	got = Goals.check(data.goals, b, p, {})
 	_check("kills count over all games", "guide" in got and "kills" in got)
+
+
+func _test_amber() -> void:
+	var b = _battle()
+	var e := _add(b, "beetle", 5.0)
+	var next := _add(b, "beetle", 5.3)
+	var third := _add(b, "beetle", 5.5)
+	var moth := _add(b, "moth", 5.0, ["flying"])
+	var h: Dictionary = _hive(b, 0, "sting", ["amber"])
+	b._apply_honey(0, e)
+	_check("amber coats the insect and one neighbor", e.coat_t > 0.0 and next.coat_t > 0.0 and third.coat_t <= 0.0)
+	b._apply_honey(0, moth)
+	_check("but not flyers", moth.coat_t <= 0.0)
+	_check("stings hurt it more", is_equal_approx(Effects.deal(e, 10.0, true), 11.5))
+	_check("nothing else does", is_equal_approx(Effects.deal(e, 10.0, false), 10.0))
+	Effects.tick(e, DT, 0.6, {})
+	_check("and it is slower", is_equal_approx(e.slow, 0.15))
+	for k in range(1, 5):
+		b.paint(0, k, "amber")
+	b._apply_honey(0, e)
+	_check("five cells rub off on more", h.honey.tier == 3 and third.coat_t > 0.0)
+
+	b = _battle()
+	e = _add(b, "beetle", 5.0)
+	_hive(b, 0, "sting", ["amber", "amber", "amber"])
+	b.infuse(0, 0, "Fang")
+	b._apply_specials(0, e)
+	_check("Encase holds and exposes", e.root_t > 1.0 and is_equal_approx(e.vuln, 0.5))
+	next = _add(b, "beetle", 5.0)
+	b._apply_specials(0, next)
+	_check("then has to recharge", next.root_t <= 0.0)
+
+	b = _battle()
+	e = _add(b, "wasp", 5.0)
+	_hive(b, 0, "sting", ["amber", "red"])
+	b._apply_combos(0, e)
+	_check("Flare sets fires", e.burn_t > 0.0)
+	b = _battle()
+	e = _add(b, "wasp", 5.0)
+	_hive(b, 0, "sting", ["amber", "blue"])
+	b._apply_combos(0, e)
+	_check("Glaze freezes", e.freeze_t > 0.0)
+	e["freeze_t"] = 0.0
+	b.hives[0].combo_cd.clear()
+	b._apply_combos(0, e)
+	_check("but not again at once", e.freeze_t <= 0.0)
+	b = _battle()
+	e = _add(b, "wasp", 5.0)
+	_hive(b, 0, "sting", ["amber", "green"])
+	b._apply_combos(0, e)
+	var wax: int = b.wax
+	e["hp"] = 0.0
+	b._remove_dead()
+	_check("Harvest pays 3 more wax", b.wax == wax + 7)
+	b = _battle()
+	e = _add(b, "hopper", 5.0)
+	_hive(b, 0, "sting", ["amber", "purple"])
+	b._apply_combos(0, e)
+	e["act_cd"] = 0.0
+	b._behave(DT)
+	_check("Hush stops a Grasshopper leaping", is_equal_approx(e.dist, 5.0))
+	e["hush_t"] = 0.0
+	b._behave(DT)
+	_check("until it wears off", e.dist > 5.0)
+	for id in GameData.load_all().honey:
+		for kind in b.essence_kinds():
+			_check("%s + %s has a special" % [id, kind], b.specials.has(id + "_" + kind))
+		_check("%s has a god" % id, b.gods.has(id))
+		for other in GameData.load_all().honey:
+			_check("%s + %s has a combo" % [id, other], id >= other or b.combos.has(id + "+" + other))
+
+
+func _test_tips() -> void:
+	var tips: Array = GameData.load_all().tips.tips
+	var b = Battle.new(GameData.load_all())
+	var done := {}
+	_check("the first tip is to build", Tips.pick(tips, b, done).id == "build")
+	b.build_hive(0)
+	_check("then to start", Tips.pick(tips, b, done).id == "start" and done.has("build"))
+	b.start_wave()
+	b.spawn_queue.clear()
+	_check("then nothing until there's pollen", Tips.pick(tips, b, done).is_empty())
+	b.hives[0].pollen["red"] = 50.0
+	_check("then honey", Tips.pick(tips, b, done).id == "honey")
+	b.paint(0, 0, "red")
+	_check("then more of it", Tips.pick(tips, b, done).id == "cluster")
+	for t in tips:
+		_check("tip %s is handled" % t.id, not Tips.is_done(t.id, Battle.new(GameData.load_all())))

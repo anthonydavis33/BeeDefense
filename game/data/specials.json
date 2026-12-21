@@ -15,5 +15,9 @@
 
   "blue_Fang":  { "name": "Shatter",    "kind": "shatter", "bonus": 1.0, "stacks": 5, "freeze": 1.0, "immune": 3.0, "air": false },
   "blue_Shell": { "name": "Frost Pool", "kind": "pool", "effect": "chill", "stacks": 3, "freeze": 1.2, "immune": 3.0, "cooldown": 5.0, "zone_seconds": 3.0, "half_length": 0.8, "air": false },
-  "blue_Wing":  { "name": "Blizzard",   "kind": "aura", "effect": "chill", "stacks": 4, "freeze": 0.8, "immune": 3.0, "cooldown": 0.6, "air": true }
+  "blue_Wing":  { "name": "Blizzard",   "kind": "aura", "effect": "chill", "stacks": 4, "freeze": 0.8, "immune": 3.0, "cooldown": 0.6, "air": true },
+
+  "amber_Fang":  { "name": "Encase",     "kind": "encase", "hold": 1.5, "bonus": 0.5, "cooldown": 6.0, "air": false },
+  "amber_Shell": { "name": "Resin Pool", "kind": "pool", "effect": "coat", "slow": 0.2, "vuln": 0.2, "duration": 3.0, "cooldown": 5.0, "zone_seconds": 3.0, "half_length": 0.8, "air": false },
+  "amber_Wing":  { "name": "Sap Mist",   "kind": "aura", "effect": "coat", "slow": 0.12, "vuln": 0.12, "duration": 1.5, "cooldown": 0.5, "air": true }
 }

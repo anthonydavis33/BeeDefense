@@ -1,0 +1,15 @@
+{
+  "_note": "First-game tips, one at a time, in this order. Each shows while its moment lasts (scripts/game/tips.gd) and goes away for good once the player has done it or it has been up for `seconds`. They never say which colors react: the playtest checks whether people find out.",
+  "seconds": 40,
+  "tips": [
+    { "id": "build",   "text": "Click a dark green tree, then pick a hive below the map. Sting is a good first one." },
+    { "id": "start",   "text": "Press Space to start the first wave. You can keep building while it runs." },
+    { "id": "honey",   "text": "Your bees have brought pollen. Click a hive, pick a color on the right and fill the center cell." },
+    { "id": "ability", "text": "Press Q, then click the path to drop Caltrops. Abilities are free, so use them every wave." },
+    { "id": "upgrade", "text": "You have wax to spare. Click a hive and press U to upgrade it, or build another." },
+    { "id": "cluster", "text": "Fill cells next to the center with the same color to make the hive's attack stronger." },
+    { "id": "infuse",  "text": "You can afford an infusion. Click a hive, pick an essence under Infuse, then click a group of 3 or more same-color cells." },
+    { "id": "captain", "text": "Right-click the map to send your Captain, the big bee, where insects get through." },
+    { "id": "mastery", "text": "A hive can pick a mastery. Click it and choose one of the two gold buttons." }
+  ]
+}

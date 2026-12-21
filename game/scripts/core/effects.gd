@@ -23,6 +23,8 @@ static func new_status() -> Dictionary:
 		"burrows": false, "burrow_up": 0.0, "burrow_down": 0.0, "burrow_clock": 0.0, "surface_t": 0.0,
 		"tunnel": false, "frenzy": 0.0, "adapts": false,
 		"curl_t": 0.0, "curl_block": 0.0,
+		"coat_t": 0.0, "coat_slow": 0.0, "coat_vuln": 0.0,
+		"hush_t": 0.0, "bounty_t": 0.0, "bounty": 0,
 		"burn_by": "", "poison_by": "", "rot_by": "",  # who to credit: a tree index, "captain" or "abilities"
 	}
 
@@ -121,6 +123,26 @@ static func crack(e: Dictionary, duration: float) -> bool:
 	return true
 
 
+## Amber: a sticky coating. The insect is slower and stings hurt it more while it lasts. The
+## strongest coating counts; they don't add up.
+static func coat(e: Dictionary, slowed: float, bonus: float, duration: float, air: bool) -> bool:
+	if not reaches(e, air) or e.resist == "coat":
+		return false
+	_adapt(e, "coat")
+	e["coat_slow"] = maxf(e.coat_slow if e.coat_t > 0.0 else 0.0, slowed)
+	e["coat_vuln"] = maxf(e.coat_vuln if e.coat_t > 0.0 else 0.0, bonus)
+	e["coat_t"] = maxf(e.coat_t, duration)
+	return true
+
+
+## Hush: an insect with a power can't use it.
+static func hush(e: Dictionary, duration: float) -> bool:
+	if not (e.has("act_cd") or e.champion != "") or is_under(e):
+		return false
+	e["hush_t"] = maxf(e.hush_t, duration * e.cc)
+	return true
+
+
 ## A Jewel Beetle shrugs off whichever honey touched it last, until another one does.
 static func _adapt(e: Dictionary, effect: String) -> void:
 	if e.adapts:
@@ -153,6 +175,8 @@ static func deal(e: Dictionary, amount: float, is_sting: bool) -> float:
 		amount = maxf(1.0, amount - effective_armor(e))
 		if e.curl_t > 0.0:
 			amount *= 1.0 - e.curl_block
+		if e.coat_t > 0.0:
+			amount *= 1.0 + e.coat_vuln
 	if e.vuln_t > 0.0:
 		amount *= 1.0 + e.vuln
 	e["unhurt_t"] = 0.0
@@ -229,7 +253,7 @@ static func tick(e: Dictionary, dt: float, slow_cap: float, dealt: Dictionary) -
 		e["shield"] = minf(e.shield_max, e.shield + e.shield_rate * dt)
 	if e.burrows and not is_held(e):
 		e["burrow_clock"] = fmod(e.burrow_clock + dt, e.burrow_up + e.burrow_down)
-	for key in ["chill_t", "freeze_t", "thaw_t", "crack_t", "turn_t", "surface_t", "haste_t", "curl_t"]:
+	for key in ["chill_t", "freeze_t", "thaw_t", "crack_t", "turn_t", "surface_t", "haste_t", "curl_t", "coat_t", "hush_t", "bounty_t"]:
 		if e[key] > 0.0:
 			e[key] -= dt
 	if e.chill_t <= 0.0:
@@ -256,7 +280,7 @@ static func tick(e: Dictionary, dt: float, slow_cap: float, dealt: Dictionary) -
 		e["grounded_t"] -= dt
 	if e.reveal_t > 0.0:
 		e["reveal_t"] -= dt
-	var total := 0.0
+	var total: float = e.coat_slow if e.coat_t > 0.0 else 0.0
 	for src in e.slows.keys():
 		var s: Array = e.slows[src]
 		s[1] -= dt
@@ -294,4 +318,10 @@ static func active(e: Dictionary) -> Array:
 		out.append("turn")
 	if e.haste_t > 0.0:
 		out.append("haste")
+	if e.coat_t > 0.0:
+		out.append("coat")
+	if e.hush_t > 0.0:
+		out.append("hush")
+	if e.bounty_t > 0.0:
+		out.append("bounty")
 	return out

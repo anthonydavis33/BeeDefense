@@ -85,7 +85,7 @@ static func _basics(data: Dictionary) -> String:
 	t += "Insects drop essence. Pick one under Infuse and click a group of %d or more joined same-color cells to give the hive a special power. Essence can also plant new trees.\n" % int(hc.infuse_min_cluster)
 	t += "Specials that touch [b]fuse[/b] and get stronger. Fuse %d in one hive and a Bee God takes it over.\n\n" % int(hc.fusion.god_needs)
 	t += _head("Keys")
-	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R D: abilities\nF: send the Captain    Esc: cancel    M: sound    G: field guide    H: this help\nThe game saves at the start of each wave."
+	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R D: abilities\nF: send the Captain    Esc: cancel    M: sound    N: auto waves\nClick an insect: inspect it    G: guide    H: help\nThe game saves at the start of each wave."
 	return t
 
 
@@ -106,7 +106,8 @@ static func _hives(data: Dictionary, costs: Dictionary) -> String:
 static func _honey(data: Dictionary) -> String:
 	var t := _head("Honey colors")
 	var does := {"burn": "burns over time and ignores armor", "slow": "slows insects down",
-		"poison": "poison that stacks up with every hit", "freeze": "chills; enough hits freeze an insect solid"}
+		"poison": "poison that stacks up with every hit", "freeze": "chills; enough hits freeze an insect solid",
+		"coat": "a sticky coat; insects are slower and stings hurt them more"}
 	for id in data.honey:
 		var h: Dictionary = data.honey[id]
 		t += "[color=%s][b]%s[/b][/color]: %s.\n" % ["#" + Color(h.color).lightened(0.3).to_html(false), h.name, does[h.effect]]

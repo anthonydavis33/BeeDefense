@@ -12,5 +12,13 @@
   "blue+red":     { "name": "Crack",  "color": "#ffffff", "kind": "crack",  "duration": 4.0, "radius": 1.0, "max_hit": 6, "cooldown": 6.0, "max_edges": 3,
                     "desc": "breaks armor and shields near the stung enemy for 4 s" },
   "blue+green":   { "name": "Scent",  "color": "#7fe3e0", "kind": "reveal", "duration": 4.0, "radius": 2.5, "cooldown": 6.0, "max_edges": 3,
-                    "desc": "reveals hidden and burrowed enemies near the stung one" }
+                    "desc": "reveals hidden and burrowed enemies near the stung one" },
+  "amber+red":    { "name": "Flare",   "color": "#ffa01f", "kind": "ignite", "dps": 10, "duration": 3.0, "radius": 1.0, "max_hit": 5, "cooldown": 6.0, "max_edges": 3,
+                    "desc": "sets the stung enemy and up to 4 near it on fire" },
+  "amber+blue":   { "name": "Glaze",   "color": "#e4f6ff", "kind": "glaze",  "duration": 0.8, "immune": 4.0, "radius": 1.0, "max_hit": 4, "cooldown": 6.0, "max_edges": 3,
+                    "desc": "freezes the stung enemy and up to 3 near it at once" },
+  "amber+green":  { "name": "Harvest", "color": "#d7e34a", "kind": "bounty", "wax": 3, "duration": 5.0, "max_hit": 1, "cooldown": 6.0, "max_edges": 3,
+                    "desc": "the stung enemy drops 3 more wax if it dies within 5 s" },
+  "amber+purple": { "name": "Hush",    "color": "#c9a2ff", "kind": "hush",   "duration": 4.0, "radius": 1.5, "max_hit": 6, "cooldown": 6.0, "max_edges": 3,
+                    "desc": "insects near the stung one can't use their powers for 4 s: no leaping, healing, raiding or webs" }
 }

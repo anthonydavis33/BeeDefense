@@ -622,8 +622,12 @@ func describe_special(id: String, s: Dictionary = {}) -> String:
 			return "%s: stung enemies take +%d%% damage for %ds" % [s.name, roundi(float(s.bonus) * 100), int(s.duration)]
 		"rot":
 			return "%s: poison up to %d stacks, each strips %d armor" % [s.name, int(s.max_stacks), int(s.armor_per_stack)]
+		"encase":
+			return "%s: every %ds a sting traps an enemy for %.1fs, and it takes +%d%% damage%s" % [s.name, int(s.cooldown), float(s.hold), roundi(float(s.bonus) * 100), air]
+		"aura" when s.effect == "coat":
+			return "%s: everything in range is sticky: %d%% slower, stings hurt %d%% more%s" % [s.name, roundi(float(s.slow) * 100), roundi(float(s.vuln) * 100), air]
 		"pool":
-			return "%s: leaves a %s pool on the path every %ds%s" % [s.name, s.effect, int(s.cooldown),
+			return "%s: leaves a %s pool on the path every %ds%s" % [s.name, "sticky" if s.effect == "coat" else s.effect, int(s.cooldown),
 				", which reveals stealth" if s.has("reveal_seconds") else ""]
 		"drift":
 			return "%s: %s cloud drifts back up the path every %ds%s" % [s.name, s.effect, int(s.cooldown), air]
@@ -657,7 +661,10 @@ func describe_attack(i: int) -> String:
 				parts.append("Poison %.1f/s per stack, up to %d stacks, %.0f s" % [e.dps, int(ht.max_stacks), e.duration])
 			"freeze":
 				parts.append("Chill: %d stings freeze for %.1f s" % [int(ht.stacks), e.duration])
-		if hz.tier >= 3:
+			"coat":
+				parts.append("Sticky coat for %.1f s: %d%% slower, stings hurt %d%% more, rubs off on %d nearby" % [e.duration, roundi(e.slow * 100), roundi(e.vuln * 100),
+					int(ht.tier3_spread_max if hz.tier >= 3 else ht.spread_max)])
+		if hz.tier >= 3 and ht.effect != "coat":
 			parts.append({"chill_splash": "chills nearby enemies", "spread": "spreads to a neighbor", "splash": "splashes nearby enemies",
 				"spread_on_death": "spreads on death"}.get(str(ht.tier3), str(ht.tier3)))
 		parts.append("center cluster %d" % hz.cluster)
@@ -1407,6 +1414,9 @@ func _gods(dt: float) -> void:
 				Effects.burn(e, float(g.burn_dps), float(g.duration), true, i)
 			if g.has("slow"):
 				Effects.slow(e, "god", float(g.slow), float(g.duration), true)
+			if g.has("root"):
+				Effects.ground(e, float(g.root))
+				Effects.root(e, float(g.root))
 			if g.has("hex"):
 				Effects.hex(e, float(g.hex), float(g.duration))
 			if g.has("rot_stacks"):
@@ -1428,14 +1438,14 @@ func _stun_hive(i: int, how: Dictionary, from: Vector2) -> void:
 ## What some creatures do besides walking: raid hives, heal others, slime, charge, leap, drop passengers.
 func _behave(dt: float) -> void:
 	for e in enemies.duplicate():
-		if e.champion != "" and champion_types[e.champion].has("haste") and e.hp > 0.0 and not Effects.is_held(e):
+		if e.champion != "" and champion_types[e.champion].has("haste") and e.hp > 0.0 and e.hush_t <= 0.0 and not Effects.is_held(e):
 			var rally: Dictionary = champion_types[e.champion].haste
 			var room := int(rally.max_hit)
 			for other in enemies:
 				if room > 0 and not is_same(other, e) and other.pos.distance_to(e.pos) <= float(rally.radius):
 					Effects.hasten(other, float(rally.amount), dt * 2.0)
 					room -= 1
-		if not e.has("act_cd") or e.hp <= 0.0 or Effects.is_held(e):
+		if not e.has("act_cd") or e.hp <= 0.0 or Effects.is_held(e) or e.hush_t > 0.0:
 			continue
 		var et: Dictionary = enemy_types[e.type]
 		if et.has("heals"):
@@ -1600,6 +1610,13 @@ func _auras() -> void:
 			var s: Dictionary = inf.data
 			if s.kind != "aura":
 				continue
+			if s.effect == "coat":
+				if inf.cooldown <= 0.0:
+					inf["cooldown"] = float(s.cooldown)
+					for e in enemies:
+						if e.pos.distance_to(trees[i]) <= r:
+							Effects.coat(e, float(s.slow), float(s.vuln), float(s.duration), bool(s.air))
+				continue
 			if s.effect == "chill":
 				if inf.cooldown <= 0.0:
 					inf["cooldown"] = float(s.cooldown)
@@ -1651,6 +1668,8 @@ func _zones(dt: float) -> void:
 					Effects.poison(e, float(s.dps_per_stack), int(s.max_stacks), float(s.duration), air, z.hive)
 				"chill":
 					Effects.chill(e, int(s.stacks), float(s.freeze), float(s.immune), air)
+				"coat":
+					Effects.coat(e, float(s.slow), float(s.vuln), float(s.duration), air)
 	zones = kept
 
 
@@ -1665,7 +1684,7 @@ func _remove_dead() -> void:
 	enemies = alive
 	for e in dead:
 		var et: Dictionary = enemy_types[e.type]
-		wax += roundi(float(et.wax) * colony_mult("kill_wax"))
+		wax += roundi(float(et.wax) * colony_mult("kill_wax")) + (int(e.bounty) if e.bounty_t > 0.0 else 0)
 		if has_captain() and e.pos.distance_to(captain.pos) <= float(captain_type.xp_radius):
 			_train_captain(float(et.cost))
 		if et.essence != "":
@@ -1705,6 +1724,7 @@ func _effect_strength(ht: Dictionary, tier: int) -> Dictionary:
 	var scales := str(ht.get("tier2_scales", "dps"))
 	var dps := float(ht.get("dps", ht.get("dps_per_stack", 0.0)))
 	var duration := float(ht.duration)
+	var sticky := colony_mult("coat") if ht.effect == "coat" else 1.0
 	if ht.effect in ["slow", "freeze"]:
 		duration *= colony_mult("cold")
 	else:
@@ -1712,7 +1732,8 @@ func _effect_strength(ht: Dictionary, tier: int) -> Dictionary:
 	return {
 		"dps": dps * (mult if scales == "dps" else 1.0),
 		"duration": duration * (mult if scales == "duration" else 1.0),
-		"slow": float(ht.get("slow", 0.0)),
+		"slow": float(ht.get("slow", 0.0)) * sticky,
+		"vuln": float(ht.get("vuln", 0.0)) * sticky,
 	}
 
 
@@ -1748,6 +1769,13 @@ func _apply_honey(i: int, target: Dictionary) -> void:
 				for other in _within(target.pos, float(ht.splash_radius), int(ht.splash_max) + 1):
 					if not is_same(other, target):
 						Effects.chill(other, int(ht.stacks), e.duration, float(ht.immune), air)
+		"coat":
+			Effects.coat(target, e.slow, e.vuln, e.duration, air)
+			var left := int(ht.tier3_spread_max if special else ht.spread_max)
+			for other in enemies:
+				if left > 0 and other.coat_t <= 0.0 and not is_same(other, target) and other.pos.distance_to(target.pos) <= float(ht.spread_radius) \
+						and Effects.coat(other, e.slow, e.vuln, e.duration, air):
+					left -= 1
 
 
 ## Border combos that trigger on a sting, each on its own cooldown.
@@ -1780,6 +1808,19 @@ func _apply_combos(i: int, target: Dictionary) -> void:
 						applied = true
 				"crack":
 					applied = Effects.crack(e, float(c.duration)) or applied
+				"ignite":
+					applied = Effects.burn(e, float(c.dps), float(c.duration), false, i) or applied
+				"glaze":
+					if e.thaw_t <= 0.0 and Effects.reaches(e, false):
+						Effects.freeze(e, float(c.duration), float(c.immune))
+						applied = true
+				"bounty":
+					if e.bounty_t <= 0.0:
+						e["bounty_t"] = float(c.duration)
+						e["bounty"] = int(c.wax)
+						applied = true
+				"hush":
+					applied = Effects.hush(e, float(c.duration)) or applied
 				"reveal":
 					if Effects.is_hidden(e):
 						applied = Effects.reveal(e, float(c.duration), true) or applied
@@ -1812,6 +1853,13 @@ func _apply_specials(i: int, target: Dictionary) -> void:
 					hit.append(n)
 			"hex":
 				Effects.hex(target, float(s.bonus), float(s.duration))
+			"encase":
+				if inf.cooldown <= 0.0 and not Effects.is_held(target) and (air or Effects.reaches(target, false)):
+					inf["cooldown"] = float(s.cooldown)
+					if air:
+						Effects.ground(target, float(s.hold))
+					Effects.root(target, float(s.hold))
+					Effects.hex(target, float(s.bonus), float(s.hold))
 			"rot":
 				Effects.rot(target, float(s.dps_per_stack), int(s.max_stacks), float(s.duration), float(s.armor_per_stack), air, i)
 			"pool", "drift":

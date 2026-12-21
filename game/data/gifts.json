@@ -10,6 +10,7 @@
   "embers":   { "name": "Hot honey",      "stat": "burn",     "amount": 0.35,  "desc": "Red honey burns 35% hotter." },
   "venom":    { "name": "Strong venom",   "stat": "poison",   "amount": 0.35,  "desc": "Green honey's poison is 35% stronger." },
   "frost":    { "name": "Long winter",    "stat": "cold",     "amount": 0.35,  "desc": "Purple slows and blue freezes last 35% longer." },
+  "resin":    { "name": "Thick resin",    "stat": "coat",     "amount": 0.5,   "desc": "Amber honey's coating is 50% stronger." },
   "gold":     { "name": "Golden harvest", "stat": "kill_wax", "amount": 0.25,  "desc": "Insects drop 25% more wax." },
   "drills":   { "name": "War drums",      "stat": "cooldown", "amount": -0.25, "desc": "Your abilities recharge 25% sooner." },
   "training": { "name": "Captain's training", "stat": "captain", "amount": 0.6, "desc": "The Captain hits 60% harder." },

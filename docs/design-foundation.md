@@ -248,6 +248,23 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 
 In the simulator, a two-color build with essence falls on about wave 23–25 in these, against 29 without, and most of the strongest builds still win.
 
+**Amber honey (orange-brown flowers):** stings leave a sticky coat for 4 seconds. The insect is 15% slower, stings hurt it 15% more, and the coat rubs off on one insect next to it (4 with a center cluster of five). It doesn't stack and doesn't reach flyers. About half of each map's trees can gather it.
+
+| Amber with | Name | What it does |
+| --- | --- | --- |
+| Fang | Encase | Every 6 seconds a sting traps an insect for 1.5 seconds, and it takes 50% more damage meanwhile |
+| Shell | Resin Pool | Leaves a sticky pool on the path |
+| Wing | Sap Mist | Everything in range is sticky, flyers too |
+| Three fused specials | Amber Matriarch | Bee God: pulls down, traps and weakens the 8 insects nearest the queen |
+| Red border | Flare | Sets the stung insect and up to 4 near it on fire |
+| Blue border | Glaze | Freezes the stung insect and up to 3 near it at once |
+| Green border | Harvest | The stung insect drops 3 more wax if it dies within 5 seconds |
+| Purple border | Hush | Insects near the stung one can't use their powers for 4 seconds |
+
+Alone it holds as long as red (wave 20). In a two-color build it adds a wave at most.
+
+**Help for new players:** first-game tips appear one at a time at the bottom right, and go away once the player has done what they say, or after 40 seconds. They never say which colors react. Clicking an insect shows its health, powers and what is affecting it. Auto (N) starts each next wave after 4 seconds.
+
 **Champions:** from wave 6, about half of the waves bring one champion: an ordinary insect of that wave with much more health, a gold ring and one extra power. Every fifth wave is left alone. The preview names it one wave early. It costs 4 more lives than usual if it gets through, and stopping it pays 50 wax and 10 essence on top of its own.
 
 | Champion | Power and counters |
@@ -383,6 +400,8 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 - [ ] Do players look at the field guide, and do goals bring them back for another game?
 - [ ] Are champions exciting, or just one more line to read? Is the reward worth changing plans for?
 - [ ] Does the Martyr make players think about pollen?
+- [ ] Do the tips help new players, or do they turn them off?
+- [ ] Are five honey colors too many to learn in one game?
 - [ ] Is pollen too plentiful? In the simulator, cutting it to a quarter barely changed how far builds get.
 - [ ] Do players change anything for the weather, or just read past it?
 - [ ] Should some insects spoil honeycomb cells (the Wax Moth idea), or would that feel unfair?

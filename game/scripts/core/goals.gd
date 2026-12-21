@@ -1,10 +1,11 @@
 ## Goals that are kept between games. Pure functions: main.gd keeps the profile on disk.
-## profile = {"kills": {enemy type: total}, "done": {goal id: true}}
+## profile = {"kills": {enemy type: total}, "done": {goal id: true},
+## "tips": {tip id: true once finished with}}
 extends RefCounted
 
 
 static func new_profile() -> Dictionary:
-	return {"kills": {}, "done": {}}
+	return {"kills": {}, "done": {}, "tips": {}}
 
 
 ## Every number a goal in goals.json can ask for. `records` are main.gd's best waves, with keys

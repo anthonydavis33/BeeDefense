@@ -31,6 +31,9 @@ Note the wave when each of these first happens:
 | Says why they picked a gift | | |
 | Picks a hive's mastery, and why that one | | |
 | Reads the weather forecast, and whether they change anything for it | | |
+| Reads a tip and does what it says (which tips?) | | |
+| Turns tips off | | |
+| Clicks an insect to inspect it | | |
 | Opens the field guide, or talks about a goal | | |
 | Changes plans for a champion | | |
 | Reads the summary at the end of a game, and what they say about it | | |

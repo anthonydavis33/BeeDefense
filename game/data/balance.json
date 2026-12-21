@@ -30,7 +30,7 @@
     "_full_note": "A hive at this level grows a second ring: 19 cells instead of 7.",
     "full_comb_level": 4,
     "_fusion_note": "Specials whose clusters touch fuse: each gets power_per_link per special it touches (up to max_links) on the numbers in scales, and reaches flyers. god_needs fused specials crown a Bee God (gods.json).",
-    "fusion": { "power_per_link": 0.25, "max_links": 2, "god_needs": 3, "scales": ["dps", "dps_per_stack", "slow", "bonus", "freeze"] }
+    "fusion": { "power_per_link": 0.25, "max_links": 2, "god_needs": 3, "scales": ["dps", "dps_per_stack", "slow", "vuln", "bonus", "freeze"] }
   },
   "planting": {
     "_note": "Plant a sapling with essence; it can hold a hive grow_waves waves later. Cost grows per tree planted.",

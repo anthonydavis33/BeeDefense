@@ -5,7 +5,7 @@
 ## Honey strategies (how it fills each hive's 7 cells with pollen):
 ##   plain     never fills cells
 ##   dominant  fills every cell with the color the hive gathers fastest
-##   red / purple / green   fills only with that color, where the hive can gather it
+##   red / purple / green / blue / amber   fills only with that color, where the hive can gather it
 ##   mixed     center and two ring cells in the fastest color, the rest in the others
 ##   split     two clusters: center + cells 1-3 in the fastest color, cells 4-6 in the
 ##             second color (if the hive has one), so the hive can hold two specials
@@ -44,7 +44,7 @@ const STRATEGIES: Array[String] = [
 	"plain+bomb", "plain+scout", "split+bomb", "split+scout", "split+auto+bomb+scout",
 	"split+auto+plant+bomb+scout",
 	"plain+mortar", "plain+swarm", "split+mortar", "split+swarm", "split+auto+plant+mortar+swarm",
-	"blue", "plain+burst", "split+burst", "plain+lance", "split+lance", "split+nurse", "plain+ability",
+	"blue", "amber", "plain+burst", "split+burst", "plain+lance", "split+lance", "split+nurse", "plain+ability",
 	"plain+static", "split+static", "plain+focus", "split+focus",
 	"plain+fan", "split+fan", "split+waxworks", "plain+martyr", "split+martyr", "plain+lookout", "split+lookout", "plain+master1", "plain+master2", "split+master1", "split+master2",
 	"split+auto+master1", "split+auto+plant+master1",
@@ -52,7 +52,7 @@ const STRATEGIES: Array[String] = [
 ]
 const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "static", "focus", "nurse", "fan", "waxworks", "martyr", "lookout", "master1", "master2", "ability", "colony", "nogift", "nocaptain"]
 ## Plain power first; gifts not listed come last.
-const GIFT_ORDER := ["barbs", "wings", "sight", "embers", "venom", "frost", "alchemy", "nectar", "gold", "feast", "training"]
+const GIFT_ORDER := ["barbs", "wings", "sight", "embers", "venom", "frost", "resin", "alchemy", "nectar", "gold", "feast", "training"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
 const PLANT_MARGIN := 2.0
 

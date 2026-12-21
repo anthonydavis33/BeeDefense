@@ -69,6 +69,7 @@ func _process(_delta: float) -> bool:
 	match step:
 		1:
 			_check("help opens at launch", main.help != null)
+			_check("tips wait for the help screen", not main.tip_panel.visible)
 			_click(main._to_px(b.trees[tree]))
 		2:
 			_check("help blocks clicks on the map", main.selected_tree == -1)
@@ -81,6 +82,7 @@ func _process(_delta: float) -> bool:
 			_click_control(main.help.close_button())
 		5:
 			_check("Play button closes help", main.help == null)
+			_check("the first tip is about building", main.tip_panel.visible and main.tip.id == "build")
 			b.wax = 1000
 			_click(main._to_px(b.trees[tree]))
 		6:
@@ -172,6 +174,17 @@ func _process(_delta: float) -> bool:
 			_check("right-click sends the Captain", b.captain.pos.distance_to(Vector2(6, 5)) < 0.05)
 			_key(KEY_F)
 			_click(main._to_px(Vector2(7, 5)))
+			b.state = "wave"
+			b._spawn({"type": "shellback", "traits": ["armored"]}, 8.0)
+			b.enemies[-1].root_t = 99.0
+			_click(main._to_px(b.enemies[-1].pos))
+			_check("a click inspects an insect", main.selected_enemy == b.enemies[-1].id and "shield 40 of 40" in main._describe_enemy(main._inspected()))
+			b.enemies.clear()
+			_check("until it's gone", main._inspected().is_empty())
+			b.state = "build"
+			_check("finished tips are kept", main.profile.tips.has("build") and main.profile.tips.has("captain"))
+			main.tip_clock = 0.0
+			main._on_no_tips()
 			_check("so does F and a click", b.captain.pos.distance_to(Vector2(7, 5)) < 0.05 and not main.sending)
 			_click_control(main.map_buttons["orchard"])
 		26:
@@ -239,6 +252,19 @@ func _process(_delta: float) -> bool:
 			_check("G opens the field guide", main.help != null and main.overlay == "guide")
 			_key(KEY_G)
 			_check("and closes it", main.help == null)
+			_check("tips can be turned off", not main.tip_panel.visible)
+			_key(KEY_N)
+			main.battle.wave = 2
+			main._auto_start(1.0)
+			_check("auto waits a few seconds", main.auto_next and main.battle.state == "build")
+			main.planting = true
+			main._auto_start(99.0)
+			_check("and for the player", main.battle.state == "build")
+			main.planting = false
+			main._auto_start(3.5)
+			_check("then starts the wave", main.battle.state == "wave" and main.battle.wave == 3)
+			_key(KEY_N)
+			_check("N turns it off again", not main.auto_next)
 			_check("it has its own record", main._record_key("meadow") == "meadow_hard+" + twist)
 			main.sound.queue_free()
 			main._load_sound()
@@ -261,7 +287,7 @@ func _check_log() -> void:
 				seen[d.event] = []
 			seen[d.event].append(d)
 	var want := {"session_start": 1, "game_start": 7, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "guide_open": 1, "guide_close": 1, "build": 5, "aim": 1,
-		"paint": 7, "infuse": 1, "upgrade": 1, "mastery": 1, "ability": 2, "wave_start": 2, "wave_end": 4, "game_end": 3, "endless": 1}
+		"paint": 7, "infuse": 1, "upgrade": 1, "mastery": 1, "ability": 2, "inspect": 1, "tips_off": 1, "auto": 2, "wave_start": 3, "wave_end": 4, "game_end": 3, "endless": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()
 		_check("log has %d %s, got %d" % [want[k], k, n], n == want[k])

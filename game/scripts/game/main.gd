@@ -8,6 +8,7 @@ const Effects = preload("res://scripts/core/effects.gd")
 const Honeycomb = preload("res://scripts/core/honeycomb.gd")
 const HelpScreen = preload("res://scripts/game/help_screen.gd")
 const GuideScreen = preload("res://scripts/game/guide_screen.gd")
+const Tips = preload("res://scripts/game/tips.gd")
 const Goals = preload("res://scripts/core/goals.gd")
 const Sound = preload("res://scripts/game/sound.gd")
 const PlaytestLog = preload("res://scripts/game/playtest_log.gd")
@@ -35,7 +36,7 @@ const STATUS_COLORS := {
 	"rot": Color("#8a8f2a"), "hex": Color("#e85fd8"), "root": Color("#ffffff"),
 	"reveal": Color("#7fe3e0"), "freeze": Color("#d5f3ff"), "chill": Color("#58c4f0"),
 	"crack": Color("#ff9d7a"), "turn": Color("#bdbdbd"),
-	"haste": Color("#ffb03a"),
+	"haste": Color("#ffb03a"), "coat": Color("#f0a030"), "hush": Color("#c9a2ff"), "bounty": Color("#d7e34a"),
 }
 const COL_GOD := Color("#ffe066")
 
@@ -47,6 +48,7 @@ var paused := false
 var accum := 0.0
 var selected_tree := -1
 var hover_tree := -1
+var selected_enemy := -1  ## id of the insect being inspected
 var flashes: Array = []
 var message := ""
 var message_time := 0.0
@@ -107,9 +109,22 @@ var lbl_goal: Label  ## announces a goal
 var goal_time := 0.0
 var btn_sound: Button
 var btn_guide: Button
+## First-game tips; finished ones are kept in the profile
+var tip_panel: PanelContainer
+var lbl_tip: Label
+var btn_no_tips: Button
+var tip: Dictionary = {}
+var tip_clock := 0.0  ## time to the next look for a tip
+var tip_shown: Dictionary = {}  ## tip id -> seconds it has been up
+## Auto: the next wave starts by itself a few seconds after the last one
+const AUTO_SECONDS := 4.0
+var auto_next := false
+var auto_t := 0.0
+var btn_auto: Button
 var hex_ctl: Control
 var lbl_pollen: Label
 var lbl_attack: Label
+var attack_scroll: ScrollContainer  ## scrolls the attack text once it reaches the bottom of the window
 var brush := ""
 var brush_buttons: Dictionary = {}
 var hover_cell := -1
@@ -168,6 +183,8 @@ func _new_battle(from: Dictionary = {}) -> void:
 	if not from.is_empty():
 		battle.load_state(from)
 	selected_tree = -1
+	selected_enemy = -1
+	auto_t = 0.0
 	paused = false
 	accum = 0.0
 	flashes.clear()
@@ -273,6 +290,8 @@ func _process(delta: float) -> void:
 		b["t"] -= delta
 	beams = beams.filter(func(b): return b.t > 0.0)
 	message_time = maxf(0.0, message_time - delta)
+	_auto_start(delta)
+	_update_tip(delta)
 	goal_time = maxf(0.0, goal_time - delta)
 	lbl_goal.visible = goal_time > 0.0
 
@@ -339,6 +358,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			selected_tree = _tree_at(event.position)
+			selected_enemy = _enemy_at(event.position) if selected_tree < 0 else -1
+			if not _inspected().is_empty():
+				_log("inspect", {"type": _inspected().type})
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			_send_captain(plant_hover)
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -375,11 +397,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_show_help()
 			KEY_G:
 				_show_guide()
+			KEY_N:
+				_on_auto()
 			KEY_M:
 				_on_sound()
 			KEY_ESCAPE:
 				summary_panel.visible = false
 				selected_tree = -1
+				selected_enemy = -1
 				planting = false
 				aiming = false
 				casting = ""
@@ -395,6 +420,18 @@ func _tree_at(px: Vector2) -> int:
 		if _to_px(battle.trees[i]).distance_to(px) <= unit * 0.6:
 			return i
 	return -1
+
+
+## The insect drawn nearest to px, or -1.
+func _enemy_at(px: Vector2) -> int:
+	var best := -1
+	var best_d := unit * 0.6
+	for e in battle.enemies:
+		var d := _to_px(e.pos + _lane_offset(e)).distance_to(px)
+		if not e.tunnel and d < best_d:
+			best_d = d
+			best = e.id
+	return best
 
 
 func _to_px(u: Vector2) -> Vector2:
@@ -591,6 +628,12 @@ func _draw() -> void:
 			draw_circle(p, r, ghost)
 			for k in 4:
 				draw_arc(p, r + 2.0, TAU * k / 4.0, TAU * (k + 0.6) / 4.0, 6, STATUS_COLORS["reveal"], 2.5)
+
+	var seen := _inspected()
+	if not seen.is_empty() and not seen.tunnel:
+		var sp := _to_px(seen.pos + _lane_offset(seen))
+		for k in 4:
+			draw_arc(sp, unit * 0.65, TAU * k / 4.0 + 0.3, TAU * (k + 1) / 4.0 - 0.3, 8, Color.WHITE, 3.0)
 
 	for f in flashes:
 		var a := _to_px(f.from)
@@ -942,6 +985,7 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 	hex.append(hex[0])
 	draw_polyline(hex, COL_HIVE_EDGE, 2.0)
 	if h.honey.center != "":
+		draw_circle(c, unit * 0.23, COL_HIVE_EDGE.darkened(0.4))
 		draw_circle(c, unit * 0.18, Color(battle.honey_types[h.honey.center].color))
 	# Caste mark: a wax ball for Bomb, a lookout ring for Scout
 	match str(h.caste):
@@ -1064,6 +1108,10 @@ func _build_ui() -> void:
 	top.add_child(btn_sound)
 	btn_start = _button("Start wave", _on_start)
 	top.add_child(btn_start)
+	btn_auto = _button("Auto", _on_auto)
+	btn_auto.toggle_mode = true
+	btn_auto.tooltip_text = "Start each next wave by itself after %d seconds (N)" % int(AUTO_SECONDS)
+	top.add_child(btn_auto)
 	btn_plant = _button("Plant tree", _on_plant)
 	btn_plant.toggle_mode = true
 	btn_plant.tooltip_text = "Plant a sapling with essence (T). It can hold a hive a few waves later."
@@ -1150,6 +1198,7 @@ func _build_ui() -> void:
 	lbl_goal.add_theme_color_override("font_outline_color", Color.BLACK)
 	lbl_goal.add_theme_constant_override("outline_size", 8)
 	layer.add_child(lbl_goal)
+	_build_tip_panel(layer)
 	ui_layer = layer
 
 
@@ -1180,6 +1229,31 @@ func _build_gift_panel(layer: CanvasLayer) -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		gift_buttons.append(b)
 		row.add_child(b)
+
+
+func _build_tip_panel(layer: CanvasLayer) -> void:
+	tip_panel = PanelContainer.new()
+	tip_panel.position = Vector2(1176, 706)
+	tip_panel.custom_minimum_size = Vector2(408, 0)
+	var solid := StyleBoxFlat.new()
+	solid.bg_color = Color("#2b2417")
+	solid.border_color = COL_HIVE
+	solid.set_border_width_all(1)
+	solid.set_content_margin_all(8)
+	tip_panel.add_theme_stylebox_override("panel", solid)
+	tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_panel.visible = false
+	layer.add_child(tip_panel)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_panel.add_child(row)
+	lbl_tip = _label(13)
+	lbl_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lbl_tip)
+	btn_no_tips = _button("No more tips", _on_no_tips)
+	btn_no_tips.add_theme_font_size_override("font_size", 11)
+	row.add_child(btn_no_tips)
 
 
 func _build_summary_panel(layer: CanvasLayer) -> void:
@@ -1343,8 +1417,11 @@ func _build_honey_panel(layer: CanvasLayer) -> void:
 	box.add_child(lbl_pollen)
 	lbl_attack = _label(13)
 	lbl_attack.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_attack.custom_minimum_size = Vector2(400, 0)
-	box.add_child(lbl_attack)
+	lbl_attack.custom_minimum_size = Vector2(390, 0)
+	attack_scroll = ScrollContainer.new()
+	attack_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	attack_scroll.add_child(lbl_attack)
+	box.add_child(attack_scroll)
 	brush = battle_honey_ids()[0]
 
 
@@ -1482,6 +1559,8 @@ func _refresh_ui() -> void:
 	match battle.state:
 		"build":
 			lbl_phase.text = "Build phase: click a tree to build or inspect. Space starts the wave."
+			if auto_next and battle.wave > 0:
+				lbl_phase.text += "      Auto: next wave in %d s" % ceili(AUTO_SECONDS - auto_t)
 		"wave":
 			lbl_phase.text = "Wave %d: %d still to spawn, %d on the path%s" % [
 				battle.wave, battle.spawn_queue.size(), battle.enemies.size(), "   (PAUSED)" if paused else ""]
@@ -1532,6 +1611,7 @@ func _refresh_ui() -> void:
 		ability_buttons[id].disabled = note != "" or not battle.is_active()
 		ability_buttons[id].set_pressed_no_signal(casting == id)
 	btn_pause.text = "Resume" if paused else "Pause"
+	btn_auto.set_pressed_no_signal(auto_next)
 	for k in speed_buttons.size():
 		speed_buttons[k].set_pressed_no_signal(SPEEDS[k] == speed)
 
@@ -1640,11 +1720,14 @@ func _refresh_selection() -> void:
 		var level := str(battle.colony[id]) + ("/%d" % int(ct.max_level) if int(ct.max_level) > 0 else "")
 		colony_buttons[id].text = "%s  %s  (%s)" % [ct.name, level, "%d wax" % cost if cost >= 0 else "done"]
 		colony_buttons[id].disabled = not battle.can_buy_colony(id)
+	if i < 0 and not _inspected().is_empty():
+		lbl_selection.text = _describe_enemy(_inspected())
+		return
 	if i < 0:
 		var costs := []
 		for caste in battle.castes:
 			costs.append("%s %d" % [battle.castes[caste].name, battle.hive_cost(caste)])
-		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R D abilities, right-click or F send the Captain, M sound, G guide, H help." % ", ".join(costs)
+		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R D abilities, right-click or F send the Captain, M sound, G guide, N auto waves, H help. Click an insect to inspect it." % ", ".join(costs)
 		return
 	var cover: float = battle.tree_coverage[i]
 	if not battle.hives.has(i) and not battle.is_tree_ready(i):
@@ -1712,7 +1795,13 @@ func _refresh_selection() -> void:
 	for id in h.pollen:
 		pollen.append("%s %d" % [data.honey[id].name, int(h.pollen[id])])
 	lbl_pollen.text = "Pollen: %s (a cell costs %d)\nForages: %s" % [", ".join(pollen), battle.cell_cost(), _forage_text(i)]
-	lbl_attack.text = "Attack: " + battle.describe_attack(i)
+	var attack: String = "Attack: " + battle.describe_attack(i)
+	if lbl_attack.text != attack:
+		lbl_attack.text = attack
+		# A grown hive with many reactions has a lot to say
+		lbl_attack.add_theme_font_size_override("font_size", 13 if attack.length() < 500 else 11)
+	var room := 790.0 - attack_scroll.global_position.y
+	attack_scroll.custom_minimum_size.y = minf(lbl_attack.get_combined_minimum_size().y, maxf(100.0, room))
 	for id in brush_buttons:
 		brush_buttons[id].set_pressed_no_signal(id == brush)
 		if id in battle.essence_kinds():
@@ -1733,6 +1822,87 @@ func _say(text: String) -> void:
 	message_time = 2.5
 
 
+# --- Inspecting an insect ------------------------------------------------------
+
+func _inspected() -> Dictionary:
+	if selected_enemy >= 0:
+		for e in battle.enemies:
+			if e.id == selected_enemy:
+				return e
+	return {}
+
+
+const STATUS_WORDS := {
+	"burn": "burning", "slow": "slowed", "poison": "poisoned", "rot": "rotting", "hex": "hexed (takes more damage)",
+	"root": "held", "reveal": "revealed", "freeze": "frozen", "chill": "chilled", "crack": "armor broken",
+	"turn": "turned around", "haste": "hurried", "coat": "sticky (stings hurt more)", "hush": "hushed (can't use its power)",
+	"bounty": "worth more wax",
+}
+
+
+func _describe_enemy(e: Dictionary) -> String:
+	var et: Dictionary = battle.enemy_types[e.type]
+	var t := "%s: %d of %d health" % [et.name if e.champion == "" else battle.champion_name(e), ceili(e.hp), ceili(e.max_hp)]
+	if e.shield_max > 0.0:
+		t += ", shield %d of %d" % [ceili(e.shield), int(e.shield_max)]
+	t += ", speed %.1f, costs %d %s." % [e.speed, e.lives, "life" if e.lives == 1 else "lives"]
+	if e.armor > 0.0:
+		t += " Armor %d: each sting does that much less." % roundi(Effects.effective_armor(e))
+	if e.champion != "":
+		t += " Champion: %s." % battle.champion_types[e.champion].desc
+	if et.has("hint"):
+		t += " %s%s." % [str(et.hint).left(1).to_upper(), str(et.hint).substr(1)]
+	for tr in e.traits:
+		t += " %s: %s." % [battle.trait_types[tr].name, battle.trait_types[tr].hint]
+	var now := Effects.active(e).map(func(s): return STATUS_WORDS[s])
+	if not now.is_empty():
+		t += " Now: %s." % ", ".join(now)
+	return t
+
+
+# --- Tips and auto-start ---------------------------------------------------------
+
+func _update_tip(delta: float) -> void:
+	if tool_run or profile.tips.has("off"):
+		tip_panel.visible = false
+		return
+	tip_clock -= delta
+	if tip_clock <= 0.0:
+		tip_clock = 0.3
+		tip = Tips.pick(data.tips.tips, battle, profile.tips)
+		lbl_tip.text = "TIP: " + tip.text if not tip.is_empty() else ""
+	tip_panel.visible = not tip.is_empty() and help == null and not gift_panel.visible and not summary_panel.visible
+	if tip_panel.visible:
+		tip_shown[tip.id] = tip_shown.get(tip.id, 0.0) + delta
+		if tip_shown[tip.id] > float(data.tips.seconds):
+			profile.tips[tip.id] = true
+			tip_clock = 0.0
+
+
+func _on_no_tips() -> void:
+	profile.tips["off"] = true
+	_log("tips_off")
+	_save_profile()
+
+
+func _on_auto() -> void:
+	auto_next = not auto_next
+	auto_t = 0.0
+	_log("auto", {"on": auto_next})
+	_say("Waves now start by themselves" if auto_next else "Waves wait for you")
+
+
+## Waits while the player is busy with something that needs a click.
+func _auto_start(delta: float) -> void:
+	var busy: bool = help != null or planting or aiming or sending or casting != "" or not battle.offer.is_empty()
+	if not auto_next or battle.state != "build" or battle.wave == 0:
+		auto_t = 0.0
+	elif not busy:
+		auto_t += delta
+		if auto_t >= AUTO_SECONDS:
+			_on_start()
+
+
 # --- Actions -----------------------------------------------------------------
 
 func _on_gift(k: int) -> void:
@@ -1746,6 +1916,7 @@ func _on_gift(k: int) -> void:
 
 func _send_captain(p: Vector2) -> void:
 	if battle.send_captain(p):
+		profile.tips["captain"] = true
 		_log("captain", {"x": snappedf(p.x, 0.1), "y": snappedf(p.y, 0.1), "level": battle.captain.level + 1})
 
 
@@ -1976,6 +2147,7 @@ func _load_profile() -> void:
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(profile_path))
 		if d is Dictionary and d.get("kills") is Dictionary and d.get("done") is Dictionary:
 			profile = d
+			profile.merge(Goals.new_profile())  # anything a file from an older version lacks
 
 
 ## Called after each wave and when a game ends, so the profile is saved here too.
@@ -1990,6 +2162,12 @@ func _check_goals() -> void:
 		lbl_goal.text = "\n".join(reached.map(func(id): return "★ Goal reached: %s" % data.goals[id].name))
 		goal_time = 5.0
 		_sfx("crown")
+	_save_profile()
+
+
+func _save_profile() -> void:
+	if tool_run:
+		return
 	var f := FileAccess.open(profile_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(profile))

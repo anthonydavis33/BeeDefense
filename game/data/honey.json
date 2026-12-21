@@ -22,5 +22,11 @@
     "stacks": 4, "duration": 1.5, "immune": 2.5,
     "tier2_scales": "duration",
     "tier3": "chill_splash", "splash_radius": 1.0, "splash_max": 3
+  },
+  "amber": {
+    "name": "Amber", "color": "#b0620c", "effect": "coat",
+    "slow": 0.15, "vuln": 0.15, "duration": 4.0, "spread_radius": 0.8, "spread_max": 1,
+    "tier2_scales": "duration",
+    "tier3": "sticky", "tier3_spread_max": 4
   }
 }
