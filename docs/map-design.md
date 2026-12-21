@@ -1,6 +1,6 @@
 # Maps: hex tiles, dynamic maps, an editor and mods
 
-Status: steps 1 and 2 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails). The rest is a proposal. It covers three things that depend on each other:
+Status: steps 1 to 3 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails; events, obstacles, switches and burrows). No shipped map uses events yet: that's step 4. The rest is a proposal. It covers three things that depend on each other:
 
 1. Maps drawn on hex tiles instead of a path of points.
 2. Maps that change during a game: several starts, teleports, switchable routes, obstacles you pay to clear, areas that open later.
@@ -226,6 +226,26 @@ Drawing: the hex tiles are drawn on their own layer and only redrawn when the ma
 ## Step 2 results
 
 Maps now list `trails`, each with the wave it opens on, and a hex map makes one trail per nest. `path_curve.gd` measures every trail back from the queen and works out where each pair joins (`joins[a][b]`), so any number of trails can merge in any order. Insects take turns between the open trails. Tunnels can belong to any trail. The Orchard, Pond and Garden files moved to `trails`, and the simulator gives exactly the same output on all four maps as before, wave by wave. A test builds a hex map with three nests opening on waves 0, 3 and 5.
+
+## Step 3 results
+
+A hex map can now change during a game. What a map file can hold (details at the top of `hex_map.gd`):
+
+- **Obstacles:** `x` bramble, `o` rock and `l` log block planting. `under`, keyed `"col,row"`, says what clearing one reveals: grass, a tree (ready to hold a hive) or a flower (nearby trees forage from it at once).
+- **Switches:** an `S` lever and gate hexes (`G`). `switches` keyed by the lever's hex gives two lists of gates, and the position picks which list is open. The player clicks the lever. Between waves it's free; during a wave it then rests for `map_events.switch_cooldown` (20) seconds of wave time.
+- **Burrows:** two `O` holes, `burrows` keyed by the entry with `to` for the exit, optionally `plugged`. Walkers go underground (a tunnel, so nothing reaches them) and come out at the exit; flyers stay on the path. A burrow must cut a corner: one along a straight stretch saves nothing, and the map check reports it.
+- **Events:** `{id, name, when, at, do, warn}`. `when` is `{"wave": n}` or `{"pay": {"wax": n}}` (or essence); paid events need an `at` hex to click. Actions: `clear`, `set_tile` (to grass, water, a tree, a flower or an obstacle), `plug`, `unplug`, `set_switch` and `message`. Paths never change, and trees never go. Each paid event costs `map_events.pay_growth` (1.25) times more than the last; `pay_mult` lets a challenge change prices.
+
+How it works:
+
+- Switches and burrows are toggles (at most six). When the map loads, the compiler works out a route from every nest for every setting of them, once for walkers and once for flyers, and keeps each different route as a trail (`routes[nest][setting]`). An insect picks its trail when it comes out, so flipping a switch never moves insects already walking.
+- Two trails from the same nest share their first stretch, up to where they part. `path_curve.gd` now knows this (`parts`), and `dist_on` converts a distance between two trails, so pools, traps, guards, lures and slime reach insects on either trail along a shared stretch. Shared stretches in the middle of two routes (after parting and before joining again) still count as separate; keep one switch per stretch.
+- Tree coverage, range dots, mortar aim and the bot use only the trails in use with the toggles as they are.
+- Wave events show in the "Next wave" line a wave early (`map_news`). Switch positions, cooldowns, events that happened, the paid count, changed tiles, flowers and revealed trees are saved.
+- The bot points each switch at the route its hives cover best, weighted by their damage, and pays for an event that plugs a burrow or reveals a tree or a flower when it costs no more than the cheapest hive level.
+- In the game, hover over a lever or an obstacle to see what it is and its price. Click a lever to flip it, and click an obstacle twice to pay.
+
+All four maps give exactly the same simulator output as before. A test map with a switch, a burrow, two obstacles and two wave events covers routing, the shared start, the cooldown, prices, reveals, forecasting, the bot and saving. Not built yet: the `kills`, `boss_killed` and `random` triggers.
 
 ## Questions to settle
 

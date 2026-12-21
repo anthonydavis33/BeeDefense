@@ -6,17 +6,43 @@
 ## map unit across, so the center of [col, row] is (col + 0.5 for odd rows, row * H).
 ## In `tiles`, each row is a string with two characters per hex: tile `col` of row `row` is the
 ## character at index 2 * col + (row % 2). Spaces in between keep the text looking like a honeycomb.
+##
+## Maps that change (see docs/map-design.md):
+## - Obstacles (x bramble, o rock, l log) block planting. `under` keyed "col,row" says what a
+##   `clear` action reveals there (grass if unlisted): a tree, a flower or water.
+## - A switch (S) has `switches` keyed "col,row": {"gates": [[cells], [cells]], "start": 0}. In
+##   position k the gate hexes (G) of list k are open and the others shut.
+## - A burrow (O) has `burrows` keyed "col,row": {"to": "col,row", "plugged": false}. Walkers that
+##   reach it go underground to the other hole; flyers stay on the path.
+## Switches and burrows are toggles. Every setting of them gets its own trails, worked out here,
+## so the rules only pick which trail a new insect takes (`routes`). Insects already walking keep
+## theirs. `events` (a trigger and actions) are checked here and kept for the rules to run.
 extends RefCounted
 
 const H := 0.8660254037844386  ## distance between rows: sqrt(3) / 2
 const RADIUS := 0.5773502691896258  ## center to corner: 1 / sqrt(3)
 const SMOOTH := 0.51  ## path points closer than this to a straight line are dropped: a straight run across rows zigzags by half a hex
+const MAX_TOGGLES := 6  ## switches plus burrows on one map: each setting of them is worked out at load
 
 const LEGEND := {
 	".": "grass", "#": "path", "N": "nest", "Q": "queen", "T": "tree", "s": "sapling", "~": "water",
 	"r": "flower:red", "p": "flower:purple", "g": "flower:green", "b": "flower:blue", "a": "flower:amber",
+	"x": "bramble", "o": "rock", "l": "log", "G": "gate", "S": "switch", "O": "burrow",
 }
-const WALKABLE := ["path", "nest", "queen"]
+const WALKABLE := ["path", "nest", "queen", "gate", "burrow"]
+const OBSTACLES := ["bramble", "rock", "log"]
+## Tiles an event may turn a hex into. Trees can appear but never go, and the path never changes.
+const SETTABLE := ["grass", "tree", "water", "bramble", "rock", "log", "flower:red", "flower:purple",
+	"flower:green", "flower:blue", "flower:amber"]
+
+
+static func key_of(cell: Vector2i) -> String:
+	return "%d,%d" % [cell.x, cell.y]
+
+
+static func cell_of(key: String) -> Vector2i:
+	var p := key.split(",")
+	return Vector2i(int(p[0]), int(p[1]))
 
 
 static func center(cell: Vector2i) -> Vector2:
@@ -117,29 +143,89 @@ static func compile(m: Dictionary) -> Dictionary:
 	if nests.is_empty() or queen.x < 0:
 		push_error("%s: a hex map needs a nest (N) and a queen (Q)" % m.get("name", "map"))
 		return out
+	var name: String = m.get("name", "map")
+	var toggles := _toggles(m, cells, name)
 	# One trail per nest, the longest first. `nests` gives the wave a nest opens on, keyed "col,row"
 	var opens: Dictionary = m.get("nests", {})
+	var start_state: Array = toggles.map(func(t): return t.start)
 	var trails: Array = []
-	var steps := _steps_to(queen, cells)
 	for n in nests:
-		var route := _route(n, steps)
-		trails.append({"route": route, "from_wave": int(opens.get("%d,%d" % [n.x, n.y], 0))})
+		var route := _route(n, queen, cells, toggles, start_state, true)
+		trails.append({"route": route, "from_wave": int(opens.get(key_of(n), 0)), "nest_cell": n})
 	trails.sort_custom(func(a, b): return a.route.size() > b.route.size())
-	# Where a trail first meets an earlier one. Smoothing keeps these hexes, so trails that
-	# share a stretch get the very same points along it and path_curve.gd sees them join.
+	for k in trails.size():
+		trails[k]["nest"] = k
+	# Every other setting of the toggles, for walkers and for flyers. A route seen before reuses
+	# its trail. routes[nest][setting] = [walkers' trail, flyers' trail]
+	var known := {}
+	for k in trails.size():
+		known[str(trails[k].route)] = k
+	var routes: Array = []
+	var nest_count := trails.size()
+	for k in nest_count:
+		routes.append({})
+	for mask in 1 << toggles.size():
+		var state: Array = []
+		for t in toggles.size():
+			state.append((mask >> t) & 1)
+		var key := "".join(state.map(func(s): return str(s)))
+		for k in nest_count:
+			var pair: Array = []
+			for walkers in [true, false]:
+				var route := _route(trails[k].nest_cell, queen, cells, toggles, state, walkers)
+				if route.size() < 2:
+					push_error("%s: the nest at %s can't reach the queen with toggles %s" % [name, key_of(trails[k].nest_cell), key])
+				if not known.has(str(route)):
+					known[str(route)] = trails.size()
+					trails.append({"route": route, "from_wave": trails[k].from_wave, "nest": k})
+				pair.append(known[str(route)])
+			routes[k][key] = pair
+	# Where a trail meets or leaves an earlier one, and both ends of a burrow. Smoothing keeps
+	# these hexes, so trails that share a stretch get the very same points along it and
+	# path_curve.gd sees where they join and part.
 	var junctions := {}
 	var seen := {}
+	for t in toggles:
+		if t.kind == "burrow":
+			junctions[t.cell] = true
+			junctions[t.to] = true
 	for t in trails:
-		for cell in t.route:
-			if seen.has(cell):
-				junctions[cell] = true
-				break
+		var was_seen := false
+		for k in t.route.size():
+			var now: bool = seen.has(t.route[k])
+			if k > 0 and now != was_seen:
+				junctions[t.route[k] if now else t.route[k - 1]] = true
+			was_seen = now
 		for cell in t.route:
 			seen[cell] = true
 	out["trails"] = []
-	for t in trails:
-		out.trails.append({"points": _points(t.route, junctions), "from_wave": t.from_wave})
+	var tunnels: Array = m.get("tunnels", []).duplicate()
+	for lane in trails.size():
+		var t: Dictionary = trails[lane]
+		var pts := _points(t.route, junctions)
+		out.trails.append({"points": pts, "from_wave": t.from_wave, "nest": t.nest})
+		# A step between hexes that don't touch is a burrow: underground, nothing reaches them
+		for k in t.route.size() - 1:
+			if not t.route[k + 1] in neighbors(t.route[k]):
+				var c := center(t.route[k])
+				var at := pts.find([snappedf(c.x, 0.001), snappedf(c.y, 0.001)])
+				tunnels.append({"lane": lane, "segment": at})
 	out["path"] = out.trails[0].points
+	for a in out.trails.size():
+		for b in a:
+			if out.trails[a].points == out.trails[b].points:
+				push_error("%s: two routes come out the same; a burrow has to cut a corner" % name)
+	if not toggles.is_empty():
+		out["toggles"] = toggles
+		out["routes"] = routes
+		out["tunnels"] = tunnels
+	out["events"] = _events(m, cells, toggles, name)
+	var under := {}
+	for key in m.get("under", {}):
+		under[cell_of(key)] = str(m.under[key])
+		if not under[cell_of(key)] in SETTABLE:
+			push_error("%s: can't hide '%s' under %s" % [name, m.under[key], key])
+	out["under"] = under
 	# Number trees from the entrance to the queen, so tree 0 is the first one insects pass
 	var by_progress := func(a, b): return _progress(out.path, a) < _progress(out.path, b)
 	trees.sort_custom(by_progress)
@@ -154,32 +240,152 @@ static func compile(m: Dictionary) -> Dictionary:
 	return out
 
 
-## How many steps each walkable hex is from the queen.
-static func _steps_to(queen: Vector2i, cells: Dictionary) -> Dictionary:
+## Switches and burrows from the map file, checked: [{kind, cell, start, gates or to}].
+static func _toggles(m: Dictionary, cells: Dictionary, name: String) -> Array:
+	var out: Array = []
+	for key in m.get("switches", {}):
+		var s: Dictionary = m.switches[key]
+		var gates: Array = []
+		for list in s.gates:
+			var cs: Array = []
+			for g in list:
+				cs.append(cell_of(g))
+				if cells.get(cell_of(g), "") != "gate":
+					push_error("%s: switch %s lists %s, which isn't a gate (G)" % [name, key, g])
+			gates.append(cs)
+		if cells.get(cell_of(key), "") != "switch" or gates.size() != 2:
+			push_error("%s: switch %s needs an S tile and two lists of gates" % [name, key])
+		out.append({"kind": "switch", "cell": cell_of(key), "gates": gates, "start": int(s.get("start", 0))})
+	for key in m.get("burrows", {}):
+		var b: Dictionary = m.burrows[key]
+		if cells.get(cell_of(key), "") != "burrow" or cells.get(cell_of(b.to), "") != "burrow":
+			push_error("%s: burrow %s to %s needs an O tile at both ends" % [name, key, b.to])
+		out.append({"kind": "burrow", "cell": cell_of(key), "to": cell_of(b.to), "start": 1 if b.get("plugged", false) else 0})
+	if out.size() > MAX_TOGGLES:
+		push_error("%s: at most %d switches and burrows" % [name, MAX_TOGGLES])
+	for cell in cells:
+		if cells[cell] == "gate" and not out.any(func(t): return t.kind == "switch" and t.gates.any(func(l): return cell in l)):
+			push_error("%s: gate %s belongs to no switch" % [name, key_of(cell)])
+	return out
+
+
+## Events from the map file, checked, with cells as Vector2i and each action as {kind, at, ...}.
+static func _events(m: Dictionary, cells: Dictionary, toggles: Array, name: String) -> Array:
+	var out: Array = []
+	var ids := {}
+	for ev in m.get("events", []):
+		var id := str(ev.get("id", ""))
+		if id == "" or ids.has(id):
+			push_error("%s: every event needs its own id (%s)" % [name, id])
+		ids[id] = true
+		var when: Dictionary = ev.get("when", {})
+		var e := {"id": id, "name": str(ev.get("name", id)), "warn": str(ev.get("warn", "")), "do": []}
+		if when.has("wave"):
+			e["wave"] = int(when.wave)
+		elif when.has("pay"):
+			e["pay"] = when.pay
+			if not ev.has("at"):
+				push_error("%s: event %s is paid for, so it needs an `at` hex to click" % [name, id])
+		else:
+			push_error("%s: event %s needs `when` with `wave` or `pay`" % [name, id])
+		if ev.has("at"):
+			e["at"] = cell_of(ev.at)
+		for a in ev.get("do", []):
+			var act := {}
+			for kind in ["clear", "set_tile", "plug", "unplug", "set_switch"]:
+				if a.has(kind):
+					act = {"kind": kind, "at": cell_of(a[kind])}
+			if a.has("message"):
+				act = {"kind": "message", "text": str(a.message)}
+			if act.is_empty():
+				push_error("%s: event %s has an action I don't know: %s" % [name, id, a])
+				continue
+			if act.kind in ["clear", "set_tile"]:
+				var tile: String = cells.get(act.at, "")
+				if tile in WALKABLE or tile in ["tree", "switch", ""]:
+					push_error("%s: event %s can't change the %s hex at %s" % [name, id, tile, key_of(act.at)])
+				if act.kind == "set_tile":
+					act["to"] = str(a.get("to", "grass"))
+					if not act.to in SETTABLE:
+						push_error("%s: event %s can't make a '%s' hex" % [name, id, act.to])
+			if act.kind in ["plug", "unplug", "set_switch"]:
+				var want := "switch" if act.kind == "set_switch" else "burrow"
+				act["toggle"] = -1
+				for t in toggles.size():
+					if toggles[t].kind == want and toggles[t].cell == act.at:
+						act.toggle = t
+				if act.toggle < 0:
+					push_error("%s: event %s: no %s at %s" % [name, id, want, key_of(act.at)])
+				act["to"] = int(a.get("to", 0)) if act.kind == "set_switch" else (1 if act.kind == "plug" else 0)
+			e.do.append(act)
+		out.append(e)
+	return out
+
+
+## Whether insects may step on this hex with the toggles set as `state`.
+static func _open(cell: Vector2i, cells: Dictionary, toggles: Array, state: Array) -> bool:
+	if not cells.get(cell, "") in WALKABLE:
+		return false
+	if cells[cell] != "gate":
+		return true
+	for t in toggles.size():
+		if toggles[t].kind == "switch":
+			for k in toggles[t].gates.size():
+				if cell in toggles[t].gates[k]:
+					return k == state[t]
+	return true
+
+
+## Hexes one step on from `cell`: walkable neighbors, then the far end of an open burrow
+## (walkers only).
+static func _steps_from(cell: Vector2i, cells: Dictionary, toggles: Array, state: Array, walkers: bool) -> Array:
+	var out: Array = neighbors(cell).filter(func(n): return _open(n, cells, toggles, state))
+	if walkers:
+		for t in toggles.size():
+			if toggles[t].kind == "burrow" and state[t] == 0 and toggles[t].cell == cell:
+				out.append(toggles[t].to)
+	return out
+
+
+## The shortest walk from a nest to the queen with the toggles set as `state`; [nest] if none.
+static func _route(nest: Vector2i, queen: Vector2i, cells: Dictionary, toggles: Array, state: Array, walkers: bool) -> Array:
+	# Steps from each hex to the queen, by searching back from the queen
+	var back := {}
+	for cell in cells:
+		if _open(cell, cells, toggles, state):
+			for n in _steps_from(cell, cells, toggles, state, walkers):
+				if not back.has(n):
+					back[n] = []
+				back[n].append(cell)
 	var steps := {queen: 0}
 	var todo: Array = [queen]
 	while not todo.is_empty():
 		var cell: Vector2i = todo.pop_front()
-		for n in neighbors(cell):
-			if not steps.has(n) and cells.get(n, "") in WALKABLE:
+		for n in _neighbors_back(cell, back):
+			if not steps.has(n):
 				steps[n] = steps[cell] + 1
 				todo.append(n)
-	return steps
-
-
-## The shortest walk from a nest to the queen.
-static func _route(nest: Vector2i, steps: Dictionary) -> Array:
 	if not steps.has(nest):
 		push_error("The nest at %s can't reach the queen" % nest)
 		return [nest]
 	var out: Array = [nest]
 	var cell := nest
 	while steps[cell] > 0:
-		for n in neighbors(cell):
+		for n in _steps_from(cell, cells, toggles, state, walkers):
 			if steps.get(n, -1) == steps[cell] - 1:
 				cell = n
 				break
 		out.append(cell)
+	return out
+
+
+## The hexes one step before `cell`, in neighbor order so routes come out the same every time.
+static func _neighbors_back(cell: Vector2i, back: Dictionary) -> Array:
+	var from: Array = back.get(cell, [])
+	var out: Array = neighbors(cell).filter(func(n): return n in from)
+	for n in from:
+		if not n in out:
+			out.append(n)
 	return out
 
 

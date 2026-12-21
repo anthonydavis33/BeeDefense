@@ -19,7 +19,7 @@ var failures := 0
 
 func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
-			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex", "_test_nests",
+			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex", "_test_nests", "_test_events",
 			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
 			"_test_captain", "_test_gifts", "_test_difficulty",
 			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
@@ -418,8 +418,134 @@ func _test_nests() -> void:
 		b.start_wave()
 		var used := {}
 		for s in b.spawn_queue:
-			used[int(s.get("lane", 0))] = true
+			used[int(s.nest)] = true
 		_check("wave %d uses %d trails" % [n, b.open_trails(n).size()], used.size() == b.open_trails(n).size())
+
+
+## A small hex map with a switch between two routes, a burrow on the upper one, obstacles to clear
+## and events on set waves.
+## The switch picks the loop over the top or the straight way along the bottom; the burrow cuts
+## across the loop.
+const EVENTS_MAP := {"name": "events", "tiles": [
+	". . # # # # # # # # . .",
+	" . . # . . . . . . # . .",
+	". . # . . . . . . # . .",
+	" . . # . . S x o . # . .",
+	". . O . . . . . . O . .",
+	" . . G . . b T . . # . .",
+	"N # # G # # # # # # # Q",
+	], "switches": {"5,3": {"gates": [["2,5"], ["3,6"]]}}, "burrows": {"2,4": {"to": "9,4"}},
+	"under": {"6,3": "tree", "7,3": "flower:red"},
+	"events": [
+		{"id": "thorns", "name": "Bramble", "at": "6,3", "when": {"pay": {"wax": 100}}, "do": [{"clear": "6,3"}]},
+		{"id": "stone", "name": "Stone", "at": "7,3", "when": {"pay": {"wax": 100}}, "do": [{"clear": "7,3"}]},
+		{"id": "plug", "name": "Plug the burrow", "at": "2,4", "when": {"pay": {"wax": 50}}, "do": [{"plug": "2,4"}]},
+		{"id": "flood", "when": {"wave": 3}, "warn": "Water rises", "do": [{"set_tile": "4,2", "to": "water"}]},
+		{"id": "gate", "when": {"wave": 4}, "do": [{"set_switch": "5,3", "to": 1}, {"message": "The gate swings"}]},
+	]}
+
+
+func _events_battle():
+	var data := GameData.load_all()
+	data.map = GameData.trails_of(HexMap.compile(EVENTS_MAP.duplicate(true)))
+	return Battle.new(data)
+
+
+func _test_events() -> void:
+	var m := HexMap.compile(EVENTS_MAP.duplicate(true))
+	_check("every route is a trail", m.trails.size() == 3)
+	_check("walkers take the burrow, flyers the path", m.routes[0]["00"] == [0, 1])
+	_check("a plugged burrow sends walkers along the path", m.routes[0]["01"] == [1, 1])
+	_check("the switch sends everyone the other way", m.routes[0]["10"] == [2, 2] and m.routes[0]["11"] == [2, 2])
+	var b = _events_battle()
+	var path = b.path
+	var hole := HexMap.center(Vector2i(5, 4))
+	_check("walkers go underground", path.lanes[0].points.size() > 2 and path.nearest(hole).gap < 0.1)
+	_check("where nothing reaches them", path.coverage(hole, 0.4, 0.05, [0]) < 0.01 and path.in_tunnel(path.nearest(hole).dist, 0))
+	_check("flyers go over the top", path.coverage(HexMap.center(Vector2i(5, 0)), 0.4, 0.05, [1]) > 0.3)
+	_check("the burrow is a shortcut", path.start(0) > path.start(1) + 5.0)
+	_check("trails from one nest share their start", path.parts[0][1] > 1.5 and path.shared(path.start(0) + 1.0, 0, 1))
+	_check("distances convert between them", is_equal_approx(path.dist_on(path.start(0) + 1.0, 0, 1), path.start(1) + 1.0))
+	_check("they part before the burrow", is_nan(path.dist_on(path.start(0) + path.parts[0][1] + 1.0, 0, 1)))
+	_check("trails in use", b.active_lanes() == [0, 1])
+	_check("a burrow adds no path to cover", absf(b.cover(Vector2(6, 3), 100.0) - (path.length - path.start(1))) < 0.2)
+	# Insects pick their trail as they come out
+	b.wax = 10000
+	b.lives = 1000
+	b.weather_types = {}
+	b.send_captain(Vector2(0.1, 0.1))  # out of the way
+	b.start_wave()
+	b.spawn_queue = [{"type": "ant", "traits": [], "nest": 0}, {"type": "wasp", "traits": ["flying"], "nest": 0}]
+	b.spawn_timer = 0.0
+	_run(b, 1.2)
+	_check("a walker takes the burrow", b.enemies.size() >= 1 and b.enemies[0].lane == 0)
+	_check("a flyer takes the path", b.enemies.size() >= 2 and b.enemies[1].lane == 1)
+	# A pool on one trail's start catches insects on the other
+	var e: Dictionary = b.enemies[0]
+	b._place(e, path.start(0) + 0.8)
+	b.zones.append({"id": 999, "dist": path.start(1) + 0.8, "lane": 1, "half": 2.0, "t": 0.3, "tick": 0.0, "hive": -1,
+		"velocity": 0.0, "data": {"kind": "pool", "effect": "burn", "dps": 5.0}})
+	_run(b, 0.1)
+	_check("a pool reaches both trails at the start", e.burn_t > 0.0)
+	# Switches
+	var s: int = b.switch_at(Vector2i(5, 3))
+	_check("the switch is found", s == 0)
+	_check("it flips during a wave", b.flip(s) and b.toggle_state[0] == 1)
+	_check("walkers already out keep their trail", e.lane == 0)
+	_check("new insects take the new route", b.lane_for(0, false) == 2 and b.lane_for(0, true) == 2)
+	_check("then it needs a rest", b.flip_problem(s) != "" and not b.flip(s))
+	_check("the trees' coverage follows the switch", b.active_lanes() == [2])
+	while b.state == "wave":
+		b.step(DT)
+	_check("between waves it flips freely", b.flip(s) and b.flip(s) and b.flip(s) and b.toggle_state[0] == 0)
+	# Paying to clear
+	var bramble: Dictionary = b.event_at(Vector2i(6, 3))
+	var trees: int = b.trees.size()
+	var wax: int = b.wax
+	_check("the bramble can be paid for", not bramble.is_empty() and b.pay_problem(bramble) == "" and b.pay(bramble))
+	_check("it costs its price", b.wax == wax - 100)
+	_check("and hides a tree", b.trees.size() == trees + 1 and b.hex_cells[Vector2i(6, 3)] == "tree" and b.is_tree_ready(trees))
+	_check("a hive can go there", b.build_hive(trees))
+	_check("it's paid for once", b.event_at(Vector2i(6, 3)).is_empty())
+	var stone: Dictionary = b.event_at(Vector2i(7, 3))
+	_check("each clearing costs more", b.pay_cost(stone).wax == 125)
+	var flowers: int = b.flowers.size()
+	b.pay(stone)
+	_check("the stone hides a flower", b.flowers.size() == flowers + 1 and b.flowers[-1].color == "red")
+	_check("trees nearby forage from it", b.tree_links[trees].any(func(l): return l.flower == flowers))
+	_check("the hive's bees go there too", b.hives[trees].links.any(func(l): return l.flower == flowers))
+	var plug: Dictionary = b.event_at(Vector2i(2, 4))
+	b.pay(plug)
+	_check("a plugged burrow", b.is_plugged(Vector2i(9, 4)) and b.lane_for(0, false) == 1)
+	b.wax = 0
+	_check("paying needs the wax", b.pay_problem({"id": "x", "pay": {"wax": 10}, "do": []}) != "")
+	# Events on set waves, forecast a wave ahead
+	_check("the forecast warns of the flood", b.map_news(3) == ["Water rises"] and b.map_news(2).is_empty())
+	b.events.clear()
+	b.wave = 2
+	b.start_wave()
+	_check("the water rises on its wave", b.hex_cells[Vector2i(4, 2)] == "water" and b.fired.has("flood"))
+	_check("and says so", b.events.any(func(ev): return ev.kind == "map" and ev.text == "Water rises"))
+	_check("nothing grows in it", b.plant_problem(HexMap.center(Vector2i(4, 2))) != "")
+	while b.state == "wave":
+		b.step(DT)
+	b.start_wave()
+	_check("a wave can set a switch", b.toggle_state[0] == 1 and b.events.any(func(ev): return ev.kind == "map" and ev.text == "The gate swings"))
+	_check("insects follow it that wave", b.spawn_queue.all(func(q): return b.lane_for(q.nest, "flying" in q.traits) == 2))
+	# The bot and saving
+	var c = _events_battle()
+	c.endless = true
+	c.lives = 500
+	_play(c, 2)
+	_check("the bot pays for what helps", c.fired.has("thorns") or c.fired.has("plug") or c.fired.has("stone"))
+	var copy: Dictionary = bytes_to_var(var_to_bytes(c.save_state()))
+	var d = _events_battle()
+	d.load_state(copy)
+	_check("map changes come back", d.hex_cells == c.hex_cells and d.trees == c.trees and d.toggle_state == c.toggle_state
+		and d.flowers == c.flowers and d.fired == c.fired)
+	_play(c, 6)
+	_play(d, 6)
+	_check("a loaded map game goes on the same", var_to_str(c.save_state()) == var_to_str(d.save_state()))
 
 
 func _test_maps() -> void:
@@ -624,10 +750,10 @@ func _test_trails() -> void:
 	b.lives = 1000
 	b.wave = b.trail_from[1] - 2
 	b.start_wave()
-	_check("one trail at first", b.spawn_queue.all(func(s): return int(s.get("lane", 0)) == 0))
+	_check("one trail at first", b.spawn_queue.all(func(s): return int(s.nest) == 0))
 	b.state = "build"
 	b.start_wave()
-	var second: int = b.spawn_queue.filter(func(s): return s.lane == 1).size()
+	var second: int = b.spawn_queue.filter(func(s): return s.nest == 1).size()
 	_check("then half take the second", absi(second * 2 - b.spawn_queue.size()) <= 1)
 	_run(b, 3.0)
 	var on_second: Array = b.enemies.filter(func(e): return e.lane == 1)

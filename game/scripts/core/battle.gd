@@ -43,6 +43,19 @@ var traps: Array = []  ## caltrops on the path: {dist, pos, charges, hit}; they 
 var guards: Array = []  ## Guard Bees on the path: {ability, dist, pos, stamina}
 var path
 var trail_from: Array = []  ## per trail, the wave it opens on (0: open from the start)
+## per nest: {from_wave, routes: {setting: [walkers' trail, flyers' trail]}}; a setting is the
+## toggles' positions as a string of digits ("" with none)
+var nest_routes: Array = []
+var toggles: Array = []  ## switches and burrows on a hex map: {kind, cell, start, gates or to}
+var toggle_state: Array = []  ## per toggle: a switch's position, or 1 for a plugged burrow
+var toggle_cd: Array = []  ## per toggle: seconds before a switch can be flipped again mid-wave
+var map_events: Array = []  ## from the map: {id, name, warn, wave or pay, at, do}
+var fired: Dictionary = {}  ## event id -> the wave it happened on
+var paid := 0  ## events paid for so far; each costs more than the last
+var under: Dictionary = {}  ## [col, row] -> what clearing that hex reveals
+var tile_changes: Dictionary = {}  ## [col, row] -> tile, for every hex an event changed
+var map_version := 0  ## goes up whenever the map's tiles or toggles change, so drawing can catch up
+var _active: Array = []  ## the trails in use with the toggles as they are
 var water: Array = []  ## ponds nothing can be planted in: {pos, r}
 var hex_cells: Dictionary = {}  ## on a hex map, [col, row] -> tile; saplings are planted on grass hexes
 var map_size := Vector2.ZERO
@@ -135,7 +148,21 @@ func _init(data: Dictionary) -> void:
 	path = PathCurve.new(points, data.map.get("tunnels", []))
 	for w in data.map.get("water", []):
 		water.append({"pos": Vector2(w[0], w[1]), "r": float(w[2])})
-	hex_cells = data.map.get("hex", {}).get("cells", {})
+	hex_cells = data.map.get("hex", {}).get("cells", {}).duplicate()
+	toggles = data.map.get("toggles", [])
+	for t in toggles:
+		toggle_state.append(int(t.start))
+		toggle_cd.append(0.0)
+	if data.map.has("routes"):
+		for k in data.map.routes.size():
+			nest_routes.append({"from_wave": trail_from[k], "routes": data.map.routes[k]})
+	else:
+		for lane in trail_from.size():
+			nest_routes.append({"from_wave": trail_from[lane], "routes": {"": [lane, lane]}})
+	_active = _lanes_in_use()
+	if not hex_cells.is_empty():
+		map_events = data.map.get("events", [])
+		under = data.map.get("under", {})
 	captain_type = data.captain
 	var post: Vector2 = path.position_at(path.length * 0.5)
 	captain = {"pos": post, "goal": post, "cooldown": 0.0, "xp": 0.0, "level": 0}
@@ -158,7 +185,7 @@ func _init(data: Dictionary) -> void:
 
 func _add_tree(p: Vector2, ready_wave: int, kind: String) -> void:
 	trees.append(p)
-	tree_coverage.append(path.coverage(p, _clear_range()))
+	tree_coverage.append(cover(p, _clear_range()))
 	tree_links.append(_links_for(p))
 	tree_ready.append(ready_wave)
 	tree_kind.append(kind)
@@ -217,10 +244,10 @@ func default_aim(i: int) -> Vector2:
 	var best_cov := -1.0
 	var d := 0.0
 	while d <= path.length:
-		for lane in path.lanes.size():
+		for lane in _active:
 			var p: Vector2 = path.position_at(d, lane)
 			if trees[i].distance_to(p) <= float(c.range):
-				var cov: float = path.coverage(p, float(c.blast_radius), 0.1)
+				var cov: float = cover(p, float(c.blast_radius), 0.1)
 				if cov > best_cov + 0.01:
 					best_cov = cov
 					best = p
@@ -232,9 +259,62 @@ func is_trail_open(lane: int, n: int) -> bool:
 	return n >= int(trail_from[lane])
 
 
-## The trails insects take on wave n.
+## The trails insects take on wave n, with the toggles as they are now.
 func open_trails(n: int) -> Array:
-	return range(trail_from.size()).filter(func(l): return is_trail_open(l, n))
+	var out: Array = []
+	for k in open_nests(n):
+		for lane in nest_routes[k].routes[_setting()]:
+			if not lane in out:
+				out.append(lane)
+	out.sort()
+	return out
+
+
+## The nests insects come from on wave n.
+func open_nests(n: int) -> Array:
+	return range(nest_routes.size()).filter(func(k): return n >= int(nest_routes[k].from_wave))
+
+
+## The trail a new insect from nest `k` takes.
+func lane_for(k: int, flying: bool) -> int:
+	return int(nest_routes[k].routes[_setting()][1 if flying else 0])
+
+
+func _setting() -> String:
+	return "".join(toggle_state.map(func(s): return str(s)))
+
+
+## Every nest's trails with the toggles as they are, open yet or not.
+func _lanes_in_use() -> Array:
+	var out: Array = []
+	for k in nest_routes.size():
+		for lane in nest_routes[k].routes[_setting()]:
+			if not lane in out:
+				out.append(lane)
+	out.sort()
+	return out
+
+
+## The walkers' trails from the nests open on wave n, if the toggles were set as `state`.
+func walk_lanes_with(state: Array, n: int) -> Array:
+	var key := "".join(state.map(func(s): return str(s)))
+	var out: Array = []
+	for k in open_nests(n):
+		var lane: int = nest_routes[k].routes[key][0]
+		if not lane in out:
+			out.append(lane)
+	out.sort()
+	return out
+
+
+## Path within `r` of `p` on the trails in use, each stretch counted once.
+func cover(p: Vector2, r: float, step: float = 0.05) -> float:
+	return path.coverage(p, r, step, _active)
+
+
+## The trails in use with the toggles as they are.
+func active_lanes() -> Array:
+	return _active
 
 
 ## Weather for wave n, or "". It depends only on the game's seed and n, so the forecast
@@ -397,7 +477,7 @@ func plant_problem(p: Vector2) -> String:
 
 
 func path_coverage_at(p: Vector2) -> float:
-	return path.coverage(p, hive_range())
+	return cover(p, hive_range())
 
 
 func is_active() -> bool:
@@ -935,7 +1015,7 @@ func take_gift(id: String) -> bool:
 				essence[k] += int(g.amount)
 		"range":
 			for t in trees.size():
-				tree_coverage[t] = path.coverage(trees[t], _clear_range())
+				tree_coverage[t] = cover(trees[t], _clear_range())
 	return true
 
 
@@ -1039,6 +1119,165 @@ func plant(p: Vector2) -> int:
 	return trees.size() - 1
 
 
+# --- Map events ---------------------------------------------------------------
+
+## The event a player can pay for at this hex, or {}.
+func event_at(cell: Vector2i) -> Dictionary:
+	for ev in map_events:
+		if ev.has("pay") and ev.get("at") == cell and not fired.has(ev.id):
+			return ev
+	return {}
+
+
+## The switch at this hex (its lever), or -1.
+func switch_at(cell: Vector2i) -> int:
+	for t in toggles.size():
+		if toggles[t].kind == "switch" and toggles[t].cell == cell:
+			return t
+	return -1
+
+
+## {wax or essence kind: amount} to pay for event `ev`.
+func pay_cost(ev: Dictionary) -> Dictionary:
+	var out := {}
+	var mult := float(cfg.map_events.pay_mult) * pow(float(cfg.map_events.pay_growth), paid)
+	for k in ev.pay:
+		out[k] = roundi(float(ev.pay[k]) * mult)
+	return out
+
+
+## Why paying for event `ev` would fail, or "".
+func pay_problem(ev: Dictionary) -> String:
+	if not is_active():
+		return "Not now"
+	if not ev.has("pay") or fired.has(ev.id):
+		return "Nothing to pay for"
+	var cost := pay_cost(ev)
+	for k in cost:
+		var have: int = wax if k == "wax" else int(essence.get(k, 0))
+		if have < cost[k]:
+			return "Need %d %s" % [cost[k], k if k == "wax" else k + " essence"]
+	return ""
+
+
+func pay(ev: Dictionary) -> bool:
+	if pay_problem(ev) != "":
+		return false
+	var cost := pay_cost(ev)
+	for k in cost:
+		if k == "wax":
+			wax -= cost[k]
+		else:
+			essence[k] -= cost[k]
+	paid += 1
+	_fire(ev)
+	return true
+
+
+## Why flipping switch `t` would fail, or "".
+func flip_problem(t: int) -> String:
+	if not is_active():
+		return "Not now"
+	if t < 0 or t >= toggles.size() or toggles[t].kind != "switch":
+		return "Not a switch"
+	if state == "wave" and toggle_cd[t] > 0.0:
+		return "Ready in %d s of wave time" % ceili(toggle_cd[t])
+	return ""
+
+
+## Flip a switch: insects that come out from now on take the other route; those walking keep theirs.
+func flip(t: int) -> bool:
+	if flip_problem(t) != "":
+		return false
+	_set_toggle(t, 1 - int(toggle_state[t]))
+	if state == "wave":
+		toggle_cd[t] = float(cfg.map_events.switch_cooldown)
+	return true
+
+
+## What changes on wave n, for the forecast: a line per event that hasn't happened.
+func map_news(n: int) -> Array:
+	var out: Array = []
+	for ev in map_events:
+		if int(ev.get("wave", -1)) == n and not fired.has(ev.id):
+			out.append(ev.warn if ev.warn != "" else ev.name)
+	return out
+
+
+## Whether a gate hex is shut with the switches as they are.
+func is_gate_shut(cell: Vector2i) -> bool:
+	for t in toggles.size():
+		if toggles[t].kind == "switch":
+			for k in toggles[t].gates.size():
+				if cell in toggles[t].gates[k]:
+					return k != int(toggle_state[t])
+	return false
+
+
+## Whether the burrow starting or ending at this hex is plugged.
+func is_plugged(cell: Vector2i) -> bool:
+	for t in toggles.size():
+		if toggles[t].kind == "burrow" and (toggles[t].cell == cell or toggles[t].to == cell):
+			return int(toggle_state[t]) == 1
+	return false
+
+
+func _fire(ev: Dictionary) -> void:
+	fired[ev.id] = wave
+	for a in ev.do:
+		match a.kind:
+			"clear":
+				_set_tile(a.at, under.get(a.at, "grass"))
+			"set_tile":
+				_set_tile(a.at, a.to)
+			"plug", "unplug", "set_switch":
+				_set_toggle(int(a.toggle), int(a.to))
+			"message":
+				events.append({"kind": "map", "text": a.text})
+	if ev.has("wave"):
+		events.append({"kind": "map", "text": ev.warn if ev.warn != "" else ev.name, "event": ev.id})
+
+
+func _set_toggle(t: int, to: int) -> void:
+	toggle_state[t] = to
+	_active = _lanes_in_use()
+	map_version += 1
+	for i in trees.size():
+		tree_coverage[i] = cover(trees[i], _clear_range())
+
+
+## Change one hex. A tree appears ready to hold a hive; a flower joins the nearby trees' foraging.
+func _set_tile(cell: Vector2i, tile: String) -> void:
+	var old: String = hex_cells.get(cell, "")
+	if old in HexMap.WALKABLE or old in ["tree", "switch", ""]:
+		return
+	var c := HexMap.center(cell)
+	flowers = flowers.filter(func(f): return HexMap.cell_at(f.pos) != cell)
+	if tile.begins_with("flower:"):
+		flowers.append({"pos": c, "color": tile.substr(7)})
+		tile = "grass"
+	hex_cells[cell] = tile
+	tile_changes[cell] = tile
+	if tile == "tree":
+		_add_tree(c, _upcoming_wave(), "revealed")
+	_relink()
+	map_version += 1
+
+
+## Work out again which flowers each tree's bees visit, after flowers came or went.
+func _relink() -> void:
+	for t in trees.size():
+		tree_links[t] = _links_for(trees[t])
+	for i in hives:
+		var old: Array = hives[i].links
+		var links: Array = []
+		for k in tree_links[i].size():
+			var l: Dictionary = tree_links[i][k]
+			var t: float = old[k].t if k < old.size() and old[k].flower == l.flower else 0.0  # workers on their way keep going
+			links.append({"flower": l.flower, "dist": l.dist, "t": t})
+		hives[i].links = links
+
+
 ## After winning the stage, keep playing for as long as the hives hold.
 func keep_going() -> bool:
 	if state != "won":
@@ -1064,10 +1303,15 @@ func start_wave() -> bool:
 	var champ := champion_for(wave)
 	if not champ.is_empty():
 		spawn_queue.insert(spawn_queue.size() / 2, champ)
-	var open := open_trails(wave)
-	if open.size() > 1:
-		for k in spawn_queue.size():
-			spawn_queue[k]["lane"] = open[k % open.size()]
+	for ev in map_events:
+		if int(ev.get("wave", -1)) == wave and not fired.has(ev.id):
+			_fire(ev)
+	# Insects take turns between the open nests; which trail each takes is decided as it comes out
+	var open := open_nests(wave)
+	if open.is_empty():
+		open = [0]
+	for k in spawn_queue.size():
+		spawn_queue[k]["nest"] = open[k % open.size()]
 	for s in spawn_queue:
 		seen_types[s.type] = true
 		for tr in s.traits:
@@ -1082,19 +1326,19 @@ func start_wave() -> bool:
 const SAVED := ["wax", "lives", "essence", "wave", "state", "endless", "first_leak_wave", "hives", "planted",
 	"infusions_made", "ability_cd", "colony", "gifts", "offer", "captain", "traps", "guards", "seen_types",
 	"seen_traits", "weather_seed", "pantry_lives", "dealt", "killed", "leaked", "champions_stopped", "most_hives",
-	"combos_made", "_next_id", "_next_zone"]
+	"combos_made", "_next_id", "_next_zone", "toggle_state", "toggle_cd", "fired", "paid", "tile_changes", "flowers"]
 
 
 ## A copy of the game as plain data, or {} in the middle of a wave.
 func save_state() -> Dictionary:
 	if state == "wave":
 		return {}
-	var out := {"rng": rng.state, "planted_trees": []}
+	var out := {"rng": rng.state, "added_trees": []}
 	for key in SAVED:
 		out[key] = get(key)
 	for t in trees.size():
-		if tree_kind[t] == "planted":
-			out.planted_trees.append([trees[t], tree_ready[t]])
+		if not tree_kind[t] in ["tree", "sapling"]:
+			out.added_trees.append([trees[t], tree_ready[t], tree_kind[t]])
 	return out.duplicate(true)
 
 
@@ -1105,10 +1349,15 @@ func load_state(saved: Dictionary) -> void:
 	for key in SAVED:
 		set(key, saved[key])
 	_owned.clear()
-	for t in saved.planted_trees:
-		_add_tree(t[0], t[1], "planted")
+	for cell in tile_changes:
+		hex_cells[cell] = tile_changes[cell]
+	_active = _lanes_in_use()
+	for t in saved.added_trees:
+		_add_tree(t[0], t[1], t[2])
+	_relink()
+	map_version += 1
 	for t in trees.size():  # a range gift changes what trees cover
-		tree_coverage[t] = path.coverage(trees[t], _clear_range())
+		tree_coverage[t] = cover(trees[t], _clear_range())
 
 
 # --- Simulation step ---------------------------------------------------------
@@ -1120,7 +1369,7 @@ func step(dt: float) -> void:
 	spawn_timer -= dt
 	while not spawn_queue.is_empty() and spawn_timer <= 0.0:
 		var next: Dictionary = spawn_queue.pop_front()
-		_spawn(next, 0.0, int(next.get("lane", 0)))
+		_spawn(next, 0.0, lane_for(int(next.get("nest", 0)), "flying" in next.traits))
 		spawn_timer += spawn_interval
 
 	_forage(dt)
@@ -1129,6 +1378,8 @@ func step(dt: float) -> void:
 	_gods(dt)
 	for id in ability_cd:
 		ability_cd[id] = maxf(0.0, ability_cd[id] - dt)
+	for t in toggle_cd.size():
+		toggle_cd[t] = maxf(0.0, toggle_cd[t] - dt)
 	for e in enemies:
 		Effects.tick(e, dt, slow_cap, dealt)
 	_behave(dt)
@@ -1143,11 +1394,14 @@ func step(dt: float) -> void:
 		var pace: float = e.speed * Effects.speed_factor(e) * dt * (flyer_wind if e.flying else wind)
 		for l in lures:
 			if l.ids.has(e.id) and not Effects.is_airborne(e):
-				pace = clampf(l.dist - e.dist, -absf(pace), absf(pace))
+				var at: float = path.dist_on(l.dist, l.lane, e.lane)
+				if not is_nan(at):
+					pace = clampf(at - e.dist, -absf(pace), absf(pace))
 		var to := maxf(0.0, e.dist + pace)
 		for g in guards:
-			if g.stamina > 0.0 and e.dist <= g.dist and to >= g.dist and path.shared(g.dist, g.lane, e.lane) and Effects.reaches(e, false):
-				to = g.dist
+			var gd: float = path.dist_on(g.dist, g.lane, e.lane)
+			if g.stamina > 0.0 and not is_nan(gd) and e.dist <= gd and to >= gd and Effects.reaches(e, false):
+				to = gd
 				g["stamina"] -= float(e.lives) * dt
 		_place(e, to)
 		if e.dist >= path.length:
@@ -1488,7 +1742,8 @@ func _behave(dt: float) -> void:
 		if et.has("slimes"):
 			if e.burn_t <= 0.0:
 				for other in enemies:
-					if other.dist < e.dist and e.dist - other.dist <= float(et.slimes.length) and path.shared(other.dist, other.lane, e.lane) and other.type != e.type \
+					var od: float = path.dist_on(other.dist, other.lane, e.lane)
+					if not is_nan(od) and od < e.dist and e.dist - od <= float(et.slimes.length) and other.type != e.type \
 							and Effects.reaches(other, false):
 						Effects.hasten(other, float(et.slimes.haste), dt * 2.0)
 			continue
@@ -1561,7 +1816,8 @@ func _spring_traps() -> void:
 		for e in enemies:
 			if t.charges <= 0:
 				break
-			if e.hp > 0.0 and absf(e.dist - t.dist) <= float(a.half_length) and path.shared(e.dist, e.lane, t.lane) and not t.hit.has(e.id) and Effects.reaches(e, false):
+			var ed: float = path.dist_on(e.dist, e.lane, t.lane)
+			if e.hp > 0.0 and not is_nan(ed) and absf(ed - t.dist) <= float(a.half_length) and not t.hit.has(e.id) and Effects.reaches(e, false):
 				_hurt(e, float(a.damage), false, "abilities")
 				t.hit[e.id] = true
 				t["charges"] -= 1
@@ -1669,7 +1925,9 @@ func _zones(dt: float) -> void:
 		var air := bool(s.get("air", false))
 		# Everything inside comes up and is revealed, but the effect only reaches the
 		# zone_max_hit enemies nearest the queen, so it doesn't scale with crowds.
-		var inside := enemies.filter(func(e): return absf(e.dist - z.dist) <= z.half and path.shared(e.dist, e.lane, z.lane))
+		var inside := enemies.filter(func(e):
+			var ed: float = path.dist_on(e.dist, e.lane, z.lane)
+			return not is_nan(ed) and absf(ed - z.dist) <= z.half)
 		inside.sort_custom(func(x, y): return x.dist > y.dist)
 		var left := int(cfg.honeycomb.zone_max_hit)
 		for e in inside:

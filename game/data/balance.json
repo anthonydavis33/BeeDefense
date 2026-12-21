@@ -32,6 +32,12 @@
     "_fusion_note": "Specials whose clusters touch fuse: each gets power_per_link per special it touches (up to max_links) on the numbers in scales, and reaches flyers. god_needs fused specials crown a Bee God (gods.json).",
     "fusion": { "power_per_link": 0.25, "max_links": 2, "god_needs": 3, "scales": ["dps", "dps_per_stack", "slow", "vuln", "bonus", "freeze"] }
   },
+  "map_events": {
+    "_note": "Map events (docs/map-design.md). A paid event costs its price times pay_growth for each one paid before. A switch flipped during a wave can't be flipped again for switch_cooldown seconds of wave time; between waves it's free.",
+    "pay_growth": 1.25,
+    "pay_mult": 1.0,
+    "switch_cooldown": 20
+  },
   "planting": {
     "_note": "Plant a sapling with essence; it can hold a hive grow_waves waves later. Cost grows per tree planted.",
     "cost": { "Shell": 30 },

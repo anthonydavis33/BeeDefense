@@ -29,6 +29,10 @@
 ## "+colony" buys the cheapest colony upgrade once no hive or level is left to buy.
 ## "+ability" uses the player abilities during waves (act_wave).
 ##
+## On maps that change, every strategy sets each switch toward the route its hives cover best
+## (weighted by their damage), and pays for map events that plug a burrow or reveal a tree or a
+## flower, when one costs no more than the cheapest hive level.
+##
 ## Every strategy picks royal gifts in the order of GIFT_ORDER and posts the Captain three
 ## quarters of the way along the path. "+nogift" and "+nocaptain" turn those off.
 ##
@@ -114,6 +118,7 @@ static func act(b, strategy: String = "plain") -> void:
 		if "master%d" % (k + 1) in parts:
 			for i in b.hives:
 				b.master(i, k)
+	set_switches(b)
 	while true:
 		var caste := next_caste(b, parts)
 		if not b.is_caste_open(caste):  # a challenge rules it out
@@ -130,6 +135,9 @@ static func act(b, strategy: String = "plain") -> void:
 			if c >= 0 and c < cost:
 				cost = c
 				cheapest = i
+		var deal := useful_event(b)
+		if not deal.is_empty() and (cheapest < 0 or int(b.pay_cost(deal).get("wax", 0)) <= cost) and b.pay(deal):
+			continue
 		if cheapest < 0 and "colony" in parts and buy_colony(b):
 			continue
 		if cheapest < 0 or not b.upgrade(cheapest):
@@ -140,6 +148,52 @@ static func act(b, strategy: String = "plain") -> void:
 	for p in parts.slice(1):
 		if not p in NON_ESSENCE_FLAGS:
 			infuse(b, p)
+
+
+## Point each switch at the route the hives cover best, weighted by each hive's damage. With no
+## hives yet, the route the best trees cover.
+static func set_switches(b) -> void:
+	for t in b.toggles.size():
+		if b.toggles[t].kind != "switch":
+			continue
+		var best := -1.0
+		var pick := 0
+		for pos in 2:
+			var state: Array = b.toggle_state.duplicate()
+			state[t] = pos
+			var lanes: Array = b.walk_lanes_with(state, b.wave + 1)
+			var score := 0.0
+			if b.hives.is_empty():
+				var covers: Array = []
+				for i in b.trees.size():
+					covers.append(b.path.coverage(b.trees[i], b.hive_range(), 0.2, lanes))
+				covers.sort()
+				covers.reverse()
+				for c in covers.slice(0, allowed_hives(b)):
+					score += c
+			else:
+				for i in b.hives:
+					score += b.hive_dps(i) * b.path.coverage(b.trees[i], b.hive_range(i), 0.2, lanes)
+			if score > best + 0.001:
+				best = score
+				pick = pos
+		if pick != int(b.toggle_state[t]):
+			b.flip(t)
+
+
+## The cheapest event to pay for that plugs a burrow or brings a tree or a flower, or {}.
+static func useful_event(b) -> Dictionary:
+	var pick := {}
+	for ev in b.map_events:
+		if not ev.has("pay") or b.fired.has(ev.id) or b.pay_problem(ev) != "":
+			continue
+		var useful := false
+		for a in ev.do:
+			var tile: String = str(a.get("to", "")) if a.kind == "set_tile" else (str(b.under.get(a.at, "grass")) if a.kind == "clear" else "")
+			useful = useful or a.kind == "plug" or tile == "tree" or tile.begins_with("flower:")
+		if useful and (pick.is_empty() or int(b.pay_cost(ev).get("wax", 0)) < int(b.pay_cost(pick).get("wax", 0))):
+			pick = ev
+	return pick
 
 
 static func best_gift(b) -> String:
@@ -272,7 +326,7 @@ static func best_plant_spot(b) -> Vector2:
 		while x < b.map_size.x:
 			var p := Vector2(x, y)
 			if b.plant_problem(p) == "":
-				var cov: float = b.path.coverage(p, b.hive_range(), 0.2)
+				var cov: float = b.cover(p, b.hive_range(), 0.2)
 				if cov > best_cov:
 					best_cov = cov
 					best = p

@@ -3,16 +3,21 @@
 ## and a trail shorter than the longest starts above 0. So a bigger distance always means closer to
 ## the queen, whichever trail an enemy is on, and two trails share the same numbers from the point
 ## where they join. Two trails join where their points become the same through to the queen.
+## Two trails from the same nest (a switch, or a burrow only walkers take) also share their first
+## stretch, up to where they part (`parts[a][b]`). There the numbers differ by the trails' starts,
+## so compare distances on two trails with `dist_on`, which converts between them.
 extends RefCounted
 
 var length := 0.0
 var tunnels: Array = []  ## [from, to] distances where nothing can reach an enemy; [from, to, trail] off trail 0
 var lanes: Array = []  ## per trail: {points, cum, start}
 var joins: Array = []  ## joins[a][b]: distance from which trails a and b are the same (length if never)
+var parts: Array = []  ## parts[a][b]: how far along trail a (from its start) it runs on trail b's first stretch
 
 
+## `under` lists tunnels: [from, to] or [from, to, trail] in distances, or {"lane", "segment"} for
+## the stretch between a trail's points `segment` and `segment + 1` (a burrow).
 func _init(trails: Array, under: Array = []) -> void:
-	tunnels = under
 	for pts in trails:
 		_add_lane(pts)
 	for l in lanes:
@@ -21,8 +26,24 @@ func _init(trails: Array, under: Array = []) -> void:
 		l["start"] = length - l.cum[-1]
 	for a in lanes.size():
 		joins.append([])
+		parts.append([])
 		for b in lanes.size():
 			joins[a].append(0.0 if a == b else _join(lanes[a], lanes[b]))
+			parts[a].append(_part(lanes[a], lanes[b]) if a != b else lanes[a].cum[-1])
+	for t in under:
+		if t is Dictionary:
+			var l: Dictionary = lanes[int(t.lane)]
+			tunnels.append([l.start + l.cum[int(t.segment)], l.start + l.cum[int(t.segment) + 1], int(t.lane)])
+		else:
+			tunnels.append(t)
+
+
+## How far two trails run together from their first point (0 if they start apart).
+func _part(a: Dictionary, b: Dictionary) -> float:
+	var k := 0
+	while k < mini(a.points.size(), b.points.size()) and a.points[k] == b.points[k]:
+		k += 1
+	return 0.0 if k < 2 else a.cum[k - 1]
 
 
 ## Where two trails meet: walk back from the queen while their points agree.
@@ -52,6 +73,17 @@ func own_end(lane: int) -> float:
 	return out
 
 
+## The stretch [from, to) of trail `lane` that none of the trails in `before` run on.
+func own_span(lane: int, before: Array) -> Vector2:
+	var from: float = start(lane)
+	var to := length
+	for other in before:
+		to = minf(to, joins[lane][other])
+		if parts[lane][other] > 0.0:
+			from = maxf(from, start(lane) + parts[lane][other])
+	return Vector2(from, to)
+
+
 ## The distance at which a trail begins.
 func start(lane: int) -> float:
 	return lanes[lane].start
@@ -59,7 +91,8 @@ func start(lane: int) -> float:
 
 func in_tunnel(d: float, lane: int = 0) -> bool:
 	for t in tunnels:
-		if d >= t[0] and d <= t[1] and shared(d, lane, int(t[2]) if t.size() > 2 else 0):
+		var on := dist_on(d, lane, int(t[2]) if t.size() > 2 else 0)
+		if on >= t[0] and on <= t[1]:
 			return true
 	return false
 
@@ -81,7 +114,18 @@ func position_at(d: float, lane: int = 0) -> Vector2:
 ## Whether something at distance `d` on trail `lane` is also on trail `other`: either it's the
 ## same trail, or it's past the point where they join.
 func shared(d: float, lane: int, other: int) -> bool:
-	return lane == other or d >= joins[lane][other]
+	return not is_nan(dist_on(d, lane, other))
+
+
+## The distance on trail `other` of the spot at distance `d` on trail `lane`, or NAN if that spot
+## isn't on `other`. Past a join the numbers agree; on a shared first stretch they differ by the starts.
+func dist_on(d: float, lane: int, other: int) -> float:
+	if lane == other or d >= joins[lane][other]:
+		return d
+	var along: float = d - lanes[lane].start
+	if along <= parts[lane][other] and parts[lane][other] > 0.0:
+		return lanes[other].start + along
+	return NAN
 
 
 ## The spot on any trail nearest to `p`: {dist, lane, gap}, gap being how far off it is.
@@ -102,12 +146,15 @@ func distance_to(p: Vector2) -> float:
 
 
 ## Length of trail (in units) within `radius` of `center`, by sampling. The shared stretch
-## counts once, and tunnels don't count.
-func coverage(center: Vector2, radius: float, step: float = 0.05) -> float:
+## counts once, and tunnels don't count. `only` limits it to some trails (the ones in use).
+func coverage(center: Vector2, radius: float, step: float = 0.05, only: Array = []) -> float:
 	var covered := 0.0
-	for lane in lanes.size():
-		var d: float = start(lane) + step * 0.5
-		while d < own_end(lane):
+	var counted: Array = range(lanes.size()) if only.is_empty() else only
+	for n in counted.size():
+		var lane: int = counted[n]
+		var span := own_span(lane, counted.slice(0, n))
+		var d: float = span.x + step * 0.5
+		while d < span.y:
 			if position_at(d, lane).distance_to(center) <= radius and not in_tunnel(d, lane):
 				covered += step
 			d += step

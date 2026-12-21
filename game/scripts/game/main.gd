@@ -50,6 +50,7 @@ var accum := 0.0
 var selected_tree := -1
 var hover_tree := -1
 var selected_enemy := -1  ## id of the insect being inspected
+var picked_event := ""  ## a map event clicked once; a second click on it pays
 var flashes: Array = []
 var message := ""
 var message_time := 0.0
@@ -244,6 +245,8 @@ func _process(delta: float) -> void:
 				wave_leaks[ev.type] = wave_leaks.get(ev.type, 0) + 1
 			"weather":
 				_say("%s: %s" % [battle.weather_types[ev.weather].name, battle.weather_types[ev.weather].desc])
+			"map":
+				_say(ev.text)
 			"shell":
 				var sc: Color = COL_WAX_BALL if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": sc, "r": float(ev.radius)})
@@ -360,6 +363,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				planting = false
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
+			if _tree_at(event.position) < 0 and _click_map(HexMap.cell_at(plant_hover)):
+				return
+			picked_event = ""
 			selected_tree = _tree_at(event.position)
 			selected_enemy = _enemy_at(event.position) if selected_tree < 0 else -1
 			if not _inspected().is_empty():
@@ -418,6 +424,66 @@ func _unhandled_input(event: InputEvent) -> void:
 						_on_ability(id)
 
 
+## A click on a switch flips it; a click on something to pay for asks, and a second click pays.
+func _click_map(cell: Vector2i) -> bool:
+	if not data.map.has("hex"):
+		return false
+	var s: int = battle.switch_at(cell)
+	if s >= 0:
+		var why: String = battle.flip_problem(s)
+		if why != "":
+			_say(why)
+		else:
+			battle.flip(s)
+			_sfx("build")
+			_say("Switch flipped: insects that come out from now on take the other way")
+			_log("flip", {"switch": HexMap.key_of(cell), "to": battle.toggle_state[s]})
+		return true
+	var ev: Dictionary = battle.event_at(cell)
+	if ev.is_empty():
+		return false
+	var cost := _cost_text(battle.pay_cost(ev))
+	if picked_event != ev.id:
+		picked_event = ev.id
+		_say("%s: %s for %s. Click it again to pay" % [ev.name, _event_effect(ev), cost])
+		return true
+	picked_event = ""
+	var why: String = battle.pay_problem(ev)
+	if why != "":
+		_say(why)
+	elif battle.pay(ev):
+		_sfx("build")
+		_say("%s: done" % ev.name)
+		_log("pay", {"event": ev.id})
+	return true
+
+
+func _cost_text(cost: Dictionary) -> String:
+	var parts: Array = []
+	for k in cost:
+		parts.append("%d %s" % [cost[k], k if k == "wax" else k + " essence"])
+	return " and ".join(parts)
+
+
+## What paying for a map event does, in a few words.
+func _event_effect(ev: Dictionary) -> String:
+	var parts: Array = []
+	for a in ev.do:
+		match a.kind:
+			"clear":
+				var under: String = battle.under.get(a.at, "grass")
+				parts.append("clear it" + (" to find a tree" if under == "tree" else (" to find a %s flower" % under.substr(7) if under.begins_with("flower:") else "")))
+			"plug":
+				parts.append("plug the burrow")
+			"unplug":
+				parts.append("open the burrow")
+			"set_switch":
+				parts.append("set the switch")
+			"set_tile":
+				parts.append("change the ground")
+	return ", ".join(parts) if parts else "do it"
+
+
 func _tree_at(px: Vector2) -> int:
 	for i in battle.trees.size():
 		if _to_px(battle.trees[i]).distance_to(px) <= unit * 0.6:
@@ -472,9 +538,15 @@ func _draw() -> void:
 		if not hex:
 			draw_polyline(pts, COL_PATH_EDGE if open else COL_GRASS.darkened(0.2), unit * 0.9)
 			draw_polyline(pts, COL_PATH if open else COL_GRASS.lerp(COL_PATH, 0.35), unit * 0.75)
-		_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter" if open else "opens on wave %d" % battle.trail_from[lane], Color.WHITE)
+		if lane < battle.nest_routes.size():  # one label per nest
+			_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter" if open else "opens on wave %d" % battle.trail_from[lane], Color.WHITE)
 	for t in battle.path.tunnels:
-		_draw_tunnel(t[0], t[1])
+		if hex:
+			_draw_burrow_way(t[0], t[1], int(t[2]) if t.size() > 2 else 0)
+		else:
+			_draw_tunnel(t[0], t[1])
+	if hex:
+		_draw_map_hover()
 	draw_circle(pts[pts.size() - 1], unit * 0.5, Color("#7a4a1e"))
 	_draw_label(pts[pts.size() - 1] + Vector2(-unit * 0.6, -unit * 0.6), "queen", Color.WHITE)
 
@@ -759,7 +831,7 @@ func _update_map_layer() -> void:
 		map_layer.show_behind_parent = true
 		map_layer.draw.connect(_draw_map_layer)
 		add_child(map_layer)
-	if not is_same(hex_cache.get("map"), data.map):
+	if not is_same(hex_cache.get("battle"), battle) or hex_cache.get("version") != battle.map_version:
 		_build_hex_cache()
 		map_layer.queue_redraw()
 
@@ -772,10 +844,52 @@ func _draw_map_layer() -> void:
 		map_layer.draw_colored_polygon(t.poly, t.color)
 	map_layer.draw_multiline(hex_cache.edges, Color(0, 0, 0, 0.10), 1.0)
 	map_layer.draw_multiline(hex_cache.path_edges, COL_PATH_EDGE, 2.0)
+	for m in hex_cache.marks:
+		_draw_mark(m)
+
+
+## Obstacles, gates, switches and burrows on the map layer.
+func _draw_mark(m: Dictionary) -> void:
+	var c: Vector2 = m.c
+	var u := unit
+	match str(m.tile):
+		"bramble":
+			for k in 5:
+				var a := TAU * k / 5.0
+				map_layer.draw_circle(c + Vector2(cos(a), sin(a)) * u * 0.2, u * 0.14, Color("#2c4a22"))
+				map_layer.draw_line(c + Vector2(cos(a), sin(a)) * u * 0.25, c + Vector2(cos(a + 0.3), sin(a + 0.3)) * u * 0.42, Color("#5a3b22"), 1.5)
+			map_layer.draw_circle(c, u * 0.12, Color("#3d6330"))
+		"rock":
+			map_layer.draw_circle(c + Vector2(0, u * 0.04), u * 0.36, Color("#5f5a52"))
+			map_layer.draw_circle(c, u * 0.33, Color("#8f8a80"))
+			map_layer.draw_circle(c + Vector2(-u * 0.1, -u * 0.1), u * 0.1, Color("#b3aea3"))
+		"log":
+			var side := Vector2(u * 0.38, -u * 0.12)
+			map_layer.draw_line(c - side, c + side, COL_TRUNK.darkened(0.3), u * 0.34)
+			map_layer.draw_line(c - side, c + side, COL_TRUNK, u * 0.28)
+			map_layer.draw_circle(c + side, u * 0.15, Color("#c9a26b"))
+		"gate":
+			var post := Vector2(u * 0.36, 0)
+			map_layer.draw_circle(c - post, u * 0.07, COL_TRUNK)
+			map_layer.draw_circle(c + post, u * 0.07, COL_TRUNK)
+			if m.shut:
+				for dy in [-0.1, 0.1]:
+					map_layer.draw_line(c - post + Vector2(0, u * dy), c + post + Vector2(0, u * dy), COL_TRUNK.darkened(0.2), 4.0)
+		"switch":
+			map_layer.draw_circle(c, u * 0.3, Color("#6b5a3a"))
+			var tip := Vector2(-u * 0.28 if m.pos == 0 else u * 0.28, -u * 0.32)
+			map_layer.draw_line(c, c + tip, Color("#f2d06b"), 4.0)
+			map_layer.draw_circle(c + tip, u * 0.08, Color("#f2b632"))
+		"burrow":
+			map_layer.draw_circle(c, u * 0.3, Color("#2a1c10") if not m.shut else COL_TRUNK)
+			if m.shut:
+				map_layer.draw_line(c - Vector2(u * 0.2, u * 0.2), c + Vector2(u * 0.2, u * 0.2), Color("#2a1c10"), 2.0)
+				map_layer.draw_line(c - Vector2(u * 0.2, -u * 0.2), c + Vector2(u * 0.2, -u * 0.2), Color("#2a1c10"), 2.0)
 
 
 func _build_hex_cache() -> void:
-	var cells: Dictionary = data.map.hex.cells
+	var cells: Dictionary = battle.hex_cells
+	var marks: Array = []
 	var box := PackedVector2Array([ORIGIN, ORIGIN + Vector2(data.map.size[0] * unit, 0),
 		ORIGIN + Vector2(data.map.size[0], data.map.size[1]) * unit, ORIGIN + Vector2(0, data.map.size[1] * unit)])
 	var tiles: Array = []
@@ -791,6 +905,14 @@ func _build_hex_cache() -> void:
 				col = COL_PATH.darkened(0.15)
 			"water":
 				col = COL_WATER
+			"gate", "burrow":
+				col = COL_PATH
+				marks.append({"tile": tile, "c": _to_px(HexMap.center(cell)),
+					"shut": battle.is_gate_shut(cell) if tile == "gate" else battle.is_plugged(cell)})
+			"bramble", "rock", "log", "switch":
+				col = COL_GRASS.darkened(0.08)
+				var s: int = battle.switch_at(cell)
+				marks.append({"tile": tile, "c": _to_px(HexMap.center(cell)), "pos": battle.toggle_state[s] if s >= 0 else 0})
 			_:
 				# A faint pattern so the grass reads as tiles
 				col = COL_GRASS.lightened(0.04 * ((cell.x * 2 + cell.y) % 3) - 0.02)
@@ -812,7 +934,7 @@ func _build_hex_cache() -> void:
 				path_edges.append_array([a, b])
 			elif cell < other or not cells.has(other):
 				edges.append_array([a, b])
-	hex_cache = {"map": data.map, "tiles": tiles, "edges": edges, "path_edges": path_edges}
+	hex_cache = {"battle": battle, "version": battle.map_version, "tiles": tiles, "edges": edges, "path_edges": path_edges, "marks": marks}
 
 
 func _draw_weather(map_size: Vector2) -> void:
@@ -841,6 +963,37 @@ func _draw_weather(map_size: Vector2) -> void:
 
 
 ## A hollow log lying over the path.
+## A burrow's way underground: a dotted line between the holes, on the trails that use it now.
+func _draw_burrow_way(from: float, to: float, lane: int) -> void:
+	if not lane in battle.active_lanes():
+		return
+	var a := _to_px(battle.path.position_at(from, lane))
+	var b := _to_px(battle.path.position_at(to, lane))
+	var n := maxi(2, int(a.distance_to(b) / (unit * 0.35)))
+	for k in n + 1:
+		draw_circle(a.lerp(b, float(k) / n), 2.5, Color(0.15, 0.1, 0.05, 0.6))
+
+
+## The name and price of a switch or a paid map event under the mouse.
+func _draw_map_hover() -> void:
+	var cell := HexMap.cell_at(plant_hover)
+	var c := _to_px(HexMap.center(cell))
+	var text := ""
+	var s: int = battle.switch_at(cell)
+	if s >= 0:
+		text = "Switch: click to flip"
+		if battle.state == "wave" and battle.toggle_cd[s] > 0.0:
+			text = "Switch: ready in %d s" % ceili(battle.toggle_cd[s])
+	var ev: Dictionary = battle.event_at(cell)
+	if not ev.is_empty():
+		text = "%s: %s" % [ev.name, _cost_text(battle.pay_cost(ev))]
+		if picked_event == ev.id:
+			text += " (click again to pay)"
+	if text != "":
+		draw_arc(c, unit * 0.55, 0, TAU, 24, Color(1, 1, 0.6, 0.9), 2.0)
+		_draw_label(c + Vector2(unit * 0.6, -unit * 0.4), text, Color(1, 1, 0.7))
+
+
 func _draw_tunnel(from: float, to: float) -> void:
 	var log_pts := PackedVector2Array()
 	var d := from
@@ -1047,11 +1200,15 @@ func _draw_range(i: int) -> void:
 		_draw_area(c, r, COL_RANGE, COL_RANGE_EDGE)
 	else:
 		_draw_label(c + Vector2(16, -14), "reaches the whole map", Color(1, 1, 0.7))
+	var lanes: Array = battle.active_lanes()
+	var spans: Array = []
+	for n in lanes.size():
+		spans.append(battle.path.own_span(lanes[n], lanes.slice(0, n)))
 	var d := 0.0
 	while d < battle.path.length:
-		for lane in battle.path.lanes.size():
-			var p: Vector2 = battle.path.position_at(d, lane)
-			if d < battle.path.own_end(lane) and not battle.path.in_tunnel(d, lane) and p.distance_to(battle.trees[i]) <= range_u:
+		for n in lanes.size():
+			var p: Vector2 = battle.path.position_at(d, lanes[n])
+			if d >= spans[n].x and d < spans[n].y and not battle.path.in_tunnel(d, lanes[n]) and p.distance_to(battle.trees[i]) <= range_u:
 				draw_circle(_to_px(p), 3.0, Color(1, 1, 0.5, 0.8))
 		d += 0.25
 
@@ -1722,10 +1879,12 @@ func _describe_new(n: int) -> String:
 	var sky: String = battle.weather_for(n)
 	if sky != "":
 		lines.append("FORECAST: %s: %s" % [battle.weather_types[sky].name, battle.weather_types[sky].desc])
-	var opening: int = battle.trail_from.count(n)
+	var opening: int = battle.nest_routes.filter(func(r): return int(r.from_wave) == n).size()
 	if n > 0 and opening > 0:
 		lines.append("NEW: %s, and insects split up between the %d open trails" % ["a new trail opens" if opening == 1 else "%d new trails open" % opening,
-			battle.open_trails(n).size()])
+			battle.open_nests(n).size()])
+	for news in battle.map_news(n):
+		lines.append("MAP: " + news)
 	var champ: Dictionary = battle.champion_for(n)
 	if not champ.is_empty():
 		var base: Dictionary = battle.enemy_types[champ.type]
@@ -1825,9 +1984,9 @@ func _refresh_selection() -> void:
 			b.disabled = not battle.can_build(i, caste)
 		return
 	var h: Dictionary = battle.hives[i]
-	cover = battle.path.coverage(battle.trees[i], battle.hive_range(i))
+	cover = battle.cover(battle.trees[i], battle.hive_range(i))
 	if battle.is_aimed(i):
-		cover = battle.path.coverage(h.aim, float(battle.caste_of(i).blast_radius), 0.1)
+		cover = battle.cover(h.aim, float(battle.caste_of(i).blast_radius), 0.1)
 	var next_rate := ""
 	if h.level < battle.max_level():
 		next_rate = " (next level: %.2f/s)" % (battle.hive_rate(i) * float(data.balance.hive.level_rate_mult))
