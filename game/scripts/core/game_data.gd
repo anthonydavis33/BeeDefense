@@ -5,7 +5,7 @@ const HexMap = preload("res://scripts/core/hex_map.gd")
 const DATA_DIR := "res://data/"
 
 
-const MAPS := {"meadow": "map.json", "orchard": "map_orchard.json", "pond": "map_pond.json", "garden": "map_garden.json"}
+const MAPS := {"meadow": "map.json", "orchard": "map_orchard.json", "pond": "map_pond.json", "garden": "map_garden.json", "thicket": "map_thicket.json"}
 
 
 static func load_json(path: String) -> Variant:

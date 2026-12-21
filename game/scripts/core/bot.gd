@@ -59,6 +59,7 @@ const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst"
 const GIFT_ORDER := ["barbs", "wings", "sight", "embers", "venom", "frost", "resin", "alchemy", "nectar", "gold", "feast", "training"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
 const PLANT_MARGIN := 2.0
+const LOOKAHEAD := 1  ## waves ahead the bot builds for a nest that opens later (3 did worse)
 
 
 static func allowed_hives(b) -> int:
@@ -240,23 +241,34 @@ static func act_wave(b) -> void:
 
 
 static func best_free_tree(b) -> int:
+	var cover := tree_values(b)
 	var best := -1
 	for i in b.trees.size():
 		if b.hives.has(i) or not b.is_tree_ready(i):
 			continue
-		if best < 0 or b.tree_coverage[i] > b.tree_coverage[best]:
+		if best < 0 or cover[i] > cover[best]:
 			best = i
 	return best
 
 
 static func worst_free_tree(b) -> int:
+	var cover := tree_values(b)
 	var worst := -1
 	for i in b.trees.size():
 		if b.hives.has(i) or not b.is_tree_ready(i):
 			continue
-		if worst < 0 or b.tree_coverage[i] < b.tree_coverage[worst]:
+		if worst < 0 or cover[i] < cover[worst]:
 			worst = i
 	return worst
+
+
+## Each tree's coverage of the trails insects take in the next LOOKAHEAD waves. Trees by a nest that opens later
+## count for nothing until it's about to open.
+static func tree_values(b) -> Array:
+	var lanes: Array = b.open_trails(b.wave + LOOKAHEAD)
+	if lanes == b.active_lanes():
+		return b.tree_coverage
+	return range(b.trees.size()).map(func(i): return b.path.coverage(b.trees[i], b.hive_range(), 0.05, lanes))
 
 
 ## The color each cell should end up with for this hive, or "" to leave it empty. Cells are

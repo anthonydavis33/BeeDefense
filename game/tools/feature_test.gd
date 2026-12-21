@@ -19,7 +19,7 @@ var failures := 0
 
 func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
-			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex", "_test_nests", "_test_events",
+			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex", "_test_nests", "_test_events", "_test_boss_nest",
 			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
 			"_test_captain", "_test_gifts", "_test_difficulty",
 			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
@@ -546,6 +546,18 @@ func _test_events() -> void:
 	_play(c, 6)
 	_play(d, 6)
 	_check("a loaded map game goes on the same", var_to_str(c.save_state()) == var_to_str(d.save_state()))
+
+
+func _test_boss_nest() -> void:
+	var b = Battle.new(GameData.load_all("thicket"))
+	_check("the Thicket sends bosses from the west nest", b.boss_nest >= 0 and b.nest_routes[b.boss_nest].from_wave == 0)
+	b.wave = 9
+	b.start_wave()
+	var bosses: Array = b.spawn_queue.filter(func(s): return b.enemy_types[s.type].get("boss", false))
+	_check("a boss wave has a boss", not bosses.is_empty())
+	_check("every boss comes from that nest", bosses.all(func(s): return s.nest == b.boss_nest))
+	_check("the rest still take turns", b.spawn_queue.any(func(s): return s.nest != b.boss_nest))
+	_check("maps without it take turns", Battle.new(GameData.load_all("pond")).boss_nest == -1)
 
 
 func _test_maps() -> void:

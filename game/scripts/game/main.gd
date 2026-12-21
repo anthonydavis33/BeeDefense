@@ -74,7 +74,7 @@ var honey_panel: PanelContainer
 ## Colony upgrades and the map choice (shown when no hive is selected)
 var colony_panel: PanelContainer
 var colony_buttons: Dictionary = {}
-var map_row: HBoxContainer
+var map_row: HFlowContainer  ## wraps when records make the buttons wider
 var map_buttons: Dictionary = {}
 var map_id := "meadow"
 var difficulty := "normal"
@@ -1533,7 +1533,7 @@ func _build_colony_panel(layer: CanvasLayer) -> void:
 	colony_panel.add_child(box)
 
 	var level_row := HBoxContainer.new()
-	map_row = HBoxContainer.new()
+	map_row = HFlowContainer.new()
 	box.add_child(map_row)
 	box.add_child(level_row)
 	map_row.visibility_changed.connect(func(): level_row.visible = map_row.visible)

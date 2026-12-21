@@ -1,0 +1,157 @@
+{
+  "name": "Thicket",
+  "_note": "A map that changes. The switch by the fork sends insects from the west nest round the long south loop (the start) or along the short middle trail. The north nest opens on wave 8 and always takes the middle trail. Walkers from the west can cut the first corner through the burrow until it is plugged. Brambles, a log and a stone hide two trees and an amber flower.",
+  "budget_mult": 1.0,
+  "unit_px": 40,
+  "size": [
+    28,
+    13
+  ],
+  "_tiles_note": "Hex tiles, two characters per hex; odd rows sit half a hex right. Legend in scripts/core/hex_map.gd.",
+  "tiles": [
+    ". . . . . . . . . . . . . . . . . . . . . . . . . . . .",
+    " . b . . T . p . . . . . . # # # # # # # # # # # N . . .",
+    ". . . . . . . . . . . r . # . . . . . . . . . . . . . .",
+    " N # # O # # # # # . . . . # . r . a . . . T . . . . . .",
+    ". . . . . . . . # . . . . # . . T . . . . . . . . . . .",
+    " . . r . . . . . # . . T . # . . . . s . b . . . . g . .",
+    ". . . . . T . . O . g . . # . . p . . . . . T . . . . .",
+    " . . . . . . l . # . . . . # . . . . . . . . . . . . . .",
+    ". . . . . . . . # G # # # # # # # # # # # # # # # # # Q",
+    " . . . . . . S . G . . . . . . . . . # . . . . . . . . .",
+    ". . . p . . . . # . . . . . x r . . # . . . . T r . . .",
+    " . . . . . T . . # . T . b . . . s . # . o . . . . s . .",
+    ". . b . . . . . # . . . . . . . . . # . . . . . . . . .",
+    " . . . . . . g . # # # # # # # # # # # . . p . . . . . .",
+    ". . . . ~ ~ . . . . . . . . . . . . . . . . . . . . . .",
+    " . . . ~ . . ~ ~ . . . . . . a . . . . . . . . . . . . ."
+  ],
+  "saplings": {
+    "16,11": 6,
+    "18,5": 10,
+    "25,11": 14
+  },
+  "nests": {
+    "24,1": 8
+  },
+  "switches": {
+    "6,9": {
+      "gates": [
+        [
+          "8,9"
+        ],
+        [
+          "9,8"
+        ]
+      ],
+      "start": 0
+    }
+  },
+  "burrows": {
+    "3,3": {
+      "to": "8,6"
+    }
+  },
+  "under": {
+    "14,10": "tree",
+    "6,7": "tree",
+    "20,11": "flower:amber"
+  },
+  "events": [
+    {
+      "id": "thorns",
+      "name": "Bramble",
+      "at": "14,10",
+      "when": {
+        "pay": {
+          "wax": 300
+        }
+      },
+      "do": [
+        {
+          "clear": "14,10"
+        }
+      ]
+    },
+    {
+      "id": "old_log",
+      "name": "Old log",
+      "at": "6,7",
+      "when": {
+        "pay": {
+          "wax": 250
+        }
+      },
+      "do": [
+        {
+          "clear": "6,7"
+        }
+      ]
+    },
+    {
+      "id": "stone",
+      "name": "Stone",
+      "at": "20,11",
+      "when": {
+        "pay": {
+          "wax": 200
+        }
+      },
+      "do": [
+        {
+          "clear": "20,11"
+        }
+      ]
+    },
+    {
+      "id": "plug",
+      "name": "Plug the burrow",
+      "at": "3,3",
+      "when": {
+        "pay": {
+          "wax": 150
+        }
+      },
+      "do": [
+        {
+          "plug": "3,3"
+        }
+      ]
+    },
+    {
+      "id": "bloom",
+      "when": {
+        "wave": 10
+      },
+      "warn": "Amber flowers bloom by the north trail",
+      "do": [
+        {
+          "set_tile": "11,3",
+          "to": "flower:amber"
+        }
+      ]
+    },
+    {
+      "id": "flood",
+      "when": {
+        "wave": 14
+      },
+      "warn": "The stream floods the south meadow",
+      "do": [
+        {
+          "set_tile": "6,13",
+          "to": "water"
+        },
+        {
+          "set_tile": "7,14",
+          "to": "water"
+        },
+        {
+          "set_tile": "5,13",
+          "to": "water"
+        }
+      ]
+    }
+  ],
+  "boss_nest": "0,3"
+}

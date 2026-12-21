@@ -47,6 +47,7 @@ var trail_from: Array = []  ## per trail, the wave it opens on (0: open from the
 ## toggles' positions as a string of digits ("" with none)
 var nest_routes: Array = []
 var toggles: Array = []  ## switches and burrows on a hex map: {kind, cell, start, gates or to}
+var boss_nest := -1  ## the nest bosses come from (map `boss_nest`), or -1 to take turns
 var toggle_state: Array = []  ## per toggle: a switch's position, or 1 for a plugged burrow
 var toggle_cd: Array = []  ## per toggle: seconds before a switch can be flipped again mid-wave
 var map_events: Array = []  ## from the map: {id, name, warn, wave or pay, at, do}
@@ -150,6 +151,7 @@ func _init(data: Dictionary) -> void:
 		water.append({"pos": Vector2(w[0], w[1]), "r": float(w[2])})
 	hex_cells = data.map.get("hex", {}).get("cells", {}).duplicate()
 	toggles = data.map.get("toggles", [])
+	boss_nest = int(data.map.get("boss_nest", -1))
 	for t in toggles:
 		toggle_state.append(int(t.start))
 		toggle_cd.append(0.0)
@@ -1312,6 +1314,8 @@ func start_wave() -> bool:
 		open = [0]
 	for k in spawn_queue.size():
 		spawn_queue[k]["nest"] = open[k % open.size()]
+		if boss_nest in open and enemy_types[spawn_queue[k].type].get("boss", false):
+			spawn_queue[k]["nest"] = boss_nest
 	for s in spawn_queue:
 		seen_types[s.type] = true
 		for tr in s.traits:

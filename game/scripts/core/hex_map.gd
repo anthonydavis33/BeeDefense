@@ -12,6 +12,7 @@
 ##   `clear` action reveals there (grass if unlisted): a tree, a flower or water.
 ## - A switch (S) has `switches` keyed "col,row": {"gates": [[cells], [cells]], "start": 0}. In
 ##   position k the gate hexes (G) of list k are open and the others shut.
+## - `boss_nest` "col,row" sends every boss from that nest; without it bosses take turns with the rest.
 ## - A burrow (O) has `burrows` keyed "col,row": {"to": "col,row", "plugged": false}. Walkers that
 ##   reach it go underground to the other hole; flyers stay on the path.
 ## Switches and burrows are toggles. Every setting of them gets its own trails, worked out here,
@@ -155,6 +156,12 @@ static func compile(m: Dictionary) -> Dictionary:
 	trails.sort_custom(func(a, b): return a.route.size() > b.route.size())
 	for k in trails.size():
 		trails[k]["nest"] = k
+	# `boss_nest` ("col,row") is the nest bosses come from; without it they take turns like the rest
+	var boss_nest := -1
+	if m.has("boss_nest"):
+		boss_nest = trails.map(func(t): return key_of(t.nest_cell)).find(str(m.boss_nest))
+		if boss_nest < 0:
+			push_error("%s: boss_nest %s isn't a nest" % [m.get("name", "map"), m.boss_nest])
 	# Every other setting of the toggles, for walkers and for flyers. A route seen before reuses
 	# its trail. routes[nest][setting] = [walkers' trail, flyers' trail]
 	var known := {}
@@ -199,6 +206,9 @@ static func compile(m: Dictionary) -> Dictionary:
 		for cell in t.route:
 			seen[cell] = true
 	out["trails"] = []
+	out.erase("boss_nest")
+	if boss_nest >= 0:
+		out["boss_nest"] = boss_nest
 	var tunnels: Array = m.get("tunnels", []).duplicate()
 	for lane in trails.size():
 		var t: Dictionary = trails[lane]

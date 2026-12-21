@@ -1,6 +1,6 @@
 # Maps: hex tiles, dynamic maps, an editor and mods
 
-Status: steps 1 to 3 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails; events, obstacles, switches and burrows). No shipped map uses events yet: that's step 4. The rest is a proposal. It covers three things that depend on each other:
+Status: steps 1 to 4 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails; events, obstacles, switches and burrows; the Thicket, a map that uses them). The editor is next. The rest is a proposal. It covers three things that depend on each other:
 
 1. Maps drawn on hex tiles instead of a path of points.
 2. Maps that change during a game: several starts, teleports, switchable routes, obstacles you pay to clear, areas that open later.
@@ -246,6 +246,41 @@ How it works:
 - In the game, hover over a lever or an obstacle to see what it is and its price. Click a lever to flip it, and click an obstacle twice to pay.
 
 All four maps give exactly the same simulator output as before. A test map with a switch, a burrow, two obstacles and two wave events covers routing, the shared start, the cooldown, prices, reveals, forecasting, the bot and saving. Not built yet: the `kills`, `boss_killed` and `random` triggers.
+
+## Step 4 results
+
+The Thicket (`game/data/map_thicket.json`) is a map built to show what maps can do now:
+
+- **Two nests.** The west nest is open from the start. The northeast nest opens on wave 8 and its trail always takes the middle route, so trees by the middle route matter more from then on. Bosses always come from the west nest (`boss_nest`).
+- **A switch** by the fork, past the first corner. At the start, insects from the west go round the long south loop (38 units, like the Meadow). Flipping it sends them along the short middle route (28 units), where they meet the north insects. The choice is between spreading insects over more path and bringing them all to the trees you've built up.
+- **A burrow** cuts the first corner for walkers, and plugging it costs 150 wax. It skips little path, but hides walkers from the corner's trees for about five units.
+- **Hidden spots:** a bramble inside the loop hides a tree that covers both routes (300 wax), a log by the fork hides another (250), and a stone in the east hides an amber flower (200).
+- **Wave events:** amber flowers bloom by the north trail on wave 10, and the stream floods a green flower in the south on wave 14. Both show in the forecast a wave early.
+
+Tuning notes:
+
+- The first prices (120 to 200 wax) made the bot buy reveals before its first upgrades, which cost weak builds two waves. Higher prices make clearing a mid-game choice.
+- The bot ranked trees by coverage of every trail, including the north trail before it opens, so its second hive went on a tree with nothing to sting for seven waves (hard plain lost on wave 2). The bot now ranks trees by the trails insects take next wave (`bot.tree_values`). This leaves the Meadow, Orchard and Garden identical and the Pond's results the same. Looking three waves ahead did worse.
+- Moving the north nest's opening from wave 8 to 6 or 10 made things worse: 6 is too early for the bot to cover it, and 10 lands on the first boss.
+- Its waves use the default growth (1.18). Growth 1.19 and 1.195 cut red more than split.
+- On hard, the Honey Badger took the new north trail on wave 10 and got through with a third of its health, which alone ends a hard game. A map can now name the nest bosses come from (`boss_nest`, a "col,row" key); without it they take turns as before. The Thicket sends them from the west, and a tree by the north nest covers the start of its trail.
+
+Simulator, wave lost on (seed 1 unless noted):
+
+| Build | Thicket | Meadow target |
+| --- | --- | --- |
+| plain | 13 | 15 |
+| red | 20 | 20 |
+| split (seeds 1, 2) | 25, 23 | 20–24 |
+| split, no gifts | 23 | 20 |
+| split + auto essence | 30 | 28 |
+| split + auto + plant | 30 | 28–30 |
+| split + mortar | 25 | 24 |
+| plain + abilities | 20 | 17 |
+| easy plain, split | 15, 27 | 17, 25 |
+| hard plain, split | 10, 19 | 12, 20 |
+
+Weak builds lose a wave or two to the second nest, which needs hives ready before it opens. Builds that mix colors gain a wave or two: the busiest trees cover more path than on the Meadow (13 units at the loop tree), and almost every tree can forage three colors. A full smoke run wins the stage.
 
 ## Questions to settle
 
