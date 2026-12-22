@@ -1,6 +1,6 @@
 # Maps: hex tiles, dynamic maps, an editor and mods
 
-Status: steps 1 to 6 of the build order are built (hex format, the Meadow converted, hex drawing; any number of trails; events, obstacles, switches and burrows; the Thicket, a map that uses them; the map editor; share codes and data mods). What's left is step 7. How to make maps and mods is in [modding.md](modding.md). It covers three things that depend on each other:
+Status: the build order is done (hex format and hex drawing; any number of trails; events, obstacles, switches and burrows; the Thicket, a map that uses them; the map editor; share codes and data mods; every map converted, and seasons on the Garden). Steam Workshop waits until the game is on Steam. How to make maps and mods is in [modding.md](modding.md). It covers three things that depend on each other:
 
 1. Maps drawn on hex tiles instead of a path of points.
 2. Maps that change during a game: several starts, teleports, switchable routes, obstacles you pay to clear, areas that open later.
@@ -313,6 +313,33 @@ Not built yet: map size is fixed by the map you start from (the starter is 28 by
 The simulator takes `--mods=` (a comma list of mod folders). `tools/mods/example` is a small mod to copy, and `tools/mod_test.gd` writes sample mods, good and broken, and checks loading, merging, a mod's map, the check's messages, the Colony panel, records and saves, and share codes.
 
 Not built yet: script mods (new code), Steam Workshop, and listing saved and shared maps in the map picker (they open from the editor).
+
+## Step 7 results
+
+**All five maps are hex maps.** `tools/maps/to_hex.py` now converts maps with several trails (the Pond's north nest opens on wave 6 through `nests`), and draws crossings and tunnels.
+
+**Crossings and tunnels as tiles.** The Garden's path crosses itself, but a hex trail is the shortest walk over path hexes, which would turn at the crossing and skip the loop. A crossing hex (`+`) is walked straight through, and the hexes around one connect only through it, so the loop stays. In hexes, straight through means in and out on opposite sides, so the converter straightens the second pass (it comes down at 60 degrees instead of 90). Tunnel hexes (`=`) become tunnels on the trail, from the edge of the first one to the edge of the last, drawn as logs. Both are in the editor's tiles.
+
+**Seasons on the Garden,** as ordinary wave events: summer on wave 8 and autumn on 15 each change the colors of five flowers, announced a wave ahead. They change colors rather than add or remove flowers, so the pollen stays the same and every color keeps growing: a season asks for repainting rather than costing honey. The bot replans its honeycomb from the pollen rates before every wave, so it follows them without changes.
+
+Simulator, wave lost on, old map against hex map (seed 1):
+
+| Map | Build | Old | Hex | Target |
+| --- | --- | --- | --- | --- |
+| Orchard | plain, red, split | 14, 20, 20 | 14, 20, 20 | 14, 20, 20–23 |
+| Orchard | split + auto essence | 25 | 25 | 24 |
+| Pond | plain, red, split | 14, 17, 22 | 14, 16, 20 | 14, 20, 20 |
+| Pond | split + auto essence | 25 | 25 | 25 |
+| Garden | plain, red | 15, 20 | 15, 20 | 15, 20 |
+| Garden | split (seeds 1, 2), no seasons | 20, 20 | 26, 23 | |
+| Garden | split (seeds 1, 2), with seasons | | 27, 25 | 25–27 |
+| Garden | split, no gifts | | 22 | |
+| Garden | split + auto essence | 25 | 27 | 27 |
+
+The Garden's split gained the most. The old Garden lost split on wave 20 all at once: the Hornet Queen came, 11 insects got through and took all 18 lives. The hex Garden's trees ended up with more purple centers and hold that wave without a leak, so split runs on to 26 before the waves outgrow it. Seasons add a wave or two, because the new colors give hives a second pair to paint. Faster wave growth isn't the fix: at 1.27 split drops to 22, but plain falls to 14, red to 18 and auto essence to 22. The Garden stays at 1.25, and its split target is now 25–27 (with auto essence 27).
+On the Pond, one blue flower moved a hex closer to the tree where the trails join and pushed its red out of reach. Moving that blue a hex east brought red back from 15 to 16. Pond red was already three waves under its target before the conversion.
+
+Not built: Steam Workshop (the game isn't on Steam), seasons on other maps, and season tools in the editor beyond its wave changes.
 
 ## Questions to settle
 

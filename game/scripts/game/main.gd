@@ -557,10 +557,13 @@ func _draw() -> void:
 		if lane < battle.nest_routes.size():  # one label per nest
 			_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter" if open else "opens on wave %d" % battle.trail_from[lane], Color.WHITE)
 	for t in battle.path.tunnels:
-		if hex:
-			_draw_burrow_way(t[0], t[1], int(t[2]) if t.size() > 2 else 0)
+		var lane: int = int(t[2]) if t.size() > 2 else 0
+		# On a hex map a tunnel is a burrow's way underground, unless it runs under tunnel tiles
+		var mid: Vector2 = battle.path.position_at((t[0] + t[1]) * 0.5, lane)
+		if hex and battle.hex_cells.get(HexMap.cell_at(mid), "") != "tunnel":
+			_draw_burrow_way(t[0], t[1], lane)
 		else:
-			_draw_tunnel(t[0], t[1])
+			_draw_tunnel(t[0], t[1], lane)
 	if hex:
 		_draw_map_hover()
 	draw_circle(pts[pts.size() - 1], unit * 0.5, Color("#7a4a1e"))
@@ -915,7 +918,7 @@ func _build_hex_cache() -> void:
 		var tile: String = cells[cell]
 		var col: Color
 		match tile:
-			"path", "queen":
+			"path", "queen", "crossing", "tunnel":
 				col = COL_PATH
 			"nest":
 				col = COL_PATH.darkened(0.15)
@@ -1010,13 +1013,13 @@ func _draw_map_hover() -> void:
 		_draw_label(c + Vector2(unit * 0.6, -unit * 0.4), text, Color(1, 1, 0.7))
 
 
-func _draw_tunnel(from: float, to: float) -> void:
+func _draw_tunnel(from: float, to: float, lane: int = 0) -> void:
 	var log_pts := PackedVector2Array()
 	var d := from
 	while d < to:
-		log_pts.append(_to_px(battle.path.position_at(d)))
+		log_pts.append(_to_px(battle.path.position_at(d, lane)))
 		d += 0.25
-	log_pts.append(_to_px(battle.path.position_at(to)))
+	log_pts.append(_to_px(battle.path.position_at(to, lane)))
 	draw_polyline(log_pts, COL_TRUNK.darkened(0.35), unit * 1.1)
 	draw_polyline(log_pts, COL_TRUNK, unit * 0.95)
 	var side := (log_pts[-1] - log_pts[0]).normalized().orthogonal() * unit

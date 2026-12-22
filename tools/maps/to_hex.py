@@ -60,8 +60,21 @@ def neighbors(c):
     return out
 
 
-def walk(nest, queen, walkable):
+def axial(c):
+    return (c[0] - (c[1] - (c[1] & 1)) // 2, c[1])
+
+
+def straight_on(a, b):
+    """The hex on the far side of b from a."""
+    qa, qb = axial(a), axial(b)
+    q, r = 2 * qb[0] - qa[0], 2 * qb[1] - qa[1]
+    return (q + (r - (r & 1)) // 2, r)
+
+
+def walk(nest, queen, walkable, crossings=()):
     """The shortest walk from the nest to the queen, as hex_map.gd finds it."""
+    if crossings:
+        return walk_crossing(nest, queen, walkable, set(crossings))
     steps = {queen: 0}
     todo = [queen]
     while todo:
@@ -75,6 +88,70 @@ def walk(nest, queen, walkable):
     while steps[c] > 0:
         c = next(n for n in neighbors(c) if steps.get(n, -1) == steps[c] - 1)
         out.append(c)
+    return out
+
+
+def walk_crossing(nest, queen, walkable, crossings):
+    """As hex_map.gd's _route_crossing: straight through a crossing, and hexes around one only
+    connect through it."""
+    def around(a, b):
+        return any(c in crossings and c != b and b in neighbors(c) for c in neighbors(a))
+    start = (nest, nest)
+    came = {start: None}
+    todo = [start]
+    end = None
+    while todo:
+        now = todo.pop(0)
+        cell, prev = now
+        if cell == queen:
+            end = now
+            break
+        nxt = [n for n in neighbors(cell) if n in walkable]
+        if cell in crossings and prev != cell:
+            nxt = [n for n in nxt if n == straight_on(prev, cell)]
+        else:
+            nxt = [n for n in nxt if not around(cell, n)]
+        for n in nxt:
+            st = (n, cell)
+            if st not in came:
+                came[st] = now
+                todo.append(st)
+    out = []
+    while end is not None:
+        out.insert(0, end[0])
+        end = came[end]
+    return out
+
+
+def draw_route(points):
+    """Hexes along path points, with a crossing straightened where the path meets itself."""
+    corners = [cell_at(x, y) for x, y in points]
+    route = [corners[0]]
+    for a, b in zip(corners, corners[1:]):
+        route += hex_line(a, b)[1:]
+    crossings = []
+    for k, c in enumerate(route):
+        if c in route[:k - 1] and 0 < k < len(route) - 1:
+            # The second pass goes straight through: move the hex before it opposite the one after
+            before = straight_on(route[k + 1], c)
+            if before not in neighbors(route[k - 2]):
+                sys.exit("Can't straighten the crossing at %s: draw it by hand" % (c,))
+            route[k - 1] = before
+            crossings.append(c)
+    return route, crossings
+
+
+def progress(path, p):
+    """How far along path the nearest point to p is."""
+    best, out, walked = None, 0.0, 0.0
+    for a, b in zip(path, path[1:]):
+        ax, ay = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(ax, ay)
+        t = 0.0 if L == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * ax + (p[1] - a[1]) * ay) / (L * L)))
+        d = math.dist(p, (a[0] + ax * t, a[1] + ay * t))
+        if best is None or d < best - 1e-6:
+            best, out = d, walked + L * t
+        walked += L
     return out
 
 
@@ -128,28 +205,43 @@ def nearest_free(x, y, taken, cols, rows):
 
 
 def convert(m):
-    if "trails" in m:
-        if len(m["trails"]) > 1:
-            sys.exit("Maps with more than one trail aren't supported yet: draw the extra nests by hand")
-        m = dict(m, path=m["trails"][0]["points"])
-        del m["trails"]
+    trails = m.get("trails") or [{"points": m["path"], "from_wave": 0}]
+    m = {k: v for k, v in m.items() if k not in ("trails", "path", "path2", "second_from")}
     width, height = m["size"]
     cols = int(round(width))
     rows = int(math.floor(height / H)) + 1
     cells = {}
-    corners = [cell_at(x, y) for x, y in m["path"]]
-    route = [corners[0]]
-    for a, b in zip(corners, corners[1:]):
-        route += hex_line(a, b)[1:]
-    for c in route:
-        cells[c] = "#"
-    cells[route[0]] = "N"
-    cells[route[-1]] = "Q"
-    old_path = [tuple(p) for p in m["path"]]
-    new_path = smooth([center(c) for c in walk(route[0], route[-1], set(route))])
+    nests = {}
+    old_paths, new_paths, walkable, crossings = [], [], set(), []
+    routes = []
+    for t in trails:
+        route, cross = draw_route(t["points"])
+        routes.append(route)
+        crossings += cross
+        walkable |= set(route)
+        for c in route:
+            if cells.get(c) not in ("N", "Q"):
+                cells[c] = "#"
+        cells[route[0]] = "N"
+        if t.get("from_wave", 0) > 0:
+            nests["%d,%d" % route[0]] = t["from_wave"]
+    queen = routes[0][-1]
+    cells[queen] = "Q"
+    for c in crossings:
+        cells[c] = "+"
+    # Tunnels, given as [from, to] (or [from, to, trail]) distances along the old trails
+    for tun in m.pop("tunnels", []):
+        lane = tun[2] if len(tun) > 2 else 0
+        pts = [tuple(p) for p in trails[lane]["points"]]
+        for c in routes[lane]:
+            if cells[c] == "#" and tun[0] <= progress(pts, center(c)) <= tun[1]:
+                cells[c] = "="
+    for t, route in zip(trails, routes):
+        old_paths.append([tuple(p) for p in t["points"]])
+        new_paths.append(smooth([center(c) for c in walk(route[0], queen, walkable, crossings)]))
     # Hexes too close to the path for a tree or a flower
     near_path = {(col, row) for col in range(cols) for row in range(rows)
-                 if gap(new_path, center((col, row))) < 0.85}
+                 if min(gap(p, center((col, row))) for p in new_paths) < 0.85}
     taken = set(near_path)
     flowers = []
     for x, y, color in m.get("flowers", []):
@@ -162,7 +254,7 @@ def convert(m):
 
     def place(x, y):
         """The free hex near (x, y) that best keeps the tree's path coverage and flower colors."""
-        want_cover = coverage(old_path, (x, y))
+        want_cover = sum(coverage(p, (x, y)) for p in own(old_paths))
         want_colors = colors(old_flowers, (x, y))
         best = None
         for col in range(cols):
@@ -171,7 +263,7 @@ def convert(m):
                 p = center(c)
                 if c in taken or math.dist(p, (x, y)) > 1.6 or any(math.dist(p, q) < 1.4 for q in chosen):
                     continue
-                score = (abs(coverage(new_path, p) - want_cover) + 3 * len(want_colors ^ colors(flowers, p))
+                score = (abs(sum(coverage(q, p) for q in own(new_paths)) - want_cover) + 3 * len(want_colors ^ colors(flowers, p))
                          + 6 * math.dist(p, (x, y)))
                 if best is None or score < best[0]:
                     best = (score, c)
@@ -199,6 +291,9 @@ def convert(m):
             chars[2 * col + (row & 1)] = cells.get((col, row), ".")
         lines.append("".join(chars).rstrip())
     out = {}
+    if nests:
+        out["_nests_note"] = "\"col,row\": the wave a nest opens on."
+        out["nests"] = nests
     for k, v in m.items():
         if k in ("path", "trees", "flowers", "water", "_saplings_note"):
             continue
@@ -213,6 +308,20 @@ def convert(m):
         out[k] = v
     if "tiles" not in out:
         out["tiles"] = lines
+    return out
+
+
+def own(paths):
+    """Each trail up to where it joins an earlier one, so shared stretches count once."""
+    out = []
+    for k, p in enumerate(paths):
+        if k == 0:
+            out.append(p)
+            continue
+        back = 1
+        while back < len(p) and any(back < len(q) and p[-back - 1] == q[-back - 1] for q in paths[:k]):
+            back += 1
+        out.append(p[:len(p) - back + 1])
     return out
 
 

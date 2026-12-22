@@ -1,72 +1,162 @@
 {
+  "_nests_note": "\"col,row\": the wave a nest opens on.",
+  "nests": {
+    "0,2": 6
+  },
   "name": "Pond",
   "_note": "Two trails: the long one along the south bank is open from the start, and the north one opens on wave 6. They join at the corner where their points become the same. Nothing can be planted on water ([x, y, radius]).",
   "budget_mult": 1.0,
   "unit_px": 40,
   "size": [28, 13],
-  "trails": [
-    { "from_wave": 0, "points": [[0, 11], [14, 11], [14, 6], [20, 6], [20, 2], [25, 2], [25, 10], [19, 10]] },
-    { "from_wave": 6, "points": [[0, 2], [9, 2], [9, 6], [14, 6], [20, 6], [20, 2], [25, 2], [25, 10], [19, 10]] }
-  ],
-  "water": [[4.6, 6.5, 2.1], [2.6, 6.9, 1.5]],
   "_waves_note": "Keys here replace the same keys in balance.json waves.",
   "waves": {
     "growth": 1.21,
     "bosses": [
-      { "wave": 10, "repeat": 20, "type": "bullfrog" },
-      { "wave": 20, "repeat": 20, "type": "hornet_queen", "traits": ["flying"] }
+      {
+        "wave": 10,
+        "repeat": 20,
+        "type": "bullfrog"
+      },
+      {
+        "wave": 20,
+        "repeat": 20,
+        "type": "hornet_queen",
+        "traits": [
+          "flying"
+        ]
+      }
     ],
     "mix": [
-      { "from_wave": 1,  "shares": { "wasp": 1.0 } },
-      { "from_wave": 4,  "shares": { "wasp": 0.6, "beetle": 0.4 } },
-      { "from_wave": 7,  "shares": { "wasp": 0.47, "beetle": 0.35, "mosquito": 0.18 } },
-      { "from_wave": 9,  "shares": { "wasp": 0.4, "beetle": 0.27, "mosquito": 0.18, "flatworm": 0.15 } },
-      { "from_wave": 11, "shares": { "wasp": 0.37, "beetle": 0.24, "mosquito": 0.16, "flatworm": 0.13, "spider": 0.1 } },
-      { "from_wave": 12, "shares": { "wasp": 0.34, "beetle": 0.21, "mosquito": 0.15, "flatworm": 0.12, "spider": 0.09, "shellback": 0.09 } },
-      { "from_wave": 13, "shares": { "wasp": 0.3, "beetle": 0.19, "mosquito": 0.14, "flatworm": 0.11, "spider": 0.08, "shellback": 0.08, "mantis": 0.1 } },
-      { "from_wave": 14, "shares": { "wasp": 0.28, "beetle": 0.17, "mosquito": 0.13, "flatworm": 0.1, "spider": 0.08, "shellback": 0.07, "mantis": 0.1, "herder": 0.07 } },
-      { "from_wave": 15, "shares": { "wasp": 0.25, "beetle": 0.15, "mosquito": 0.13, "flatworm": 0.1, "spider": 0.08, "shellback": 0.07, "mantis": 0.09, "herder": 0.06, "cricket": 0.07 } },
-      { "from_wave": 16, "shares": { "wasp": 0.23, "beetle": 0.14, "mosquito": 0.11, "flatworm": 0.09, "spider": 0.07, "shellback": 0.07, "mantis": 0.09, "herder": 0.05, "cricket": 0.06, "dragonfly": 0.09 } }
+      {
+        "from_wave": 1,
+        "shares": {
+          "wasp": 1.0
+        }
+      },
+      {
+        "from_wave": 4,
+        "shares": {
+          "wasp": 0.6,
+          "beetle": 0.4
+        }
+      },
+      {
+        "from_wave": 7,
+        "shares": {
+          "wasp": 0.47,
+          "beetle": 0.35,
+          "mosquito": 0.18
+        }
+      },
+      {
+        "from_wave": 9,
+        "shares": {
+          "wasp": 0.4,
+          "beetle": 0.27,
+          "mosquito": 0.18,
+          "flatworm": 0.15
+        }
+      },
+      {
+        "from_wave": 11,
+        "shares": {
+          "wasp": 0.37,
+          "beetle": 0.24,
+          "mosquito": 0.16,
+          "flatworm": 0.13,
+          "spider": 0.1
+        }
+      },
+      {
+        "from_wave": 12,
+        "shares": {
+          "wasp": 0.34,
+          "beetle": 0.21,
+          "mosquito": 0.15,
+          "flatworm": 0.12,
+          "spider": 0.09,
+          "shellback": 0.09
+        }
+      },
+      {
+        "from_wave": 13,
+        "shares": {
+          "wasp": 0.3,
+          "beetle": 0.19,
+          "mosquito": 0.14,
+          "flatworm": 0.11,
+          "spider": 0.08,
+          "shellback": 0.08,
+          "mantis": 0.1
+        }
+      },
+      {
+        "from_wave": 14,
+        "shares": {
+          "wasp": 0.28,
+          "beetle": 0.17,
+          "mosquito": 0.13,
+          "flatworm": 0.1,
+          "spider": 0.08,
+          "shellback": 0.07,
+          "mantis": 0.1,
+          "herder": 0.07
+        }
+      },
+      {
+        "from_wave": 15,
+        "shares": {
+          "wasp": 0.25,
+          "beetle": 0.15,
+          "mosquito": 0.13,
+          "flatworm": 0.1,
+          "spider": 0.08,
+          "shellback": 0.07,
+          "mantis": 0.09,
+          "herder": 0.06,
+          "cricket": 0.07
+        }
+      },
+      {
+        "from_wave": 16,
+        "shares": {
+          "wasp": 0.23,
+          "beetle": 0.14,
+          "mosquito": 0.11,
+          "flatworm": 0.09,
+          "spider": 0.07,
+          "shellback": 0.07,
+          "mantis": 0.09,
+          "herder": 0.05,
+          "cricket": 0.06,
+          "dragonfly": 0.09
+        }
+      }
     ]
   },
-  "trees": [
-    [11.6, 3.9],
-    [11.8, 8.6],
-    [16.3, 8.2],
-    [17.6, 4.0],
-    [22.5, 4.4],
-    [22.4, 7.9],
-    [6.6, 3.7],
-    [7.6, 9.2]
+  "_tiles_note": "Hex tiles, two characters per hex; odd rows sit half a hex right. Legend in scripts/core/hex_map.gd: # path, N nest, Q queen, T tree, s sapling, ~ water, r p g b a flowers.",
+  "tiles": [
+    ". . . . . . . . . . . . . . . . . . . . . . . . . . . .",
+    " . . . . . . . . . . g . . . . . . . . . . . b . . . . .",
+    "N # # # # # # # # # . . r . . . . . g . # # # # # # . .",
+    " . . . . . . . . # . . . . . . p . . . . # . . . . # . .",
+    ". . . . . . T . . # . . . . . . . . T . # . a . . # . g",
+    " . r . . . . . . # . . T . . . . . . . . # . T . . # . .",
+    ". . a ~ ~ ~ ~ b . # . . . . . . . . . . # . . . . # . .",
+    " . ~ ~ ~ ~ ~ ~ . # # # # # # # # # # # # # b . p . # s .",
+    ". . ~ ~ ~ ~ ~ . p . . a g . # . . . . . . . . . . # . .",
+    " . ~ ~ ~ ~ ~ . . . . . . . # . T . . r . . . T . . # . .",
+    ". . . . . . . . . . . . T . # . . . . . . . . . . # . b",
+    " . p s . . . . T . . . . . . # . b . . . . . . . . # . .",
+    ". . . . . . . . . . . . . . # . . . . Q # # # # # # . .",
+    " N # # # # # # # # # # # # # # . s . . . . . r . . . . .",
+    ". . . . g . . . . . r . . . . . . p . . . . . . . . . .",
+    " . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
   ],
-  "saplings": [
-    [3.0, 9.4, 6],
-    [26.9, 6.0, 10],
-    [16.4, 11.0, 14]
-  ],
-  "flowers": [
-    [1.2, 4.0, "red"],
-    [12.5, 1.5, "red"],
-    [19.0, 7.6, "red"],
-    [22.5, 11.6, "red"],
-    [10.2, 12.2, "red"],
-    [7.6, 7.2, "purple"],
-    [15.5, 2.2, "purple"],
-    [23.2, 6.2, "purple"],
-    [17.2, 12.2, "purple"],
-    [1.2, 9.2, "purple"],
-    [10.6, 1.0, "green"],
-    [12.4, 7.2, "green"],
-    [18.4, 1.6, "green"],
-    [26.8, 3.4, "green"],
-    [4.2, 12.2, "green"],
-    [7.2, 5.4, "blue"],
-    [15.6, 9.9, "blue"],
-    [21.6, 5.9, "blue"],
-    [22.4, 0.9, "blue"],
-    [26.6, 8.8, "blue"],
-    [2.5, 5.0, "amber"],
-    [21.0, 3.0, "amber"],
-    [11.0, 7.0, "amber"]
-  ]
+  "_saplings_note": "\"col,row\": the wave a sapling can hold a hive from.",
+  "saplings": {
+    "2,11": 6,
+    "26,7": 10,
+    "16,13": 14
+  }
 }

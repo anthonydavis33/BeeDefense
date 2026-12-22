@@ -18,7 +18,7 @@ const TILES := [
 	[".", "Grass"], ["#", "Path"], ["N", "Nest"], ["Q", "Queen"], ["T", "Tree"], ["s", "Sapling"],
 	["~", "Water"], ["r", "Red flower"], ["p", "Purple flower"], ["g", "Green flower"], ["b", "Blue flower"],
 	["a", "Amber flower"], ["x", "Bramble"], ["o", "Rock"], ["l", "Log"], ["G", "Gate"], ["S", "Switch"],
-	["O", "Burrow"],
+	["O", "Burrow"], ["+", "Crossing"], ["=", "Tunnel"],
 ]
 const OBSTACLE_CHARS := ["x", "o", "l"]
 const COL_BG := Color("#2b2b2b")
@@ -984,7 +984,7 @@ func _draw() -> void:
 			poly.append(_px(p))
 		var col := COL_GRASS.lightened(0.04 * ((cell.x * 2 + cell.y) % 3) - 0.02)
 		if tile in HexMap.WALKABLE:
-			col = COL_PATH.darkened(0.15) if tile == "nest" else COL_PATH
+			col = COL_PATH.darkened(0.15) if tile == "nest" else COL_PATH.darkened(0.3) if tile == "tunnel" else COL_PATH
 		elif tile == "water":
 			col = COL_WATER
 		var key := HexMap.key_of(cell)
@@ -1008,7 +1008,7 @@ func _draw() -> void:
 				if tile.begins_with("flower:"):
 					var fc := {"red": Color("#e04a3a"), "purple": Color("#9b5de5"), "green": Color("#4caf50"), "blue": Color("#4aa3e0"), "amber": Color("#e8a33a")}
 					draw_circle(at, PX * 0.18, fc[tile.substr(7)])
-		var letter: String = {"nest": "N", "queen": "Q", "gate": "G", "switch": "S", "burrow": "O"}.get(tile, "")
+		var letter: String = {"nest": "N", "queen": "Q", "gate": "G", "switch": "S", "burrow": "O", "crossing": "+"}.get(tile, "")
 		if letter != "":
 			draw_string(font, at + Vector2(-5, 6), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.15, 0.1, 0.05))
 		if tile == "nest" and int(nests.get(key, 0)) > 0:

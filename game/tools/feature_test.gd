@@ -19,7 +19,7 @@ var failures := 0
 
 func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
-			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex", "_test_nests", "_test_events", "_test_boss_nest",
+			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex", "_test_nests", "_test_events", "_test_boss_nest", "_test_crossings",
 			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
 			"_test_captain", "_test_gifts", "_test_difficulty",
 			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
@@ -560,6 +560,46 @@ func _test_boss_nest() -> void:
 	_check("maps without it take turns", Battle.new(GameData.load_all("pond")).boss_nest == -1)
 
 
+## Hex crossings, tunnel tiles and the Garden's seasons.
+func _test_crossings() -> void:
+	# A path that loops back over itself: straight through the crossing, never around it
+	var m := {"name": "loop", "tiles": [
+		". . . . . . . .",
+		" . . . # # . . .",
+		". . . # . # . .",
+		" N # + # # # . .",
+		". . # . . . . .",
+		" . # . . . . . .",
+		". Q . . . . . .",
+	]}
+	var c := HexMap.compile(m.duplicate(true))
+	_check("a crossing compiles", HexMap.problems.is_empty())
+	var route := HexMap._route(Vector2i(0, 3), Vector2i(1, 6), c.hex.cells, [], [], true)
+	var x := route.find(Vector2i(2, 3))
+	_check("the walk goes through the crossing twice", route.count(Vector2i(2, 3)) == 2)
+	_check("and straight through it", x > 0 and HexMap.straight_on(route[x - 1], route[x]) == route[x + 1])
+	var plain := m.duplicate(true)
+	plain.tiles[3] = " N # # # # # . ."
+	var short := HexMap._route(Vector2i(0, 3), Vector2i(1, 6), HexMap.compile(plain).hex.cells, [], [], true)
+	_check("without one the walk cuts the loop", short.size() < route.size() - 4)
+	# Tunnel tiles become tunnels on the trail
+	var g := GameData.load_all("garden")
+	var b = Battle.new(g)
+	_check("the Garden has two tunnels from its tiles", b.path.tunnels.size() == 2)
+	var mid: float = (b.path.tunnels[0][0] + b.path.tunnels[0][1]) * 0.5
+	_check("on tunnel hexes", b.hex_cells.get(HexMap.cell_at(b.path.position_at(mid)), "") == "tunnel")
+	_check("its loop isn't cut at the crossing", b.path.length > 55.0)
+	# Seasons: flowers change color on a wave, announced a wave before
+	_check("summer is forecast", b.map_news(8).any(func(t): return "Summer" in t))
+	var before: Array = b.flowers.map(func(f): return f.color)
+	b.wave = 7
+	b.start_wave()
+	var after: Array = b.flowers.map(func(f): return f.color)
+	_check("summer changes flowers' colors", after.size() == before.size() and before != after)
+	for color in ["red", "purple", "green", "blue", "amber"]:
+		_check("every color still grows (%s)" % color, color in after)
+
+
 func _test_maps() -> void:
 	for id in GameData.MAPS:
 		var b = Battle.new(GameData.load_all(id))
@@ -750,7 +790,7 @@ func _test_trails() -> void:
 	_check("the first trail is the longer one", path.lanes[1].start > 0.0)
 	_check("both trails end at the queen", path.position_at(path.length, 0) == path.position_at(path.length, 1))
 	var merge: float = path.joins[0][1]
-	_check("they join", merge > path.lanes[1].start and merge < path.length and path.joins[1][0] == merge)
+	_check("they join", merge > path.lanes[1].start and merge < path.length and is_equal_approx(path.joins[1][0], merge))
 	for d in [merge, merge + 3.0, path.length - 1.0]:
 		_check("and stay together at %.1f" % d, path.position_at(d, 0).distance_to(path.position_at(d, 1)) < 0.01)
 	_check("but are apart before", path.position_at(merge - 2.0, 0).distance_to(path.position_at(merge - 2.0, 1)) > 2.0)

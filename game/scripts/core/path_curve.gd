@@ -15,8 +15,9 @@ var joins: Array = []  ## joins[a][b]: distance from which trails a and b are th
 var parts: Array = []  ## parts[a][b]: how far along trail a (from its start) it runs on trail b's first stretch
 
 
-## `under` lists tunnels: [from, to] or [from, to, trail] in distances, or {"lane", "segment"} for
-## the stretch between a trail's points `segment` and `segment + 1` (a burrow).
+## `under` lists tunnels: [from, to] or [from, to, trail] in distances, {"lane", "segment"} for
+## the stretch between a trail's points `segment` and `segment + 1` (a burrow), or {"lane", "from",
+## "to"} measured from the trail's first point (tunnel tiles).
 func _init(trails: Array, under: Array = []) -> void:
 	for pts in trails:
 		_add_lane(pts)
@@ -31,7 +32,10 @@ func _init(trails: Array, under: Array = []) -> void:
 			joins[a].append(0.0 if a == b else _join(lanes[a], lanes[b]))
 			parts[a].append(_part(lanes[a], lanes[b]) if a != b else lanes[a].cum[-1])
 	for t in under:
-		if t is Dictionary:
+		if t is Dictionary and t.has("from"):
+			var l: Dictionary = lanes[int(t.lane)]
+			tunnels.append([l.start + float(t.from), l.start + float(t.to), int(t.lane)])
+		elif t is Dictionary:
 			var l: Dictionary = lanes[int(t.lane)]
 			tunnels.append([l.start + l.cum[int(t.segment)], l.start + l.cum[int(t.segment) + 1], int(t.lane)])
 		else:

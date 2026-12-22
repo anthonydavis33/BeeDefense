@@ -15,6 +15,9 @@
 ## - `boss_nest` "col,row" sends every boss from that nest; without it bosses take turns with the rest.
 ## - A burrow (O) has `burrows` keyed "col,row": {"to": "col,row", "plugged": false}. Walkers that
 ##   reach it go underground to the other hole; flyers stay on the path.
+## - A crossing (+) is path that insects only go straight through, so a path can cross itself
+##   without a shortcut at the crossing. Hexes around a crossing connect only through it.
+## - A tunnel (=) is path underground: nothing reaches an insect there, and nothing can be put on it.
 ## Switches and burrows are toggles. Every setting of them gets its own trails, worked out here,
 ## so the rules only pick which trail a new insect takes (`routes`). Insects already walking keep
 ## theirs. `events` (a trigger and actions) are checked here and kept for the rules to run.
@@ -29,8 +32,9 @@ const LEGEND := {
 	".": "grass", "#": "path", "N": "nest", "Q": "queen", "T": "tree", "s": "sapling", "~": "water",
 	"r": "flower:red", "p": "flower:purple", "g": "flower:green", "b": "flower:blue", "a": "flower:amber",
 	"x": "bramble", "o": "rock", "l": "log", "G": "gate", "S": "switch", "O": "burrow",
+	"+": "crossing", "=": "tunnel",
 }
-const WALKABLE := ["path", "nest", "queen", "gate", "burrow"]
+const WALKABLE := ["path", "nest", "queen", "gate", "burrow", "crossing", "tunnel"]
 const OBSTACLES := ["bramble", "rock", "log"]
 ## Tiles an event may turn a hex into. Trees can appear but never go, and the path never changes.
 const SETTABLE := ["grass", "tree", "water", "bramble", "rock", "log", "flower:red", "flower:purple",
@@ -215,6 +219,12 @@ static func compile(m: Dictionary) -> Dictionary:
 		if t.kind == "burrow":
 			junctions[t.cell] = true
 			junctions[t.to] = true
+	# Both ends of a run of tunnel hexes, so their centers stay among the points
+	for t in trails:
+		for k in t.route.size():
+			var under: bool = cells.get(t.route[k], "") == "tunnel"
+			if under and (k == 0 or cells.get(t.route[k - 1], "") != "tunnel" or k == t.route.size() - 1 or cells.get(t.route[k + 1], "") != "tunnel"):
+				junctions[t.route[k]] = true
 	for t in trails:
 		var was_seen := false
 		for k in t.route.size():
@@ -239,6 +249,7 @@ static func compile(m: Dictionary) -> Dictionary:
 				var c := center(t.route[k])
 				var at := pts.find([snappedf(c.x, 0.001), snappedf(c.y, 0.001)])
 				tunnels.append({"lane": lane, "segment": at})
+		tunnels.append_array(_tunnels_of(t.route, pts, cells, lane))
 	out["path"] = out.trails[0].points
 	for a in out.trails.size():
 		for b in a:
@@ -247,6 +258,7 @@ static func compile(m: Dictionary) -> Dictionary:
 	if not toggles.is_empty():
 		out["toggles"] = toggles
 		out["routes"] = routes
+	if not tunnels.is_empty():
 		out["tunnels"] = tunnels
 	out["events"] = _events(m, cells, toggles, name)
 	var under := {}
@@ -378,6 +390,8 @@ static func _steps_from(cell: Vector2i, cells: Dictionary, toggles: Array, state
 
 ## The shortest walk from a nest to the queen with the toggles set as `state`; [nest] if none.
 static func _route(nest: Vector2i, queen: Vector2i, cells: Dictionary, toggles: Array, state: Array, walkers: bool) -> Array:
+	if cells.values().has("crossing"):
+		return _route_crossing(nest, queen, cells, toggles, state, walkers)
 	# Steps from each hex to the queen, by searching back from the queen
 	var back := {}
 	for cell in cells:
@@ -406,6 +420,94 @@ static func _route(nest: Vector2i, queen: Vector2i, cells: Dictionary, toggles: 
 				break
 		out.append(cell)
 	return out
+
+
+## The shortest walk when the path has crossings: a walk that enters a crossing leaves it on the
+## far side, so the search keeps the hex it came from.
+static func _route_crossing(nest: Vector2i, queen: Vector2i, cells: Dictionary, toggles: Array, state: Array, walkers: bool) -> Array:
+	var start := [nest, nest]
+	var came := {start: null}
+	var todo: Array = [start]
+	var end = null
+	while not todo.is_empty():
+		var now: Array = todo.pop_front()
+		var cell: Vector2i = now[0]
+		if cell == queen:
+			end = now
+			break
+		var next: Array = _steps_from(cell, cells, toggles, state, walkers)
+		if cells.get(cell, "") == "crossing" and now[1] != cell:
+			var ahead := straight_on(now[1], cell)
+			next = next.filter(func(n): return n == ahead)
+		else:
+			# Hexes around a crossing only connect through it, or the walk would cut the corner
+			next = next.filter(func(n): return not _around_same_crossing(cell, n, cells))
+		for n in next:
+			var s := [n, cell]
+			if not came.has(s):
+				came[s] = now
+				todo.append(s)
+	if end == null:
+		_problem("The nest at %s can't reach the queen" % key_of(nest))
+		return [nest]
+	var out: Array = []
+	var at = end
+	while at != null:
+		out.push_front(at[0])
+		at = came[at]
+	return out
+
+
+static func _around_same_crossing(a: Vector2i, b: Vector2i, cells: Dictionary) -> bool:
+	for c in neighbors(a):
+		if cells.get(c, "") == "crossing" and c != b and b in neighbors(c):
+			return true
+	return false
+
+
+## The hex on the far side of `cell` from `from`.
+static func straight_on(from: Vector2i, cell: Vector2i) -> Vector2i:
+	var a := _axial(from)
+	var b := _axial(cell)
+	var c := b * 2 - a
+	return Vector2i(c.x + (c.y - (c.y & 1)) / 2, c.y)
+
+
+static func _axial(cell: Vector2i) -> Vector2i:
+	return Vector2i(cell.x - (cell.y - (cell.y & 1)) / 2, cell.y)
+
+
+## Runs of tunnel hexes on a route, as {lane, from, to} with distances from the trail's first point:
+## from the edge of the first tunnel hex to the edge of the last.
+static func _tunnels_of(route: Array, pts: Array, cells: Dictionary, lane: int) -> Array:
+	var cum: Array = [0.0]
+	for k in range(1, pts.size()):
+		cum.append(cum[-1] + Vector2(pts[k][0], pts[k][1]).distance_to(Vector2(pts[k - 1][0], pts[k - 1][1])))
+	var out: Array = []
+	var k := 0
+	var from_pt := 0
+	while k < route.size():
+		if cells.get(route[k], "") != "tunnel":
+			k += 1
+			continue
+		var first: Vector2i = route[k]
+		while k + 1 < route.size() and cells.get(route[k + 1], "") == "tunnel":
+			k += 1
+		var a := _point_index(pts, first, from_pt)
+		var b := _point_index(pts, route[k], maxi(a, 0))
+		if a >= 0 and b >= 0:
+			out.append({"lane": lane, "from": snappedf(maxf(cum[a] - 0.5, 0.0), 0.001), "to": snappedf(cum[b] + 0.5, 0.001)})
+			from_pt = b
+		k += 1
+	return out
+
+
+static func _point_index(pts: Array, cell: Vector2i, from: int) -> int:
+	var c := center(cell)
+	for k in range(from, pts.size()):
+		if is_equal_approx(pts[k][0], snappedf(c.x, 0.001)) and is_equal_approx(pts[k][1], snappedf(c.y, 0.001)):
+			return k
+	return -1
 
 
 ## The hexes one step before `cell`, in neighbor order so routes come out the same every time.
