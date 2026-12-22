@@ -17,7 +17,7 @@ var select_caste := ""  ## "none" shows the colony panel
 var map := "meadow"
 var editor := false
 var editor_select := ""
-var strategy := "split+auto+plant+mortar+lance+nurse+ability"  ## --strategy= for another bot
+var strategy := "split+auto+plant+mortar+lance+nurse+ability+ready"  ## --strategy= for another bot
 
 
 func _initialize() -> void:

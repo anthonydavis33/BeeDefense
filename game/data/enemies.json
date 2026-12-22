@@ -24,6 +24,13 @@
                  "hint": "drops Raider Ants as it flies", "drops": { "type": "ant", "count": 4, "every": 3.0 } },
   "ant":       { "name": "Raider Ant", "health": 12, "speed": 2.2, "cost": 0, "wax": 1, "lives": 1, "essence": "", "color": "#c2452d", "radius": 0.14 },
 
+  "_carrier_note": "hide comes off every sting and nothing strips it; hide_rest is the share of burn, poison, pool and blast damage that gets through. cargo comes out when it dies; a wave's calendar entry can give another cargo. shell_hits replaces the Ironclad trait's shell.",
+  "carrier":   { "name": "Carrier Beetle", "health": 600, "speed": 0.55, "cost": 60, "wax": 40, "lives": 8, "essence": "Shell", "essence_count": 4, "color": "#5b4a7a", "radius": 0.46, "cc": 0.6,
+                 "hint": "its thick hide shrugs off weak stings, and it bursts into a crowd. Focus, Martyr and Scout hives hurt it most", "hide": 24, "hide_rest": 0.35, "cargo_spacing": 0.25,
+                 "cargo": [{ "type": "beetle", "count": 2 }, { "type": "wasp", "count": 8 }] },
+  "goliath":   { "name": "Goliath Beetle", "boss": true, "health": 4000, "speed": 0.5, "cost": 0, "wax": 300, "lives": 20, "essence": "Shell", "essence_count": 30, "color": "#7a4a2a", "radius": 0.7, "cc": 0.3, "hide": 10, "hide_rest": 0.5, "shell_hits": 20,
+                 "hint": "the last boss: break its iron shell, wear it down, and be ready for the Carriers inside" , "cargo": [{ "type": "carrier", "count": 2 }] },
+
   "_orchard_note": "gnat, slug, rhino and bombardier only appear in the Orchard (see waves.mix in map_orchard.json).",
   "gnat":       { "name": "Gnat", "health": 9, "speed": 1.9, "cost": 1, "wax": 1, "lives": 1, "essence": "", "color": "#5a5668", "radius": 0.11,
                   "hint": "weak, but comes in clouds" },

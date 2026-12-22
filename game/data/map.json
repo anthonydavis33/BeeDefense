@@ -1,5 +1,54 @@
 {
   "name": "Meadow",
+  "stage_waves": 30,
+  "waves": {
+    "_note": "Replaces the same keys in balance.json waves. calendar: the named waves. Each group has a share of the wave's budget (the usual mix gets the rest) or a count on top of it. budget_mult scales the whole wave. needs are keys of threats.json. After the last one, endless play goes round from calendar_repeat_from again.",
+    "growth": 1.15,
+    "health": { "from_wave": 15, "mult": 1.04 },
+    "kill_wax": { "from_wave": 6, "mult": 0.9 },
+    "calendar_repeat_from": 21,
+    "calendar": [
+      { "wave": 6,  "name": "Something hidden", "needs": ["stealth"], "groups": [{ "type": "wasp", "traits": ["stealth"], "count": 3 }] },
+      { "wave": 8,  "name": "Stealth wave", "needs": ["stealth"], "groups": [{ "type": "wasp", "traits": ["stealth"], "share": 0.25 }] },
+      { "wave": 10, "name": "Honey Badger", "needs": [], "boss": "badger" },
+      { "wave": 12, "name": "First Ironclads", "needs": ["ironclad"], "groups": [{ "type": "beetle", "traits": ["ironclad"], "count": 2 }] },
+      { "wave": 14, "name": "Ironclad wave", "needs": ["ironclad"], "groups": [{ "type": "beetle", "traits": ["ironclad"], "share": 0.4 }] },
+      { "wave": 16, "name": "Flyer wave", "needs": ["flying"], "groups": [{ "type": "moth", "traits": ["flying"], "share": 0.7 }] },
+      { "wave": 18, "name": "First Carrier", "needs": ["carrier"], "groups": [{ "type": "carrier", "count": 1 }] },
+      { "wave": 20, "name": "Hornet Queen", "needs": ["flying"], "boss": "hornet_queen" },
+      { "wave": 22, "name": "Stealth flyers", "needs": ["stealth", "flying"], "groups": [{ "type": "moth", "traits": ["stealth", "flying"], "share": 0.3 }] },
+      { "wave": 24, "name": "Carrier wave", "needs": ["carrier"], "groups": [{ "type": "carrier", "share": 0.75 }] },
+      { "wave": 26, "name": "Stealth Ironclads", "needs": ["stealth", "ironclad"], "groups": [{ "type": "beetle", "traits": ["stealth", "ironclad"], "share": 0.35 }] },
+      { "wave": 28, "name": "Stealth Carriers", "needs": ["stealth", "ironclad", "carrier"], "groups": [{ "type": "carrier", "traits": ["stealth"], "share": 0.5, "cargo": [{ "type": "beetle", "traits": ["ironclad"], "count": 4 }] }] },
+      { "wave": 30, "name": "Goliath Beetle", "needs": ["ironclad", "carrier"], "boss": "goliath", "budget_mult": 0.65 }
+    ],
+    "mix": [
+      { "from_wave": 1,  "shares": { "wasp": 1.0 } },
+      { "from_wave": 4,  "shares": { "wasp": 0.6, "beetle": 0.4 } },
+      { "from_wave": 7,  "shares": { "wasp": 0.5, "beetle": 0.4, "herder": 0.1 } },
+      { "from_wave": 9,  "shares": { "wasp": 0.45, "beetle": 0.3, "herder": 0.07, "moth": 0.18 } },
+      { "from_wave": 11, "shares": { "wasp": 0.35, "beetle": 0.25, "herder": 0.05, "moth": 0.15, "hopper": 0.2 } },
+      { "from_wave": 13, "shares": { "wasp": 0.3, "beetle": 0.2, "herder": 0.05, "moth": 0.15, "hopper": 0.1, "shellback": 0.2 } },
+      { "from_wave": 15, "shares": { "wasp": 0.25, "beetle": 0.2, "moth": 0.1, "hopper": 0.1, "shellback": 0.15, "mantis": 0.2 } },
+      { "from_wave": 17, "shares": { "wasp": 0.2, "beetle": 0.2, "moth": 0.1, "shellback": 0.15, "mantis": 0.2, "raider": 0.15 } },
+      { "from_wave": 19, "shares": { "wasp": 0.15, "beetle": 0.2, "moth": 0.1, "shellback": 0.15, "mantis": 0.15, "raider": 0.1, "cicada": 0.15 } },
+      { "from_wave": 21, "shares": { "beetle": 0.25, "moth": 0.1, "shellback": 0.15, "mantis": 0.15, "raider": 0.1, "cicada": 0.1, "dragonfly": 0.15 } },
+      { "from_wave": 25, "shares": { "beetle": 0.25, "shellback": 0.15, "mantis": 0.15, "raider": 0.1, "cicada": 0.1, "dragonfly": 0.15, "carrier": 0.1 } }
+    ],
+    "bosses": [
+      { "wave": 10, "repeat": 30, "type": "badger", "traits": ["armored"] },
+      { "wave": 20, "repeat": 30, "type": "hornet_queen", "traits": ["flying"] },
+      { "wave": 30, "repeat": 30, "type": "goliath", "traits": ["ironclad"] }
+    ],
+    "traits": [
+      { "trait": "flying", "type": "moth", "from_wave": 1, "share": 1.0 },
+      { "trait": "flying", "type": "dragonfly", "from_wave": 1, "share": 1.0 },
+      { "trait": "stealth", "type": "wasp", "from_wave": 9, "share": 0.1 },
+      { "trait": "armored", "type": "beetle", "from_wave": 9, "share": 0.5 },
+      { "trait": "armored", "type": "beetle", "from_wave": 17, "share": 1.0 },
+      { "trait": "regrowing", "type": "beetle", "from_wave": 23, "share": 0.4 }
+    ]
+  },
   "unit_px": 40,
   "size": [28, 13],
   "_tiles_note": "Hex tiles, two characters per hex; odd rows sit half a hex right. Legend in scripts/core/hex_map.gd: # path, N nest, Q queen, T tree, s sapling, ~ water, r p g b a flowers.",

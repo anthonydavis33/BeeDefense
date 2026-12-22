@@ -233,7 +233,9 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | Bull Ant | While it's being hurt, insects near it run 50% faster | Snare or freeze it; kill it quickly |
 | Hedgehog (boss, wave 10) | Curls up for 3 seconds at a time, when stings do a tenth of their damage. It doesn't move while curled | Burn, poison, pools, abilities |
 
-**Challenges:** optional rule twists, picked before the first wave. Each one won on a map and difficulty earns a star there.
+**Records:** the profile also keeps totals over all games: games played and won, waves, champions, hives built by type, honey cells by color, specials, trees, Bee Gods and damage by hive type. Modded games don't count. They're meant to feed the skill tree and unlocking champions later.
+
+**Challenges:** optional rule twists, picked on the map screen. Each one won on a map and difficulty earns a star there.
 
 | Challenge | Rule |
 | --- | --- |
@@ -289,7 +291,7 @@ Their masteries: Martyr picks between Deep stores (20% more damage for half the 
 
 **Damage tracking:** selecting a hive shows how much damage it has done and its share of the total. When a game ends, a summary lists who did the damage and what got through.
 
-**Save and resume:** the game saves at the start of each wave, and between waves when it closes. The Colony panel then offers Continue. A loss deletes the save, and so does starting a wave in a new game. Saves from another version are ignored, because the numbers may have changed.
+**Save and resume:** the game saves at the start of each wave, and between waves when it closes. The opening menu then offers Continue. A loss deletes the save, and so does starting a wave in a new game. Saves from another version are ignored, because the numbers may have changed.
 
 **Sound:** placeholder effects made in code, with no audio files. Each has a minimum gap so a crowded wave doesn't become a roar.
 
@@ -332,11 +334,11 @@ In the simulator, masteries take a two-color honey build from wave 20 to about 2
 
 **Lure (fifth ability, key D, from wave 14):** pulls up to 15 walking insects to one spot and holds them there for 4 seconds, bunched up for bombs and pools. Bosses and flyers ignore it.
 
-**Maps:** players pick one before the first wave.
+**Maps:** players pick one on the map screen.
 
 | Map | Path | What's different |
 | --- | --- | --- |
-| Meadow | 40 units, one S-bend | The original |
+| Meadow | 40 units, one S-bend | The original. 30 waves with named threats to prepare for, described in [threat-plan.md](threat-plan.md); the other maps have 20 waves |
 | Orchard | 56 units, spiraling inward | Middle trees cover two or three stretches of path, but most flowers grow around the outside. It has its own creatures, and its waves grow 23% each instead of 18% |
 | Pond | Two trails of 47–48 units that join after about 19 | The second trail opens on wave 6 and takes half of each wave. Trees near the joining point cover both. Nothing can be planted on water. It has its own creatures, and its waves grow 21% each |
 | Garden | 62 units that cross over themselves | Trees by the crossing cover it twice. Two tunnels hide insects completely: no hive, pool or ability reaches them inside. It has its own creatures, and its waves grow 25% each |

@@ -21,7 +21,7 @@ func _initialize() -> void:
 	for test in ["_test_comb", "_test_fusion", "_test_gods", "_test_freeze", "_test_combos", "_test_traits",
 			"_test_creatures", "_test_bosses", "_test_castes", "_test_abilities", "_test_colony", "_test_maps", "_test_hex", "_test_nests", "_test_events", "_test_boss_nest", "_test_crossings",
 			"_test_chain_and_focus", "_test_guards", "_test_orchard_creatures", "_test_endless",
-			"_test_captain", "_test_gifts", "_test_difficulty",
+			"_test_captain", "_test_spread", "_test_gifts", "_test_difficulty",
 			"_test_trails", "_test_pond_creatures", "_test_save", "_test_sounds",
 			"_test_masteries", "_test_mastery_effects", "_test_weather", "_test_fan_and_waxworks", "_test_lure",
 			"_test_tunnels", "_test_garden_creatures", "_test_challenges", "_test_damage",
@@ -97,6 +97,18 @@ func _test_comb() -> void:
 	for k in int(b.cfg.honeycomb.full_comb_level):
 		b.upgrade(0)
 	_check("grows to 19 cells", b.hives[0].cells.size() == 19)
+
+
+func _test_spread() -> void:
+	var b = _battle()
+	var h := _hive(b, 0, "sting", [R, R, R, "", "", P, P])
+	b.infuse(0, 0, "Fang")
+	b.paint(0, 3, R)
+	_check("a special spreads to a cell added to its cluster", h.infusions[0].cells.size() == 4 and b.infusion_at(0, 3) == 0)
+	b.paint(0, 3, P)
+	_check("and shrinks when one is taken away", h.infusions.size() == 1 and h.infusions[0].cells.size() == 3)
+	b.paint(0, 2, P)
+	_check("until too few are left", h.infusions.is_empty())
 
 
 func _test_fusion() -> void:
@@ -267,13 +279,13 @@ func _test_creatures() -> void:
 
 
 func _test_bosses() -> void:
-	for pair in [[10, "badger"], [20, "hornet_queen"], [30, "badger"]]:
+	for pair in [[10, "badger"], [20, "hornet_queen"], [30, "goliath"], [40, "badger"]]:
 		var b = Battle.new(GameData.load_all())
 		b.wave = pair[0] - 1
 		b.start_wave()
 		var found: Array = b.spawn_queue.filter(func(s): return s.type == pair[1])
 		_check("one %s on wave %d" % [pair[1], pair[0]], found.size() == 1)
-		if pair[0] == 30:
+		if pair[0] == 40:
 			_check("repeat bosses are tougher", found[0].hp_mult > 5.0)
 	var b2 = _battle()
 	var boss := _add(b2, "badger", 5.0)
@@ -719,13 +731,32 @@ func _test_endless() -> void:
 
 func _test_captain() -> void:
 	var b = _battle()
-	_check("the captain stays on the map", not b.send_captain(Vector2(-1, 3)))
+	_check("the captain has to be earned", not b.send_captain(Vector2(5, 3)) and b.summon_progress() == [0, 3])
+	b.wax = 100000
+	for k in 3:
+		b.build_hive(k, ["sting", "sting", "bomb"][k])
+		b.upgrade(k)
+		b.upgrade(k)
+	_check("two hives of one type count once", b.summon_progress() == [2, 3] and not b.can_summon())
+	b.build_hive(3, "lance")
+	b.upgrade(3)
+	_check("and hives have to be upgraded enough", not b.can_summon())
+	b.upgrade(3)
+	_check("the captain stays on the map", b.can_summon() and not b.send_captain(Vector2(-1, 3)) and not b.has_captain())
+	_check("it comes from the queen", b.send_captain(Vector2(5, 3)) and b.has_captain() and b.captain.pos == b.path.position_at(b.path.length))
+	b.state = "build"
+	b.idle(1.0)
+	_check("and flies between waves too", is_equal_approx(b.captain.pos.distance_to(b.path.position_at(b.path.length)), float(b.captain_type.speed)))
+	b.state = "wave"
+	for k in 4:
+		b.sell(k)
+	_check("it stays when they're sold", b.has_captain())
 	var far := _add(b, "badger", 20.0)
 	b.captain["pos"] = b.path.position_at(5.0)
 	_check("the captain takes orders", b.send_captain(b.path.position_at(9.0)))
 	_run(b, 0.5)
-	_check("it flies there, not at once", is_equal_approx(b.captain.pos.distance_to(b.path.position_at(5.0)), 2.0))
-	_run(b, 1.0)
+	_check("it flies there, not at once", is_equal_approx(b.captain.pos.distance_to(b.path.position_at(5.0)), 0.5 * float(b.captain_type.speed)))
+	_run(b, 4.0)
 	_check("and arrives", b.captain.pos.distance_to(b.path.position_at(9.0)) < 0.01)
 	var e := _add(b, "badger", 9.0)
 	b.step(DT)
@@ -1014,7 +1045,7 @@ func _test_weather() -> void:
 	_check("rain weakens burns and foraging", is_equal_approx(b.colony_mult("burn"), 0.7) and is_equal_approx(b.colony_mult("forage"), 0.6))
 	b.enemies.clear()
 	_run(b, 0.1)
-	_check("weather ends with the wave", b.state == "won" and b.weather == "")
+	_check("weather ends with the wave", b.state == "build" and b.weather == "")
 
 
 func _test_fan_and_waxworks() -> void:
@@ -1148,7 +1179,7 @@ func _test_challenges() -> void:
 	b.sell(0)
 	_check("selling makes room", b.build_hive(0))
 	b = _challenge("oldways")
-	_check("Old ways has only Sting hives", not b.build_hive(0, "bomb") and b.build_hive(0, "sting"))
+	_check("Old ways has only the first three kinds of hive", not b.build_hive(0, "lance") and b.build_hive(0, "sting"))
 	b = _challenge("alone")
 	_check("On their own has no Captain", not b.send_captain(Vector2(5, 5)))
 	b.wave = 4
@@ -1173,6 +1204,7 @@ func _test_damage() -> void:
 	b.weather_types = {}
 	b.endless = true
 	b.lives = 100000
+	b.captain["summoned"] = true
 	_play(b, 12)
 	var total := 0.0
 	for v in b.dealt.values():
@@ -1198,7 +1230,7 @@ func _champion(b, kind: String, type: String = "wasp", dist: float = 5.0) -> Dic
 func _test_champions() -> void:
 	var b = Battle.new(GameData.load_all())
 	var found := range(1, 41).filter(func(n): return not b.champion_for(n).is_empty())
-	_check("some waves have a champion, but not all", found.size() > 5 and found.size() < 30)
+	_check("some waves have a champion, but not all", found.size() > 3 and found.size() < 30)
 	_check("never early or on a fifth wave", found.all(func(n): return n >= 6 and n % 5 != 0))
 	b.wave = found[0] - 1
 	b.start_wave()
@@ -1233,6 +1265,7 @@ func _test_champions() -> void:
 	_check("unless it's held", near.haste_t <= 0.0)
 
 	b = _battle()
+	b.cfg.waves.erase("kill_wax")
 	e = _champion(b, "brood")
 	var wax: int = b.wax
 	var fang: int = b.essence.Fang
@@ -1294,7 +1327,7 @@ func _test_goals() -> void:
 	var got := Goals.check(data.goals, b, p, {"meadow": 20})
 	_check("a clean win with few hives reaches three", got.size() == 3 and "win" in got and "flawless" in got and "few" in got)
 	_check("each only once", Goals.check(data.goals, b, p, {"meadow": 20}).is_empty())
-	s = Goals.stats(b, p, {"meadow": 20, "pond_hard+small": 21, "orchard": 19})
+	s = Goals.stats(b, p, {"meadow": 30, "pond_hard+small": 21, "orchard": 19})
 	_check("records are read", s.maps_won == 2 and s.hard_won == 1 and s.challenges_won == 1)
 	for t in b.enemy_types:
 		p.kills[t] = 500
@@ -1349,6 +1382,7 @@ func _test_amber() -> void:
 	b = _battle()
 	e = _add(b, "wasp", 5.0)
 	_hive(b, 0, "sting", ["amber", "green"])
+	b.cfg.waves.erase("kill_wax")
 	b._apply_combos(0, e)
 	var wax: int = b.wax
 	e["hp"] = 0.0

@@ -17,6 +17,8 @@ const AttackArt = preload("res://scripts/game/attack_art.gd")
 const ComboArt = preload("res://scripts/game/combo_art.gd")
 const Look = preload("res://scripts/game/look.gd")
 const Hud = preload("res://scripts/game/hud.gd")
+const Start = preload("res://scripts/game/start.gd")
+const Tooltip = preload("res://scripts/game/tooltip.gd")
 const Insects = preload("res://scripts/game/insects.gd")
 const Tips = preload("res://scripts/game/tips.gd")
 const Goals = preload("res://scripts/core/goals.gd")
@@ -82,7 +84,7 @@ var tip_clock := 0.0  ## time to the next look for a tip
 var tip_shown: Dictionary = {}  ## tip id -> seconds it has been up
 ## Auto: the next wave starts by itself a few seconds after the last one
 const AUTO_SECONDS := 4.0
-var auto_next := false
+var auto_next := true
 var auto_t := 0.0
 
 ## Plant mode: click grass to plant a sapling with essence
@@ -98,12 +100,15 @@ var combo_rings: Array = []  ## {pos, t, color}
 ## Tools that drive this scene set tool_run before adding it: no help screen and no log.
 var tool_run := false
 var hud: Hud  ## every control on the screen
+var start: Start  ## the opening menu, map choice, records and settings
+var full_screen := false
+var counted: Dictionary = {}  ## damage in this game already added to the profile's totals
 var view: Node2D  ## holds the map's layers and scales them to the window
 var view_at := Vector2.ZERO  ## where the map is when nothing pushes it aside
 var slide := 0.0  ## how far a phone's map is moved up to keep the picked tree in sight
 var boss_bars := 0  ## health bars at the top of the map
 var wave_size := 1.0  ## insects in this wave, for the progress bar
-var overlay_layer: CanvasLayer  ## help, the guide and the editor, made for 1600 x 800 and scaled to fit
+var overlay_layer: CanvasLayer  ## help, the guide and the editor; the editor is made for 1600 x 800 and scaled to fit
 var overlay_shade: ColorRect
 var help: ColorRect  ## the open overlay: a HelpScreen or GuideScreen
 var overlay := "help"  ## which of the two it is, for the log
@@ -136,6 +141,7 @@ func _ready() -> void:
 	unit = float(data.map.unit_px)
 	_build_layers()
 	_build_hud()
+	auto_next = not tool_run
 	if not tool_run:
 		_load_records()
 		_load_profile()
@@ -146,8 +152,7 @@ func _ready() -> void:
 			"date": Time.get_datetime_string_from_system()})
 	_new_battle()
 	if not tool_run:
-		hud.open_setup()
-		_show_help()
+		start.open("home")
 
 
 ## Starts a fresh game, or carries on from a saved battle.
@@ -157,6 +162,7 @@ func _new_battle(from: Dictionary = {}) -> void:
 	battle = Battle.new(fresh)
 	if not from.is_empty():
 		battle.load_state(from)
+	counted = battle.dealt.duplicate()
 	insects.reset(battle, ORIGIN, unit)
 	hud.new_battle()
 	_fit_view()
@@ -196,6 +202,8 @@ func _process(delta: float) -> void:
 		insects.advance(delta * speed)
 	else:
 		accum = 0.0
+		if not is_halted():
+			battle.idle(delta * speed)
 
 	for ev in battle.events:
 		_event_sound(ev)
@@ -209,14 +217,25 @@ func _process(delta: float) -> void:
 					"jumps": ev.get("jumps", []), "cone": float(ev.get("cone", 0.0)), "reach": float(ev.get("reach", 0.0)), "power": float(ev.get("power", 1.0))})
 			"wave_cleared":
 				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
+				var warning := threat_warning()
+				if warning != "":
+					_say(message + "\n" + warning)
+					message_time = 6.0
 				_log_wave_end()
 				_save_record(ev.wave)
+				_count("waves")
+				if ev.wave == battle.stage_waves():
+					_count("won")
+				_count_damage()
 				_save_game()
 				_check_goals()
 			"kill":
 				profile.kills[ev.type] = profile.kills.get(ev.type, 0) + 1
 				_pop("poof", ev.pos, clampf(float(battle.enemy_types[ev.type].radius) * 4.0, 0.8, 2.5), 0.3, Color(0.95, 0.9, 0.8))
+			"shell_broken":
+				_pop("burst", ev.pos, 0.5, 0.35, Color("#c9d3de"))
 			"champion_down":
+				_count("champions")
 				_pop("shine", ev.pos, 1.2, 0.7, COL_GOD)
 				_say("%s stopped  +%d wax, +%d %s" % [ev.name, ev.wax, ev.count, ev.essence])
 			"web":
@@ -245,6 +264,10 @@ func _process(delta: float) -> void:
 				_pop(act, ev.pos, ev.radius, {"smoke": 1.3, "strike": 0.9}.get(act, 0.5), Color(battle.abilities[ev.ability].color))
 			"captain":
 				_shoot("captain", ev, COL_GOD)
+			"summoned":
+				_pop("shine", ev.pos, 1.8, 1.0, COL_GOD)
+				_sfx("crown")
+				_say("The Bumblebee Captain joins you!")
 			"captain_level":
 				_pop("shine", ev.pos, 1.0, 0.7, COL_GOD)
 				_say("The Captain reached level %d" % ev.level)
@@ -259,6 +282,7 @@ func _process(delta: float) -> void:
 				_pop("shine", ev.pos, 1.5, 0.9, COL_GOD)
 				_say("A Bee God is crowned: %s!" % battle.gods[ev.god].name)
 				_log("god", {"god": ev.god})
+				_count("gods")
 				_check_goals()
 	battle.events.clear()
 	if not battle.is_active() and not end_logged:
@@ -267,6 +291,7 @@ func _process(delta: float) -> void:
 			_log_wave_end()
 			_delete_save()
 			_sfx("lost")
+			_count_damage()
 			_check_goals()
 		_log("game_end", {"result": battle.state, "damage": _damage_list(), "champions": battle.champions_stopped})
 		_show_summary()
@@ -387,6 +412,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				and event.keycode in [KEY_H, KEY_G, KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
 			_close_help()
 		return
+	if start.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			match event.keycode:
+				KEY_ESCAPE:
+					start.go_back()
+				KEY_ENTER, KEY_SPACE:
+					start.go()
+				KEY_M:
+					_on_sound()
+					start.rebuild()
+		return
 	if hud.is_paused():
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
 			hud.close_popups()
@@ -438,6 +474,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					selected_tree = battle.plant(plant_hover)
 					planting = false
 					_log("plant", {"tree": selected_tree})
+					_count("planted")
 					_sfx("build")
 					_say("Planted: holds a hive from wave %d" % battle.tree_ready[selected_tree])
 			else:
@@ -1172,8 +1209,14 @@ func _build_hud() -> void:
 		var cfg := ConfigFile.new()
 		if cfg.load(settings_path) == OK:
 			hud.compact = bool(cfg.get_value("screen", "compact", hud.compact))
+			full_screen = bool(cfg.get_value("screen", "full", false)) and not OS.has_feature("mobile")
+			if full_screen:
+				_show_full()
 	hud.setup(self)
 	layer.add_child(hud)
+	start = Start.new()
+	start.setup(self)
+	layer.add_child(start)
 	overlay_shade = ColorRect.new()
 	overlay_shade.color = Color(0, 0, 0, 0.75)
 	overlay_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1182,6 +1225,8 @@ func _build_hud() -> void:
 	overlay_layer = CanvasLayer.new()
 	overlay_layer.layer = 2
 	add_child(overlay_layer)
+	if not DisplayServer.is_touchscreen_available():
+		add_child(Tooltip.new())
 	get_window().size_changed.connect(_fit_view)
 
 
@@ -1190,16 +1235,22 @@ func _fit_view() -> void:
 	var base: Vector2i = Hud.PHONE if hud.compact else Hud.DESKTOP
 	if get_window().content_scale_size != base:
 		get_window().content_scale_size = base  # comes back here through size_changed if anything moved
-	var room: Rect2 = hud.map_area()
+	var full := get_viewport().get_visible_rect()
+	var room: Rect2 = full if start.visible else hud.map_area()
 	var size := _map_px()
 	var zoom := minf(room.size.x / size.x, room.size.y / size.y)
+	if start.visible:  # behind the menus the map covers the window
+		zoom = maxf(room.size.x / size.x, room.size.y / size.y)
 	view.scale = Vector2(zoom, zoom)
 	view_at = (room.position + (room.size - size * zoom) * 0.5).round()
 	slide = 0.0
 	_move_view()
 	var window := get_viewport().get_visible_rect().size
 	var fit := minf(window.x / 1600.0, window.y / 800.0)
-	overlay_layer.transform = Transform2D(0.0, Vector2(fit, fit), 0.0, (window - Vector2(1600, 800) * fit) * 0.5)
+	if help is MapEditor:
+		overlay_layer.transform = Transform2D(0.0, Vector2(fit, fit), 0.0, (window - Vector2(1600, 800) * fit) * 0.5)
+	else:
+		overlay_layer.transform = Transform2D.IDENTITY
 	ui_dirty = true
 
 
@@ -1318,6 +1369,41 @@ func _forage_text(tree: int) -> String:
 	return ", ".join(parts) if parts else "no flowers in reach"
 
 
+## What to say when a named wave is at most 2 waves off and nothing here can answer it.
+func threat_warning() -> String:
+	for t in battle.coming_threats(1):
+		if t.wave - battle.wave <= 2 and not t.missing.is_empty():
+			return "%s %s! You need %s" % [t.threat.name, "next" if t.wave == battle.wave + 1 else "in 2 waves",
+				" and ".join(t.missing.map(func(need): return data.threats[need].answers))]
+	return ""
+
+
+## The hive types that answer a named wave in the next 4 waves which nothing here answers yet.
+func wanted_castes() -> Array:
+	var out := []
+	for t in battle.coming_threats(2):
+		if t.wave - battle.wave <= 4:
+			for need in t.missing:
+				out.append_array(data.threats[need].castes)
+	return out
+
+
+## The named waves ahead, for the panel about the next wave.
+func describe_threats(list: Array) -> String:
+	var lines := []
+	for t in list:
+		var line := "Wave %d: %s." % [t.wave, t.threat.name]
+		if t.threat.has("boss"):
+			var et: Dictionary = battle.enemy_types[t.threat.boss]
+			line += " %s." % (str(et.hint).left(1).to_upper() + str(et.hint).substr(1))
+		for need in t.threat.get("needs", []):
+			var td: Dictionary = data.threats[need]
+			var have: int = battle.answers(need)
+			line += " %s Answer: %s. %s" % [td.what, td.answers, "You have none yet!" if have == 0 else "You have %d." % have]
+		lines.append(line)
+	return "\n\n".join(lines)
+
+
 func _say(text: String) -> void:
 	message = text
 	message_time = 2.5
@@ -1349,6 +1435,8 @@ func _describe_enemy(e: Dictionary) -> String:
 	t += ", speed %.1f, costs %d %s." % [e.speed, e.lives, "life" if e.lives == 1 else "lives"]
 	if e.armor > 0.0:
 		t += " Armor %d: each sting does that much less." % roundi(Effects.effective_armor(e))
+	if e.shell > 0:
+		t += " Its shell takes %d more hits to break." % e.shell
 	if e.champion != "":
 		t += " Champion: %s." % battle.champion_types[e.champion].desc
 	if et.has("hint"):
@@ -1404,13 +1492,19 @@ func _toggle_tips() -> void:
 func _on_auto() -> void:
 	auto_next = not auto_next
 	auto_t = 0.0
+	paused = paused and battle.state == "wave"
+	if not tool_run:
+		var cfg := ConfigFile.new()
+		cfg.load(settings_path)  # keep the other settings
+		cfg.set_value("play", "auto", auto_next)
+		cfg.save(settings_path)
 	_log("auto", {"on": auto_next})
 	_say("Waves now start by themselves" if auto_next else "Waves wait for you")
 
 
 ## Waits while the player is busy with something that needs a click.
 func _auto_start(delta: float) -> void:
-	var busy: bool = help != null or hud.is_paused() or planting or aiming or sending or casting != "" or not battle.offer.is_empty()
+	var busy: bool = paused or help != null or hud.is_paused() or planting or aiming or sending or casting != "" or not battle.offer.is_empty()
 	if not auto_next or battle.state != "build" or battle.wave == 0:
 		auto_t = 0.0
 	elif not busy:
@@ -1456,7 +1550,11 @@ func act_text() -> String:
 
 
 func _on_captain() -> void:
-	sending = not sending and battle.is_active() and battle.has_captain()
+	if not battle.has_captain() and not battle.can_summon():
+		if battle.is_captain_allowed():
+			_say(summon_text())
+		return
+	sending = not sending and battle.is_active()
 	planting = false
 	aiming = false
 	casting = ""
@@ -1470,16 +1568,27 @@ func _on_cell(cell: int, with: String) -> void:
 			_sfx("no")
 		elif battle.infuse(selected_tree, cell, with):
 			_log("infuse", {"tree": selected_tree, "special": battle.hives[selected_tree].infusions[-1].special})
+			_count("specials")
 			_sfx("infuse")
 		return
 	var old: String = battle.hives[selected_tree].cells[cell]
 	if battle.paint(selected_tree, cell, with):
 		_log("paint", {"tree": selected_tree, "cell": cell, "color": with, "was": old, "combos": _combos_on(selected_tree)})
+		if with != "" and with != old:
+			_count("honey", 1, with)
 		_sfx("paint")
 	else:
 		_sfx("no")
 		if battle.state == "wave" and not bool(data.balance.honeycomb.paint_during_wave):
 			_say("Cells can only change between waves")
+
+
+func summon_text() -> String:
+	if battle.can_summon():
+		return "The Captain is ready to join you: click its button, then the map (F)"
+	var need: Dictionary = battle.captain_type.summon
+	return "To call the Captain, upgrade %d %s to level %d (%d so far)" % [need.types,
+		"different types of hive" if battle.caste_types_open() >= int(need.types) else "hives", need.level, battle.summon_progress()[0]]
 
 
 func _send_captain(p: Vector2) -> void:
@@ -1515,6 +1624,8 @@ func _on_start() -> void:
 		_log("endless")
 		return
 	_save_game()
+	if battle.wave == 0:
+		_count("games")
 	if battle.start_wave():
 		_sfx("wave")
 		wave_size = battle.spawn_queue.size()
@@ -1566,8 +1677,13 @@ func _on_map(id: String) -> void:
 
 
 func _on_pause() -> void:
-	if battle.state == "wave":
+	if can_pause():
 		paused = not paused
+
+
+## Between waves, pausing holds the next one back
+func can_pause() -> bool:
+	return battle.state == "wave" or (battle.state == "build" and battle.wave > 0 and auto_next)
 
 
 func _next_speed() -> void:
@@ -1583,6 +1699,7 @@ func _on_build(caste: String = "sting") -> void:
 		return
 	if battle.build_hive(selected_tree, caste):
 		_log("build", {"tree": selected_tree, "caste": caste})
+		_count("built", 1, caste)
 		_sfx("build")
 	else:
 		_sfx("no")
@@ -1597,6 +1714,8 @@ func _on_upgrade() -> void:
 		return
 	if battle.upgrade(selected_tree):
 		_log("upgrade", {"tree": selected_tree, "level": battle.hives[selected_tree].level})
+		if battle.can_summon() and battle.hives[selected_tree].level == int(battle.captain_type.summon.level):
+			_say("The Bumblebee Captain is ready to join you!")
 		_sfx("upgrade")
 	else:
 		_sfx("no")
@@ -1623,7 +1742,9 @@ func _on_aim() -> void:
 func _on_sell() -> void:
 	if selected_tree >= 0 and battle.hives.has(selected_tree):
 		var caste: String = battle.hives[selected_tree].caste
+		_count_damage()
 		if battle.sell(selected_tree):
+			counted.erase(selected_tree)
 			_log("sell", {"tree": selected_tree, "caste": caste})
 			_sfx("sell")
 
@@ -1737,7 +1858,28 @@ func _load_profile() -> void:
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(profile_path))
 		if d is Dictionary and d.get("kills") is Dictionary and d.get("done") is Dictionary:
 			profile = d
-			profile.merge(Goals.new_profile())  # anything a file from an older version lacks
+			var fresh := Goals.new_profile()
+			profile.merge(fresh)  # anything a file from an older version lacks
+			profile.stats.merge(fresh.stats)
+
+
+## Adds to the totals kept over all games. Like goals, modded games don't count.
+func _count(stat: String, n := 1.0, key := "") -> void:
+	if tool_run or not _active_mods().is_empty():
+		return
+	if key == "":
+		profile.stats[stat] += n
+	else:
+		profile.stats[stat][key] = profile.stats[stat].get(key, 0.0) + n
+
+
+## Hives keep their damage by tree, so it's added up by type while they stand
+func _count_damage() -> void:
+	for by in battle.dealt:
+		var kind: String = battle.hives[by].caste if battle.hives.has(by) else str(by)
+		if battle.hives.has(by) or kind in ["captain", "abilities"]:
+			_count("damage", battle.dealt[by] - counted.get(by, 0.0), kind)
+			counted[by] = battle.dealt[by]
 
 
 ## Called after each wave and when a game ends, so the profile is saved here too.
@@ -1802,16 +1944,45 @@ func _delete_save() -> void:
 		DirAccess.remove_absolute(save_path)
 
 
+## A game was begun and isn't over
+func has_game() -> bool:
+	return battle.wave > 0 or not battle.hives.is_empty()
+
+
+## What Continue goes back to: {map, wave}, or {} if there's nothing
+func kept_game() -> Dictionary:
+	if has_game() and battle.is_active():
+		return {"map": map_id, "wave": maxi(1, battle.wave if battle.state == "wave" else battle.wave + 1)}
+	return {} if saved.is_empty() else {"map": saved.map, "wave": int(saved.battle.wave) + 1}
+
+
+func _to_menu() -> void:
+	_save_game()
+	if battle.state != "wave":
+		_save_profile()
+	start.open("home")
+
+
+## Play, on the map screen. The first game ever opens the help.
+func _on_play() -> void:
+	start.close()
+	if not tool_run and int(profile.stats.games) == 0:
+		_show_help()
+
+
 func _on_continue() -> void:
+	if has_game() and battle.is_active():
+		start.close()
+		return
 	map_id = saved.map
 	difficulty = saved.difficulty
 	challenge = saved.challenge
 	custom_map = saved.get("custom", {})
 	enabled_mods = saved.get("mods", []).duplicate()
-	hud.fill_mods()
-	hud.close_popups()
 	data = _load_data()
 	_new_battle(saved.battle)
+	paused = can_pause()  # time to look around first
+	start.close()
 	_say("Welcome back")
 
 
@@ -1826,6 +1997,7 @@ func _load_sound() -> void:
 	add_child(sound)
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) == OK:
+		auto_next = bool(cfg.get_value("play", "auto", true))
 		sound.level = clampi(int(cfg.get_value("sound", "level", 0)), 0, Sound.LEVELS.size() - 1)
 
 
@@ -1849,7 +2021,23 @@ func _toggle_compact() -> void:
 	cfg.save(settings_path)
 	hud.new_battle.call_deferred()
 	_fit_view.call_deferred()
-	hud.open_menu.call_deferred()
+	if start.visible:
+		start.rebuild.call_deferred()
+	else:
+		hud.open_menu.call_deferred()
+
+
+func _toggle_full() -> void:
+	full_screen = not full_screen
+	_show_full()
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path)  # keep the other settings
+	cfg.set_value("screen", "full", full_screen)
+	cfg.save(settings_path)
+
+
+func _show_full() -> void:
+	get_window().mode = Window.MODE_FULLSCREEN if full_screen else Window.MODE_WINDOWED
 
 
 func _quit() -> void:
@@ -1893,7 +2081,7 @@ func _show_help() -> void:
 	for caste in battle.castes:
 		costs[caste] = battle.hive_cost(caste)
 	help = HelpScreen.new()
-	help.setup(data, costs, playtest_log.path if playtest_log != null else "")
+	help.setup(self, data, costs, playtest_log.path if playtest_log != null else "")
 	_open_overlay("help")
 
 
@@ -1913,6 +2101,7 @@ func _on_playtest(m: Dictionary) -> void:
 	map_id = "custom"
 	_close_help()
 	hud.close_popups()
+	start.close()
 	data = _load_data()
 	_new_battle()
 	_say("Playtesting %s" % str(m.get("name", "your map")))
@@ -1943,8 +2132,9 @@ func _load_mods() -> void:
 	if not tool_run and cfg.load(settings_path) == OK:
 		enabled_mods = Array(cfg.get_value("mods", "enabled", []))
 	enabled_mods = enabled_mods.filter(func(id): return mods_found.any(func(m): return m.id == id) and not _mod_blocked(id))
-	if hud != null:
-		hud.fill_mods()
+	if start != null:
+		start.map_data.clear()
+		start.rebuild()
 
 
 ## Problems that stop a mod being used (another version only warns).
@@ -1964,7 +2154,8 @@ func _on_mod(on: bool, id: String) -> void:
 		cfg.load(settings_path)
 		cfg.set_value("mods", "enabled", enabled_mods)
 		cfg.save(settings_path)
-	hud.fill_mods.call_deferred()
+	start.map_data.clear()
+	start.rebuild.call_deferred()
 	data = _load_data()
 	_new_battle()
 	_say("%s %s" % [mods_found.filter(func(m): return m.id == id)[0].name, "on" if on else "off"])
@@ -1975,15 +2166,16 @@ func _show_guide() -> void:
 	if help != null:
 		return
 	help = GuideScreen.new()
-	help.setup(data, profile)
+	help.setup(self, data, profile)
 	_open_overlay("guide")
 
 
 func _open_overlay(kind: String) -> void:
 	overlay = kind
 	help.closed.connect(_close_help)
-	overlay_shade.visible = true
+	overlay_shade.visible = kind == "editor"
 	overlay_layer.add_child(help)
+	_fit_view()
 	_log(kind + "_open")
 
 
@@ -2027,4 +2219,6 @@ func _hive_summary() -> Array:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and battle != null:
 		_save_game()  # during a wave, the save from its start stays
+		if battle.state != "wave":
+			_save_profile()
 		_log("quit")

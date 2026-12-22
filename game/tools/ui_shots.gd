@@ -3,7 +3,7 @@
 extends SceneTree
 
 const Bot = preload("res://scripts/core/bot.gd")
-const STATES := ["setup", "start", "wave", "build", "hive", "infuse", "paint", "full", "info", "mastery", "act", "colony", "news", "menu", "gift", "low", "help"]
+const STATES := ["home", "maps", "records", "settings", "start", "wave", "build", "hive", "infuse", "paint", "full", "info", "mastery", "act", "colony", "news", "threats", "menu", "gift", "low", "help", "guide", "goals"]
 
 var main: Node
 var out := "."
@@ -45,13 +45,22 @@ func _set_up(state: String) -> void:
 	main._cancel_act()
 	main._deselect()
 	hud.close_popups()
+	main.start.close()
+	main._close_help()
 	main.paused = true
 	match state:
-		"setup":
-			hud.open_setup()
+		"home", "maps", "settings":
+			main.saved = {"map": "garden", "battle": {"wave": 12}} if state == "home" else {}
+			main.records = {"meadow": 24, "orchard": 18, "garden": 21, "meadow_hard": 12}
+			main.start.open(state)
+		"records":
+			main.profile.kills = {"wasp": 8312, "beetle": 2204, "moth": 1630}
+			main.profile.stats.merge({"games": 31, "won": 6, "waves": 402, "champions": 38, "gods": 9, "specials": 88, "planted": 14, "built": {"sting": 211},
+				"honey": {"red": 912}, "damage": {"sting": 412000.0, "lance": 366000.0, "burst": 210500.0, "mortar": 98000.0, "nurse": 4100.0, "captain": 61000.0, "abilities": 22000.0}}, true)
+			main.start.open(state)
 		"wave":
 			while b.wave < 13:
-				Bot.act(b, "split+auto+plant")
+				Bot.act(b, "split+auto+plant+ready")
 				b.start_wave()
 				var limit := 12000 if b.wave < 13 else 260
 				while b.state == "wave" and limit > 0:
@@ -96,6 +105,12 @@ func _set_up(state: String) -> void:
 			main.plant_hover = Vector2(11, 6)
 		"colony":
 			hud.colony_open = true
+		"threats":
+			hud.threats_open = true
+			b._spawn({"type": "carrier", "traits": []}, 9.0, 0)
+			b._spawn({"type": "beetle", "traits": ["ironclad"]}, 7.5, 0)
+			b._spawn({"type": "goliath", "traits": ["ironclad"]}, 12.0, 0)
+			b._spawn({"type": "goliath", "traits": []}, 15.0, 0)
 		"news":
 			hud.news_open = true
 		"menu":
@@ -109,6 +124,11 @@ func _set_up(state: String) -> void:
 				if b.trees[i].y > b.trees[best].y and b.is_tree_ready(i):
 					best = i
 			main.selected_tree = best
+		"guide", "goals":
+			main.profile.done = {"win": true, "god": true}
+			main._show_guide()
+			if state == "goals":
+				main.help.show_page(main.help.tabs.keys()[1])
 		"help":
 			main._show_help()
 	main.ui_dirty = true

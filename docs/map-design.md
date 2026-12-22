@@ -185,7 +185,7 @@ Every balance number already lives in `game/data`, and challenges already change
 
 - `user://mods/<mod name>/mod.json` holds a name, version, game version, and the same `set` and `mult` as challenges.
 - A mod can also add whole files: new maps, enemies, specials and gifts.
-- The Colony panel lists mods with a checkbox each. Records and goals are kept apart for modded games.
+- The map screen lists mods with a checkbox each. Records and goals are kept apart for modded games.
 - A validator gives clear errors (unknown enemy in a wave mix, a trait with no counter, a missing color).
 
 **Script mods (new code) can wait.** Godot can load extra code from `.pck` files, but its own docs warn that a downloaded mod can contain malicious code, and GDScript has no sandbox. Data mods can't do harm, and they cover maps, numbers and new combinations of existing mechanics. New mechanics stay with us for now.
@@ -284,7 +284,7 @@ Weak builds lose a wave or two to the second nest, which needs hives ready befor
 
 ## Step 5 results
 
-The map editor (`scripts/game/map_editor.gd`) opens from the "Map editor" button in the Colony panel, before the first wave. It edits a map file's contents directly, so what it saves is the same format as the built-in maps.
+The map editor (`scripts/game/map_editor.gd`) opens from the "Map editor" button on the map screen. It edits a map file's contents directly, so what it saves is the same format as the built-in maps.
 
 - **Brushes:** one per tile, with Paint (click or drag), Fill (the joined hexes of one tile) and Mirror (the matching hex on the other half). There is only one queen: painting a new one turns the old one into path.
 - **Select** (or right-click with any tool) shows what a hex does: the wave a nest opens on and whether bosses come from it, the wave a sapling grows, what an obstacle hides and what clearing it costs, which hole a burrow joins and what plugging it costs, which gates a switch opens in each position, and changes on a wave ("on wave 14 this hex becomes water", with forecast text). Two burrow holes painted one after the other join up by themselves.
@@ -306,11 +306,11 @@ Not built yet: map size is fixed by the map you start from (the starter is 28 by
 
 **Records by contents:** an editor map's records are keyed `custom:<hash>`, a hash of the map without its notes, so changing a map starts its records over. Editor maps now keep records and saved games like the built-in maps (the save holds the map).
 
-**Data mods** (`scripts/core/mods.gd`, guide in [modding.md](modding.md)): a folder in `user://mods` with a `mod.json` holding a name, version, game version, description, and `set` and `mult` as challenges have. Files named like the game's data files add or replace entries (`GameData.MOD_FILES`), and maps in `maps/` become map buttons keyed `<mod>/<file>`. `GameData.load_all` takes the mods as its fifth argument: files first, then `set` and `mult`, then the challenge. The Colony panel lists mods with a checkbox each, kept in the settings. Modded games keep records apart (`+mods:<id>@<version>`) and don't count toward goals, and a save that used a mod that's gone isn't offered.
+**Data mods** (`scripts/core/mods.gd`, guide in [modding.md](modding.md)): a folder in `user://mods` with a `mod.json` holding a name, version, game version, description, and `set` and `mult` as challenges have. Files named like the game's data files add or replace entries (`GameData.MOD_FILES`), and maps in `maps/` become map buttons keyed `<mod>/<file>`. `GameData.load_all` takes the mods as its fifth argument: files first, then `set` and `mult`, then the challenge. The map screen lists mods with a checkbox each, kept in the settings. Modded games keep records apart (`+mods:<id>@<version>`) and don't count toward goals, and a save that used a mod that's gone isn't offered.
 
 **The mod check** says in words what's wrong: a mod.json that isn't JSON, a file mods can't change, a value a mod changes that isn't there or isn't a number, an insect without the fields the rules read, an insect a wave mix, boss, hatch or drop names that doesn't exist, a trait that doesn't exist, and a honey color without its three specials, a god or a combo with every other color. A mod with any of these can't be turned on. A mod for another version only warns. Traits don't list their counters in the data, so "every trait needs two counters" stays a design rule the check can't see.
 
-The simulator takes `--mods=` (a comma list of mod folders). `tools/mods/example` is a small mod to copy, and `tools/mod_test.gd` writes sample mods, good and broken, and checks loading, merging, a mod's map, the check's messages, the Colony panel, records and saves, and share codes.
+The simulator takes `--mods=` (a comma list of mod folders). `tools/mods/example` is a small mod to copy, and `tools/mod_test.gd` writes sample mods, good and broken, and checks loading, merging, a mod's map, the check's messages, the map screen, records and saves, and share codes.
 
 Not built yet: script mods (new code), Steam Workshop, and listing saved and shared maps in the map picker (they open from the editor).
 

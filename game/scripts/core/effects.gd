@@ -25,6 +25,7 @@ static func new_status() -> Dictionary:
 		"curl_t": 0.0, "curl_block": 0.0,
 		"coat_t": 0.0, "coat_slow": 0.0, "coat_vuln": 0.0,
 		"hush_t": 0.0, "bounty_t": 0.0, "bounty": 0,
+		"shell": 0, "hide": 0.0, "hide_rest": 1.0,
 		"burn_by": "", "poison_by": "", "rot_by": "",  # who to credit: a tree index, "captain" or "abilities"
 	}
 
@@ -169,14 +170,20 @@ static func effective_armor(e: Dictionary) -> float:
 
 
 ## Applies damage (shield first) and returns what it took off, without overkill. Armor only reduces stings; burn and poison ignore it.
-## Hex raises all damage taken.
+## Hex raises all damage taken. Nothing gets through an Ironclad's shell (battle.gd `_crack_shell`
+## breaks it), and a thick hide takes its
+## share off every sting (`hide`) and everything else (`hide_rest`).
 static func deal(e: Dictionary, amount: float, is_sting: bool) -> float:
+	if e.shell > 0:
+		return 0.0
 	if is_sting:
-		amount = maxf(1.0, amount - effective_armor(e))
+		amount = maxf(1.0, amount - effective_armor(e) - e.hide)
 		if e.curl_t > 0.0:
 			amount *= 1.0 - e.curl_block
 		if e.coat_t > 0.0:
 			amount *= 1.0 + e.coat_vuln
+	else:
+		amount *= e.hide_rest
 	if e.vuln_t > 0.0:
 		amount *= 1.0 + e.vuln
 	e["unhurt_t"] = 0.0

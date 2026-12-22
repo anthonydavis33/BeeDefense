@@ -23,6 +23,7 @@ const LOW := 10.0  ## height of winged insects that aren't Flying, so that heigh
 const SHADOW := Color(0, 0, 0, 0.35)
 const FROZEN := Color(0.6, 0.95, 1.7)
 const HURT := Color(1.4, 0.5, 0.4)
+const IRON := Color(0.5, 0.58, 0.72)  ## an Ironclad, until its shell is broken
 const GHOST := Color(0.5, 0.89, 0.88, 0.45)
 const BAR_BACK := Color(0, 0, 0, 0.6)
 const BAR := Color("#6fdc5a")
@@ -77,6 +78,8 @@ class Kind:
 	var lane := 0.0  ## how far to the side of the path it keeps
 	var group := 0  ## drawing order: small, big, those that hatch others, flyers
 	var frenzy := false
+	var scale := 1.0
+	var tint := Color.WHITE
 	var marked := false  ## main.gd draws something extra for its powers
 	var color := Color.WHITE
 
@@ -156,6 +159,13 @@ var tick := 0
 func _init() -> void:
 	motion = _json("res://art/insects_motion.json").insects
 	places = _json("res://art/insects.json")
+	for type in motion:
+		var m: Dictionary = motion[type]
+		if m.has("like"):  # borrows another insect's sprites
+			places[type] = places[m.like].merged({"tint": m.tint})
+			if places.has(m.like + "_move"):
+				places[type + "_move"] = places[m.like + "_move"]
+			m.merge(motion[m.like])
 	# Read as a plain file, so tools work without an editor import
 	sheet_image = Image.new()
 	sheet_image.load_png_from_buffer(FileAccess.get_file_as_bytes("res://art/insects.png"))
@@ -205,6 +215,9 @@ func _make_kind(type: String, et: Dictionary) -> Kind:
 		return k
 	var m: Dictionary = motion[type]
 	var size := unit / DRAWN_AT
+	k.scale = float(m.get("scale", 1.0))
+	k.tint = Color(str(m.get("tint", "#ffffff")))
+	k.radius /= k.scale
 	k.move = KINDS[m.kind]
 	k.stride = float(m.get("stride", 1.0)) * size
 	k.waddle = float(m.get("waddle", 0.0))
@@ -446,18 +459,22 @@ func _read(v: View, e: Dictionary) -> void:
 	var held: bool = v.frozen or e.root_t > 0.0
 	# Off the ground when it can be, and on it when something holds it down
 	v.lift_goal = 0.0 if held or (v.flying and e.grounded_t > 0.0) else 1.0
-	v.scale = CHAMPION_SCALE if e.champion != "" else 1.0
+	v.scale = v.kind.scale * (CHAMPION_SCALE if e.champion != "" else 1.0)
 	v.health = clampf(e.hp / e.max_hp, 0.0, 1.0)
 	v.tunnel = e.tunnel
 	v.curled = e.curl_t > 0.0
 	v.hidden = (e.stealth or e.burrows) and Effects.is_hidden(e)
-	v.tint = Color.WHITE
+	v.tint = v.kind.tint
 	if v.frozen:
 		v.tint = FROZEN
+	elif e.shell > 0:
+		v.tint = IRON
 	elif v.kind.frenzy:  # redder the more it's hurt
 		v.tint = Color.WHITE.lerp(HURT, 1.0 - v.health)
 	v.armor = Rect2()
-	if e.armor > 0.0:
+	if e.shell > 0:
+		v.armor = rings.get([v.kind.radius, 2.5], Rect2())
+	elif e.armor > 0.0:
 		v.armor = rings.get([v.kind.radius, 2.5 if Effects.effective_armor(e) > 0.0 else 1.0], Rect2())
 	v.dots.clear()
 	for status in Effects.active(e):
@@ -466,7 +483,7 @@ func _read(v: View, e: Dictionary) -> void:
 		for tr in e.traits:
 			if marks.has(tr):
 				v.gems.append(marks[tr])
-	v.special = v.kind.marked or e.shield > 0.0 or v.scale > 1.0
+	v.special = v.kind.marked or e.shield > 0.0 or e.champion != ""
 
 
 ## Moves the drawings on by `dt` seconds of battle.

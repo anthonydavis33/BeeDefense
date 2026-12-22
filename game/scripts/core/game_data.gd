@@ -49,6 +49,7 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 		"champions": load_json(DATA_DIR + "champions.json"),
 		"goals": load_json(DATA_DIR + "goals.json"),
 		"tips": load_json(DATA_DIR + "tips.json"),
+		"threats": load_json(DATA_DIR + "threats.json"),
 	}
 	for mod in mods:
 		for f in MOD_FILES:
@@ -59,6 +60,7 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 	data.enemies = _without_notes(data.enemies)
 	# A map may replace parts of the wave setup, such as its creature mix
 	data.balance.waves.merge(data.map.get("waves", {}), true)
+	data.balance.stage_waves = int(data.map.get("stage_waves", data.balance.stage_waves))
 	data.gifts = _without_notes(data.gifts)
 	data.masteries = _without_notes(data.masteries)
 	data.weather = _without_notes(data.weather)
@@ -66,6 +68,7 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 	data.challenges = _without_notes(data.challenges)
 	data.champions = _without_notes(data.champions)
 	data.goals = _without_notes(data.goals)
+	data.threats = _without_notes(data.threats)
 	var level: Dictionary = data.difficulty[difficulty]
 	data.balance.waves.budget_base *= float(level.budget_mult)
 	data.balance.start.lives = int(level.lives)
@@ -106,6 +109,17 @@ static func _change(data: Dictionary, path: String, how: Callable) -> bool:
 		return false
 	node[keys[-1]] = how.call(node[keys[-1]])
 	return true
+
+
+static var _stages := {}  ## map -> how many waves win it
+
+
+## How many waves win a map. Maps that aren't built in use the usual number.
+static func stage_of(map: String) -> int:
+	if not _stages.has(map):
+		var usual := int(load_json(DATA_DIR + "balance.json").stage_waves)
+		_stages[map] = int(load_json(map_path(map)).get("stage_waves", usual)) if MAPS.has(map) else usual
+	return _stages[map]
 
 
 ## Where a map's file is: a built-in map, or one a mod adds ("<mod>/<file>").

@@ -1,0 +1,7 @@
+{
+  "_note": "What a named wave in a map's waves.calendar can need. battle.gd _has_answer decides which hives have it.",
+  "stealth":  { "name": "sight", "what": "Hives can't aim at hidden insects.", "answers": "a Scout, a Lookout or a Toxic Pool", "castes": ["scout", "lookout"] },
+  "ironclad": { "name": "shell breaking", "what": "Nothing hurts an Ironclad until its shell is broken.", "answers": "a Bomb, Mortar or Lance, or Rot", "castes": ["bomb", "mortar", "lance"] },
+  "carrier":  { "name": "heavy stings", "what": "Weak stings barely scratch a Carrier, and it bursts into a crowd.", "answers": "a Focus, Martyr or Scout", "castes": ["focus", "martyr", "scout"] },
+  "flying":   { "name": "stings that reach flyers", "what": "Pools, Bombs, Mortars and most honey miss flyers.", "answers": "any hive that stings, and Fanning to blow them down", "castes": ["sting", "fan", "static"] }
+}

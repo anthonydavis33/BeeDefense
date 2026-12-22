@@ -38,7 +38,7 @@ var gifts: Array = []  ## ids taken so far
 var offer: Array = []  ## ids to pick from now; empty when there's nothing to pick
 var rng := RandomNumberGenerator.new()  ## only for gift offers; seeded by data.seed, like the weather
 var captain_type: Dictionary = {}
-var captain: Dictionary = {}  ## {pos, goal, cooldown, xp, level}
+var captain: Dictionary = {}  ## {pos, goal, cooldown, xp, level, summoned}
 var traps: Array = []  ## caltrops on the path: {dist, pos, charges, hit}; they last between waves
 var guards: Array = []  ## Guard Bees on the path: {ability, dist, pos, stamina}
 var path
@@ -91,6 +91,7 @@ var lives := 0
 var essence: Dictionary = {}
 var wave := 0  ## last wave started
 var state := "build"  ## build | wave | lost | won
+var wax_part := 0.0  ## of a wax, left over from kills this wave
 var endless := false  ## simulator keeps going past stage_waves
 var dealt: Dictionary = {}  ## damage done: tree index, "captain", "abilities" or "sold" -> total
 var killed: Dictionary = {}  ## enemy type -> kills
@@ -167,7 +168,7 @@ func _init(data: Dictionary) -> void:
 		under = data.map.get("under", {})
 	captain_type = data.captain
 	var post: Vector2 = path.position_at(path.length * 0.5)
-	captain = {"pos": post, "goal": post, "cooldown": 0.0, "xp": 0.0, "level": 0}
+	captain = {"pos": post, "goal": post, "cooldown": 0.0, "xp": 0.0, "level": 0, "summoned": false}
 	map_size = Vector2(data.map.size[0], data.map.size[1])
 	for f in data.map.get("flowers", []):
 		flowers.append({"pos": Vector2(f[0], f[1]), "color": str(f[2])})
@@ -204,6 +205,51 @@ func _links_for(p: Vector2) -> Array:
 
 
 # --- Queries -----------------------------------------------------------------
+
+## How many hives have an answer to a threat in threats.json. Border
+## combos help but don't count: they go off too seldom to hold a wave.
+func answers(need: String) -> int:
+	var n := 0
+	for i in hives:
+		if _has_answer(i, need):
+			n += 1
+	return n
+
+
+func _has_answer(i: int, need: String) -> bool:
+	var h: Dictionary = hives[i]
+	var c: Dictionary = h.data
+	match need:
+		"flying":
+			return bool(c.air)
+		"carrier":  # a sting that's still worth something after the hide
+			return hive_damage(i) * float(c.get("ramp_max", 1.0)) >= 1.25 * float(enemy_types.carrier.hide)
+		"stealth":
+			if c.has("reveal_radius") or c.get("sees_stealth", false):
+				return true
+		"ironclad":
+			if c.get("breaks_shell", false):
+				return true
+	for inf in h.infusions:
+		if (need == "stealth" and inf.data.has("reveal_seconds")) or (need == "ironclad" and inf.data.kind == "rot"):
+			return true
+	return false
+
+
+## The named waves still ahead, soonest first: [{wave, threat, missing}]. `missing` lists the
+## needs no hive answers yet.
+func coming_threats(most: int) -> Array:
+	var out: Array = []
+	var last: int = stage_waves() if not endless else wave + 40
+	for n in range(wave + 1, last + 1):
+		var t := WaveBuilder.threat(cfg.waves, n)
+		if t.is_empty():
+			continue
+		out.append({"wave": n, "threat": t, "missing": t.get("needs", []).filter(func(need): return answers(need) == 0)})
+		if out.size() >= most:
+			break
+	return out
+
 
 func stage_waves() -> int:
 	return int(cfg.stage_waves)
@@ -336,6 +382,8 @@ func weather_for(n: int) -> String:
 ## on the game's seed and n.
 func champion_for(n: int) -> Dictionary:
 	var c: Dictionary = cfg.champions
+	if not WaveBuilder.threat(cfg.waves, n).is_empty():
+		return {}  # a named wave is enough by itself
 	if champion_types.is_empty() or n < int(c.from_wave) or n % int(c.never_on) == 0:
 		return {}
 	var r := RandomNumberGenerator.new()
@@ -896,16 +944,38 @@ func set_targeting(i: int, mode: String) -> void:
 
 ## Fill a cell with honey (costs pollen of that color) or clear it with color "" (no refund).
 ## Changing an infused cell breaks that cluster's special (the essence is lost).
+## The cells a special keeps if one of them changes: the biggest piece still joined. It's lost
+## when fewer are left than an infusion needs.
+func cells_left(i: int, cell: int) -> Array:
+	var h: Dictionary = hives[i]
+	var old: Array = h.infusions[infusion_at(i, cell)].cells
+	var after: Array = h.cells.duplicate()
+	after[cell] = ""
+	var best: Array = []
+	for c in old:
+		var piece: Array = Honeycomb.cluster_cells(after, c).filter(func(x): return x in old)
+		if piece.size() > best.size():
+			best = piece
+	return best
+
+
 func paint(i: int, cell: int, color: String) -> bool:
 	if not can_paint(i, cell, color):
 		return false
 	var h: Dictionary = hives[i]
 	if color != "":
 		h.pollen[color] -= cell_cost()
-	h.cells[cell] = color
 	var k := infusion_at(i, cell)
 	if k >= 0:
-		h.infusions.remove_at(k)
+		h.infusions[k]["cells"] = cells_left(i, cell)
+		if h.infusions[k].cells.size() < int(cfg.honeycomb.infuse_min_cluster):
+			h.infusions.remove_at(k)
+	h.cells[cell] = color
+	# A special spreads to same-color cells added beside it
+	for inf in h.infusions:
+		for c in Honeycomb.cluster_cells(h.cells, inf.cells[0]):
+			if infusion_at(i, c) < 0:
+				inf.cells.append(c)
 	h["honey"] = Honeycomb.analyze(h.cells, cfg.honeycomb.cluster_tiers)
 	_fuse(i)
 	return true
@@ -996,7 +1066,7 @@ func buy_colony(id: String) -> bool:
 
 ## Offer a few gifts that haven't been taken. An old offer nobody picked from is replaced.
 func _offer_gifts() -> void:
-	var pool: Array = gift_types.keys().filter(func(id): return not id in gifts)
+	var pool: Array = gift_types.keys().filter(func(id): return not id in gifts and (gift_types[id].stat != "captain" or has_captain()))
 	offer = []
 	while offer.size() < int(cfg.gifts.choices) and not pool.is_empty():
 		offer.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
@@ -1021,18 +1091,55 @@ func take_gift(id: String) -> bool:
 	return true
 
 
-## Send the Captain to p. Between waves it gets there at once.
+## Send the Captain to p. The first time, once it's earned, that summons it: it flies out from
+## the queen.
 func send_captain(p: Vector2) -> bool:
-	if not has_captain() or not is_active() or not Rect2(Vector2.ZERO, map_size).has_point(p):
+	if not (has_captain() or can_summon()) or not is_active() or not Rect2(Vector2.ZERO, map_size).has_point(p):
 		return false
+	if not has_captain():
+		captain["summoned"] = true
+		captain["pos"] = path.position_at(path.length)
+		events.append({"kind": "summoned", "pos": captain.pos})
 	captain["goal"] = p
-	if state == "build":
-		captain["pos"] = p
 	return true
 
 
-func has_captain() -> bool:
+## How close the player is to summoning the Captain: [have, need]. Different types of hive count,
+## each upgraded enough; with fewer types allowed than that, hives of the same type do too.
+func summon_progress() -> Array:
+	var open: int = caste_types_open()
+	var need := int(captain_type.summon.types)
+	var ready: Array = hives.values().filter(func(h): return h.level >= int(captain_type.summon.level))
+	var types := {}
+	for h in ready:
+		types[h.caste] = true
+	return [mini(need, types.size() if open >= need else ready.size()), need]
+
+
+func caste_types_open() -> int:
+	return castes.size() if cfg.rules.castes.is_empty() else cfg.rules.castes.size()
+
+
+func can_summon() -> bool:
+	if not is_captain_allowed() or has_captain():
+		return false
+	var p := summon_progress()
+	return p[0] >= p[1]
+
+
+## Time passing between waves, when only the Captain moves
+func idle(dt: float) -> void:
+	if state == "build" and has_captain():
+		_fly_captain(dt)
+
+
+func is_captain_allowed() -> bool:
 	return bool(cfg.rules.captain)
+
+
+## It has been summoned. Games saved before it had to be have it already.
+func has_captain() -> bool:
+	return is_captain_allowed() and captain.get("summoned", true)
 
 
 func captain_damage() -> float:
@@ -1046,10 +1153,14 @@ func captain_xp_needed() -> float:
 	return float(captain_type.xp_base) * pow(float(captain_type.xp_growth), captain.level)
 
 
+func _fly_captain(dt: float) -> void:
+	captain["pos"] = captain.pos.move_toward(captain.goal, float(captain_type.speed) * dt)
+
+
 func _captain(dt: float) -> void:
 	if not has_captain():
 		return
-	captain["pos"] = captain.pos.move_toward(captain.goal, float(captain_type.speed) * dt)
+	_fly_captain(dt)
 	captain["cooldown"] = maxf(0.0, captain.cooldown - dt)
 	if captain.cooldown > 0.0:
 		return
@@ -1298,6 +1409,7 @@ func start_wave() -> bool:
 	spawn_queue = WaveBuilder.spawn_order(cfg.waves, enemy_types, wave)
 	spawn_interval = WaveBuilder.spawn_interval(cfg.waves, spawn_queue.size())
 	spawn_timer = 0.0
+	wax_part = 0.0
 	leaks_this_wave = 0
 	weather = weather_for(wave)
 	if weather != "":
@@ -1501,7 +1613,6 @@ func step(dt: float) -> void:
 		lures.clear()
 		wax += bonus
 		events.append({"kind": "wave_cleared", "wave": wave, "bonus": bonus})
-		captain["pos"] = captain.goal
 		state = "won" if (not endless and wave >= stage_waves()) else "build"
 		if state == "build" and wave % int(cfg.gifts.every) == 0:
 			_offer_gifts()
@@ -1510,6 +1621,9 @@ func step(dt: float) -> void:
 ## Damage with a name on it, so the player can see what each hive has done. `by` is a tree
 ## index, "captain" or "abilities".
 func _hurt(e: Dictionary, amount: float, is_sting: bool, by: Variant) -> void:
+	if e.shell > 0 and by is String and by == "abilities":
+		_crack_shell(e, 1)
+		return
 	dealt[by] = dealt.get(by, 0.0) + Effects.deal(e, amount, is_sting)
 
 
@@ -1540,6 +1654,10 @@ func _spend_pollen(i: int) -> float:
 ## One hive's sting landing. Some masteries ignore armor or finish off weak insects.
 func _sting(i: int, e: Dictionary, amount: float) -> void:
 	var caste := caste_of(i)
+	if e.shell > 0:
+		if caste.get("breaks_shell", false):
+			_crack_shell(e, 1)
+		return
 	_hurt(e, amount, not caste.get("ignores_armor", false), i)
 	if caste.has("execute") and not enemy_types[e.type].get("boss", false) and e.hp > 0.0 and e.hp <= e.max_hp * float(caste.execute):
 		dealt[i] += e.hp
@@ -1700,7 +1818,8 @@ func _gods(dt: float) -> void:
 				Effects.hex(e, float(g.hex), float(g.duration))
 			if g.has("rot_stacks"):
 				for k in int(g.rot_stacks):
-					Effects.rot(e, float(g.rot_dps), int(g.rot_stacks), float(g.duration), 1.0, true, i)
+					if Effects.rot(e, float(g.rot_dps), int(g.rot_stacks), float(g.duration), 1.0, true, i) and e.shell > 0:
+						_crack_shell(e, 1)
 			if g.has("freeze"):
 				Effects.freeze(e, float(g.freeze), 3.0)
 			_hurt(e, float(g.damage), false, i)
@@ -1990,10 +2109,17 @@ func _remove_dead() -> void:
 	enemies = alive
 	for e in dead:
 		var et: Dictionary = enemy_types[e.type]
-		wax += roundi(float(et.wax) * colony_mult("kill_wax")) + (int(e.bounty) if e.bounty_t > 0.0 else 0)
+		var rate := WaveBuilder.kill_wax(cfg.waves, wave)
+		if rate == 1.0:
+			wax += roundi(float(et.wax) * colony_mult("kill_wax"))
+		else:  # small pay adds up instead of being rounded away
+			wax_part += float(et.wax) * colony_mult("kill_wax") * rate
+			wax += int(wax_part)
+			wax_part -= int(wax_part)
+		wax += int(e.bounty) if e.bounty_t > 0.0 else 0
 		if has_captain() and e.pos.distance_to(captain.pos) <= float(captain_type.xp_radius):
 			_train_captain(float(et.cost))
-		if et.essence != "":
+		if et.essence != "" and not e.hatched:
 			essence[et.essence] += int(et.get("essence_count", 1))
 		if e.champion != "":
 			champions_stopped += 1
@@ -2022,6 +2148,8 @@ func _remove_dead() -> void:
 					_stun_hive(i, et.blast, e.pos)
 		if et.has("hatches"):
 			_hatch(e, et.hatches)
+		if not e.cargo.is_empty():
+			_unload(e)
 
 
 ## Effect numbers after the cluster tier: tier 2+ multiplies dps or duration.
@@ -2113,6 +2241,9 @@ func _apply_combos(i: int, target: Dictionary) -> void:
 						_place(e, e.dist - float(c.distance) * e.cc)
 						applied = true
 				"crack":
+					if e.shell > 0 and is_same(e, target):
+						_crack_shell(e, int(c.shell_hits))
+						applied = true
 					applied = Effects.crack(e, float(c.duration)) or applied
 				"ignite":
 					applied = Effects.burn(e, float(c.dps), float(c.duration), false, i) or applied
@@ -2167,7 +2298,8 @@ func _apply_specials(i: int, target: Dictionary) -> void:
 					Effects.root(target, float(s.hold))
 					Effects.hex(target, float(s.bonus), float(s.hold))
 			"rot":
-				Effects.rot(target, float(s.dps_per_stack), int(s.max_stacks), float(s.duration), float(s.armor_per_stack), air, i)
+				if Effects.rot(target, float(s.dps_per_stack), int(s.max_stacks), float(s.duration), float(s.armor_per_stack), air, i) and target.shell > 0:
+					_crack_shell(target, 1)
 			"pool", "drift":
 				if inf.cooldown <= 0.0:
 					inf["cooldown"] = float(s.cooldown)
@@ -2210,6 +2342,26 @@ func _nearest_enemy_excluding(pos: Vector2, radius: float, exclude: Array):
 
 ## A dead Cicada or Brood Mantis leaves smaller enemies where it fell, strung out behind it.
 ## They start clean: no traits, status effects or damage carry over from the parent.
+## A Carrier bursts: everything it held comes out behind it, one after another.
+func _unload(parent: Dictionary) -> void:
+	var back := 0.0
+	for c in parent.cargo:
+		for k in int(c.count):
+			var entry := {"type": c.type, "traits": c.get("traits", []), "hatched": true}
+			if c.has("cargo"):
+				entry["cargo"] = c.cargo
+			_spawn(entry, parent.dist - back, parent.lane)
+			back += float(enemy_types.carrier.cargo_spacing)
+	events.append({"kind": "hatch", "type": parent.type, "pos": parent.pos})
+
+
+## Takes `hits` off an Ironclad's shell. Once it's gone the insect is hurt like any other.
+func _crack_shell(e: Dictionary, hits: int) -> void:
+	e["shell"] = maxi(0, e.shell - hits)
+	if e.shell == 0:
+		events.append({"kind": "shell_broken", "pos": e.pos, "id": e.id})
+
+
 func _hatch(parent: Dictionary, hatches: Dictionary) -> void:
 	for k in int(hatches.count):
 		_spawn({"type": hatches.type, "traits": []}, parent.dist - k * float(hatches.spacing), parent.lane)
@@ -2229,7 +2381,7 @@ func _spawn(entry: Dictionary, dist: float = 0.0, lane: int = 0) -> void:
 		armor += float(champ.get("armor", 0.0))
 		status["regen"] += health * float(champ.get("regen", 0.0))
 	if not et.get("boss", false) and champ.is_empty():
-		health *= float(cfg.rules.enemy_health)
+		health *= float(cfg.rules.enemy_health) * WaveBuilder.health(cfg.waves, wave)
 	for tr in entry.traits:
 		var td: Dictionary = trait_types.get(tr, {})
 		armor += float(td.get("armor", 0.0))
@@ -2253,9 +2405,16 @@ func _spawn(entry: Dictionary, dist: float = 0.0, lane: int = 0) -> void:
 		"lane": lane,
 		"speed": float(et.speed) * float(champ.get("speed", 1.0)),
 		"champion": entry.get("champion", ""),
+		"cargo": entry.get("cargo", et.get("cargo", [])),
+		"hatched": entry.get("hatched", false),
 		"lives": int(et.lives) + (int(cfg.champions.lives) if entry.has("champion") else 0),
 		"pos": path.position_at(dist, lane),
 	}
+	for tr in entry.traits:
+		if trait_types.get(tr, {}).has("shell"):
+			status["shell"] = maxi(int(trait_types[tr].shell), int(et.get("shell_hits", 0)))
+	status["hide"] = float(et.get("hide", 0.0))
+	status["hide_rest"] = float(et.get("hide_rest", 1.0))
 	status["cc"] = float(champ.get("cc", et.get("cc", 1.0)))
 	status["tunnel"] = path.in_tunnel(dist, lane)
 	status["frenzy"] = float(et.get("frenzy", 0.0))

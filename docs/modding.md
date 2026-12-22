@@ -2,7 +2,7 @@
 
 ## Maps
 
-Open the map editor from the Colony panel ("Map editor", before the first wave). Paint tiles, right-click a hex to set what it does, and press Playtest. The check under the tools lists what to fix; the balance report plays the game's bots on your map and shows how far each gets.
+Open the map editor from the map screen ("Map editor"). Paint tiles, right-click a hex to set what it does, and press Playtest. The check under the tools lists what to fix; the balance report plays the game's bots on your map and shows how far each gets.
 
 To share a map, press **Share code**. The code is copied to the clipboard: paste it anywhere. Whoever gets it pastes it into the code box and presses **Use code**. Codes start with `BEE1-` and hold the whole map, so no server is needed. Records for a map are kept by its contents, so a changed map starts its records over.
 
@@ -28,7 +28,7 @@ A data mod is a folder in `user://mods` with a `mod.json`. It changes the game's
 - Maps in a `maps/` folder show up as extra map buttons while the mod is on.
 - `game` is the version the mod was made for. Another version only warns.
 
-Turn mods on in the Colony panel. A mod with problems can't be turned on; its checkbox tooltip says what's wrong, for example an insect in a wave mix that doesn't exist, a value it changes that isn't there, or a honey color without its three specials, a god and a combo with every other color. Games with mods keep their own records and don't count toward goals.
+Turn mods on at the bottom of the map screen. A mod with problems can't be turned on; its checkbox tooltip says what's wrong, for example an insect in a wave mix that doesn't exist, a value it changes that isn't there, or a honey color without its three specials, a god and a combo with every other color. Games with mods keep their own records and don't count toward goals.
 
 New insects need `name`, `health`, `speed`, `cost`, `wax`, `lives`, `color` and `radius`. To put one in the waves, replace `balance.waves.mix` with `set`, or give a map its own `waves.mix`. New behavior (a new trait or honey effect) needs code, which mods can't add yet.
 

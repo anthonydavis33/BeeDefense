@@ -1,11 +1,16 @@
 ## Goals that are kept between games. Pure functions: main.gd keeps the profile on disk.
 ## profile = {"kills": {enemy type: total}, "done": {goal id: true},
-## "tips": {tip id: true once finished with}}
+## "tips": {tip id: true once finished with},
+## "stats": totals over all games for the records page: numbers, or key -> number}
 extends RefCounted
+
+const GameData = preload("res://scripts/core/game_data.gd")
 
 
 static func new_profile() -> Dictionary:
-	return {"kills": {}, "done": {}, "tips": {}}
+	return {"kills": {}, "done": {}, "tips": {}, "stats": {
+		"games": 0, "won": 0, "waves": 0, "champions": 0, "gods": 0, "specials": 0, "planted": 0,
+		"built": {}, "honey": {}, "damage": {}}}
 
 
 ## Every number a goal in goals.json can ask for. `records` are main.gd's best waves, with keys
@@ -36,9 +41,9 @@ static func stats(b, profile: Dictionary, records: Dictionary) -> Dictionary:
 	var twists := {}
 	out["hard_won"] = 0
 	for key in records:
-		if int(records[key]) < b.stage_waves():
-			continue
 		var place: String = str(key).get_slice("+", 0)
+		if int(records[key]) < GameData.stage_of(place.get_slice("_", 0)):
+			continue
 		maps[place.get_slice("_", 0)] = true
 		if "+" in str(key):
 			twists[str(key).get_slice("+", 1)] = true

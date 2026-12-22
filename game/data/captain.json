@@ -1,7 +1,9 @@
 {
   "_note": "The Bumblebee Captain: one unit the player sends around the map. It stings the enemy nearest the queen in its range and levels up from kills near it. A kill gives xp equal to the insect's wave cost.",
   "name": "Bumblebee Captain",
-  "speed": 4.0,
+  "_summon_note": "It joins once you have this many different types of hive, each upgraded this many times. A challenge that allows fewer types needs that many hives instead.",
+  "summon": { "types": 3, "level": 2 },
+  "speed": 1.4,
   "range": 1.8,
   "damage": 15,
   "rate": 1.2,

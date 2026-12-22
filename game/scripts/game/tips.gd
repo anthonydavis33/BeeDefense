@@ -23,7 +23,7 @@ static func is_done(id: String, b) -> bool:
 		"infuse":
 			return not b.infusions_made.is_empty()
 		"captain":
-			return not b.has_captain()  # sending it is noted by main.gd
+			return not b.is_captain_allowed()  # sending it is noted by main.gd
 		"mastery":
 			return b.hives.values().any(func(h): return h.mastery >= 0)
 	return true
@@ -51,7 +51,7 @@ static func is_due(id: String, b) -> bool:
 						return true
 			return false
 		"captain":
-			return b.wave >= 4 and not b.leaked.is_empty()
+			return b.can_summon()
 		"mastery":
 			return b.hives.keys().any(func(i): return b.can_master(i, 0))
 	return false

@@ -1,7 +1,7 @@
 {
   "name": "Example mod",
   "version": "1.0",
-  "game": "0.10",
+  "game": "0.11",
   "desc": "Shows what a data mod can do: wasps are tougher, you start with more wax, and there's a new royal gift.",
   "_note": "Copy this folder to user://mods/<your mod> to use it. set and mult take dotted paths into the game's data, like challenges.json; files named like the game's data files add or replace entries; maps go in maps/.",
   "set": {

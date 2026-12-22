@@ -33,6 +33,9 @@
 ## (weighted by their damage), and pays for map events that plug a burrow or reveal a tree or a
 ## flower, when one costs no more than the cheapest hive level.
 ##
+## "+ready" reads the map's calendar of named waves and builds an answer to each before it comes.
+## "+no_stealth", "+no_ironclad" and "+no_carrier" leave that one out, to check that the threat bites.
+##
 ## Every strategy picks royal gifts in the order of GIFT_ORDER and posts the Captain three
 ## quarters of the way along the path. "+nogift" and "+nocaptain" turn those off.
 ##
@@ -54,11 +57,14 @@ const STRATEGIES: Array[String] = [
 	"split+auto+master1", "split+auto+plant+master1",
 	"plain+colony", "split+colony", "split+auto+colony", "split+auto+plant+colony", "split+auto+ability", "split+auto+plant+mortar+lance+nurse+ability",
 ]
-const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "static", "focus", "nurse", "fan", "waxworks", "martyr", "lookout", "master1", "master2", "ability", "colony", "nogift", "nocaptain"]
+const NON_ESSENCE_FLAGS := ["plant", "bomb", "scout", "mortar", "swarm", "burst", "lance", "static", "focus", "nurse", "fan", "waxworks", "martyr", "lookout", "master1", "master2", "ability", "colony", "nogift", "nocaptain", "ready", "alt", "no_stealth", "no_ironclad", "no_carrier"]
 ## Plain power first; gifts not listed come last.
 const GIFT_ORDER := ["barbs", "wings", "sight", "embers", "venom", "frost", "resin", "alchemy", "nectar", "gold", "feast", "training"]
 ## Plant only where a spot covers at least this much more path than the best free tree.
 const PLANT_MARGIN := 2.0
+## "+ready" builds the first (or with "+alt" the second) of these before a named wave needs it.
+const ANSWERS := {"stealth": ["scout", "lookout"], "ironclad": ["lance", "bomb"], "carrier": ["martyr", "focus"]}
+const READY_AHEAD := 3
 const LOOKAHEAD := 1  ## waves ahead the bot builds for a nest that opens later (3 did worse)
 
 
@@ -73,7 +79,11 @@ static func allowed_hives(b) -> int:
 
 static func next_caste(b, parts: Array) -> String:
 	var n: int = b.hives.size()
-	if parts[0] != "plain" and needs_detection(b):
+	if "ready" in parts:
+		var need := missing_answer(b, parts)
+		if need != "":
+			return ANSWERS[need][1 if "alt" in parts else 0]
+	elif parts[0] != "plain" and needs_detection(b):
 		return "scout"
 	if "scout" in parts and n % 3 == 2:
 		return "scout"
@@ -91,6 +101,15 @@ static func next_caste(b, parts: Array) -> String:
 		if caste in parts and n % 2 == 1:
 			return caste
 	return "sting"
+
+
+## The first need of the named waves ahead that too few hives answer, or "".
+static func missing_answer(b, parts: Array) -> String:
+	for n in range(b.wave + 1, b.wave + 1 + READY_AHEAD):
+		for need in b.WaveBuilder.threat(b.cfg.waves, n).get("needs", []):
+			if ANSWERS.has(need) and not "no_" + need in parts and b.answers(need) < (1 if n < 20 else 2):
+				return need
+	return ""
 
 
 ## Whether the next wave brings stealth and the hives can't reliably reveal it yet.
@@ -124,7 +143,7 @@ static func act(b, strategy: String = "plain") -> void:
 		var caste := next_caste(b, parts)
 		if not b.is_caste_open(caste):  # a challenge rules it out
 			caste = "sting"
-		var free := worst_free_tree(b) if caste == "scout" else best_free_tree(b)
+		var free := worst_free_tree(b) if caste == "scout" and not "ready" in parts else best_free_tree(b)
 		if b.hives.size() < allowed_hives(b) and free >= 0:
 			if not b.build_hive(free, caste):
 				break  # save wax for the hive
@@ -138,6 +157,9 @@ static func act(b, strategy: String = "plain") -> void:
 				cheapest = i
 		var deal := useful_event(b)
 		if not deal.is_empty() and (cheapest < 0 or int(b.pay_cost(deal).get("wax", 0)) <= cost) and b.pay(deal):
+			continue
+		# Every level bought: a player who looks ahead fills the other trees too
+		if cheapest < 0 and "ready" in parts and free >= 0 and b.build_hive(free, caste):
 			continue
 		if cheapest < 0 and "colony" in parts and buy_colony(b):
 			continue

@@ -37,6 +37,7 @@ var lbl_wax: Label
 var essence_labels: Dictionary = {}
 var btn_wave: Button
 var btn_next: Button
+var btn_threat: Button  ## the named waves ahead
 var btn_pause: Button
 var btn_speed: Button
 var btn_menu: Button
@@ -48,6 +49,7 @@ var btn_editor: Button
 var btn_colony: Button
 var btn_start: Button
 
+var wanted: Array = []  ## castes that answer a threat close by which nothing answers yet
 var build_buttons: Dictionary = {}  ## caste -> its tile
 var pick := "sting"  ## the hive type about to be built
 var build_card: PanelContainer
@@ -89,20 +91,9 @@ var lbl_perks: Label
 
 var lbl_act: Label
 
-var shade: ColorRect  ## behind the menu, the setup and gifts
+var shade: ColorRect  ## behind the menu and gifts
 var menu_panel: PanelContainer
 var menu_buttons: Dictionary = {}
-var leaving := false  ## New game was clicked once in the middle of one
-var setup_panel: PanelContainer
-var map_row: HFlowContainer
-var map_buttons: Dictionary = {}
-var mod_row: HFlowContainer
-var mod_map_buttons: Dictionary = {}
-var difficulty_buttons: Dictionary = {}
-var opt_challenge: OptionButton
-var lbl_challenge: Label
-var btn_continue: Button
-var btn_play: Button
 var gift_panel: PanelContainer
 var gift_buttons: Array[Button] = []
 var summary_panel: PanelContainer
@@ -113,6 +104,8 @@ var lbl_tip: Label
 var side_panel: PanelContainer  ## about the next wave, or the insect being inspected
 var lbl_side: Label
 var news_open := false
+var threats_open := false
+var threats: Array = []  ## battle.coming_threats, for the button and its panel
 var news := {}  ## the next wave: {for, counts, text, badge}
 var toast: PanelContainer
 var lbl_toast: Label
@@ -138,7 +131,6 @@ func new_battle() -> void:
 	news_open = false
 	colony_open = false
 	selling = false
-	leaving = false
 	card_page = "comb"
 	summary_panel.visible = false
 
@@ -161,7 +153,7 @@ func free_area() -> Rect2:
 
 ## Whether the menu or the setup is open. The battle waits.
 func is_paused() -> bool:
-	return menu_panel.visible or setup_panel.visible
+	return menu_panel.visible or m.start.visible
 
 
 func mode() -> String:
@@ -181,7 +173,7 @@ func _build() -> void:
 		remove_child(c)
 		c.queue_free()
 	theme = Look.theme(13 if compact else 14)
-	for d in [strips, essence_labels, ability_buttons, build_buttons, brush_buttons, colony_buttons, menu_buttons, map_buttons, mod_map_buttons, difficulty_buttons]:
+	for d in [strips, essence_labels, ability_buttons, build_buttons, brush_buttons, colony_buttons, menu_buttons]:
 		d.clear()
 	bars.clear()
 	top_rows.clear()
@@ -215,13 +207,17 @@ func _build_top() -> void:
 	if not compact:
 		for kind in _essences():
 			essence_labels[kind] = _chip(top_rows[0], kind, "%s essence, dropped by insects" % kind)
-	btn_wave = _button("", func(): news_open = not news_open, "Chip")
+	btn_wave = _button("", func(): news_open = not news_open; threats_open = false, "Chip")
 	btn_wave.draw.connect(_draw_wave_progress)
 	top_rows[1].add_child(btn_wave)
-	btn_next = _button("", func(): news_open = not news_open, "Chip")
+	btn_next = _button("", func(): news_open = not news_open; threats_open = false, "Chip")
 	btn_next.tooltip_text = "The next wave. Click for more"
 	btn_next.draw.connect(_draw_next)
 	top_rows[1].add_child(btn_next)
+	btn_threat = _button("", func(): threats_open = not threats_open; news_open = false, "Chip")
+	btn_threat.tooltip_text = "Threats ahead, and their waves. Red: nothing you own can stop it yet"
+	btn_threat.draw.connect(_draw_threats)
+	top_rows[1].add_child(btn_threat)
 	btn_pause = _icon_button("pause", m._on_pause, "Pause (Space)")
 	btn_speed = _button("1x", m._next_speed)
 	btn_speed.tooltip_text = "Speed (1 2 3)"
@@ -458,6 +454,7 @@ func _build_side() -> void:
 	row.add_child(lbl_side)
 	var close := _close_button(func():
 		news_open = false
+		threats_open = false
 		m.selected_enemy = -1)
 	close.size_flags_vertical = SIZE_SHRINK_BEGIN
 	row.add_child(close)
@@ -505,7 +502,7 @@ func _build_popups() -> void:
 	box.add_child(row)
 	btn_again = _button("New game", m._new_battle, "Go")
 	row.add_child(btn_again)
-	row.add_child(_button("Change map", open_setup))
+	row.add_child(_button("Change map", func(): m.start.open("maps")))
 	_spacer(row)
 	row.add_child(_button("Close", func(): summary_panel.visible = false))
 
@@ -539,112 +536,13 @@ func _build_popups() -> void:
 	menu_panel.add_child(grid)
 	var entries := [["resume", "Resume", close_popups], ["help", "How to play", m._show_help], ["guide", "Field guide", m._show_guide],
 		["sound", "Sound", m._on_sound], ["auto", "Auto waves", m._on_auto], ["tips", "Tips", m._toggle_tips],
-		["size", "Large buttons", m._toggle_compact], ["new", "New game", _on_new_game]]
-	if not OS.has_feature("mobile"):
-		entries.append(["quit", "Quit", m._quit])
+		["size", "Large buttons", m._toggle_compact], ["home", "Main menu", m._to_menu]]
 	for e in entries:
 		var b := _button(e[1], e[2], "Go" if e[0] == "resume" else "")
 		b.custom_minimum_size = Vector2(200, 46)
 		menu_buttons[e[0]] = b
 		grid.add_child(b)
 
-	_build_setup()
-
-
-## Map, difficulty and challenge. They start a new game, so it's only offered between games.
-func _build_setup() -> void:
-	setup_panel = _panel()
-	setup_panel.visible = false
-	var box := _column(setup_panel, 10)
-	box.custom_minimum_size = Vector2(600, 0)
-	var title := _label(18)
-	title.text = "New game"
-	box.add_child(title)
-	map_row = HFlowContainer.new()
-	map_row.add_theme_constant_override("h_separation", 6)
-	map_row.add_theme_constant_override("v_separation", 6)
-	box.add_child(map_row)
-	for id in GameData.MAPS:
-		var b := _button(str(id).capitalize(), m._on_map.bind(id))
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(0, 44)
-		map_buttons[id] = b
-		map_row.add_child(b)
-	var row := _row(6)
-	box.add_child(row)
-	for id in m.data.difficulty:
-		var b := _button(m.data.difficulty[id].name, m._on_difficulty.bind(id))
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(70, 44)
-		b.tooltip_text = "%d lives, %d%% of the normal wave size" % [int(m.data.difficulty[id].lives), roundi(float(m.data.difficulty[id].budget_mult) * 100)]
-		difficulty_buttons[id] = b
-		row.add_child(b)
-	_spacer(row)
-	var twist_lbl := _label(14)
-	twist_lbl.text = "Challenge"
-	row.add_child(twist_lbl)
-	opt_challenge = OptionButton.new()
-	opt_challenge.focus_mode = FOCUS_NONE
-	opt_challenge.custom_minimum_size = Vector2(170, 44)
-	opt_challenge.add_item("None")
-	for id in m.data.challenges:
-		opt_challenge.add_item(m.data.challenges[id].name)
-	opt_challenge.item_selected.connect(m._on_challenge)
-	row.add_child(opt_challenge)
-	lbl_challenge = _label(12, 600)
-	box.add_child(lbl_challenge)
-	mod_row = HFlowContainer.new()
-	box.add_child(mod_row)
-	fill_mods()
-	row = _row(8)
-	box.add_child(row)
-	var make := _button("Map editor", m._show_editor)
-	make.tooltip_text = "Draw your own map, check it and play it"
-	make.custom_minimum_size = Vector2(0, 48)
-	row.add_child(make)
-	_spacer(row)
-	btn_continue = _button("", m._on_continue)
-	btn_continue.tooltip_text = "Starting a wave in a new game replaces this saved one"
-	btn_continue.custom_minimum_size = Vector2(0, 48)
-	row.add_child(btn_continue)
-	btn_play = _button("Play", close_popups, "Go")
-	btn_play.icon = Look.icon("start")
-	btn_play.custom_minimum_size = Vector2(130, 48)
-	btn_play.add_theme_font_size_override("font_size", 18)
-	row.add_child(btn_play)
-
-
-func fill_mods() -> void:
-	for c in mod_row.get_children():
-		c.queue_free()
-	for id in mod_map_buttons:
-		mod_map_buttons[id].queue_free()
-	mod_map_buttons.clear()
-	mod_row.visible = not m.mods_found.is_empty()
-	if m.mods_found.is_empty():
-		return
-	var lbl := _label(14)
-	lbl.text = "Mods:"
-	mod_row.add_child(lbl)
-	for mod in m.mods_found:
-		var box := CheckBox.new()
-		box.text = mod.name + (" " + mod.version if mod.version != "" else "")
-		box.focus_mode = FOCUS_NONE
-		box.button_pressed = mod.id in m.enabled_mods
-		box.disabled = m._mod_blocked(mod.id)
-		var about: Array = [mod.desc] if mod.desc != "" else []
-		about.append_array(m.mod_problems.get(mod.id, []))
-		box.tooltip_text = "\n".join(about)
-		box.toggled.connect(m._on_mod.bind(mod.id))
-		mod_row.add_child(box)
-		if mod.id in m.enabled_mods:
-			for map in mod.maps:
-				var b := _button(str(GameData.load_json(mod.maps[map]).get("name", map)), m._on_map.bind(map))
-				b.toggle_mode = true
-				b.custom_minimum_size = Vector2(0, 44)
-				b.tooltip_text = "A map from %s" % mod.name
-				mod_map_buttons[map] = b
-				map_row.add_child(b)
 
 
 # --- Pieces ----------------------------------------------------------------------
@@ -779,13 +677,15 @@ func _fit(canvas: Control, sheet: Texture2D, src: Rect2, room: Rect2, most: floa
 	canvas.draw_texture_rect_region(sheet, Rect2(room.get_center() - src.size * s * 0.5, src.size * s), src, tint)
 
 
-func _insect(canvas: Control, type: String, room: Rect2) -> void:
+func _insect(canvas: Control, type: String, room: Rect2, tint := Color.WHITE) -> void:
 	var p: Dictionary = m.insects.places.get(type, {})
 	if p.is_empty():
 		canvas.draw_circle(room.get_center(), 7.0, Color(m.battle.enemy_types[type].color))
 		return
 	var b: Array = p.box
-	_fit(canvas, m.insects.sheet, Rect2(p.at[0] + b[0], p.at[1] + b[1], b[2] - b[0], b[3] - b[1]), room, 1.0)
+	if p.has("tint"):
+		tint *= Color(p.tint)
+	_fit(canvas, m.insects.sheet, Rect2(p.at[0] + b[0], p.at[1] + b[1], b[2] - b[0], b[3] - b[1]), room, 1.0, tint)
 
 
 # --- Drawn parts --------------------------------------------------------------------
@@ -827,8 +727,28 @@ func _draw_next() -> void:
 		_text(btn_next, news.badge, Vector2(x + 2 + w * 0.5, h * 0.5), 11, Color.WHITE)
 
 
+## The next named waves: who comes, and on which wave. Red when nothing here answers it.
+func _draw_threats() -> void:
+	var step := 40.0 if compact else 46.0
+	for k in threats.size():
+		var t: Dictionary = threats[k].threat
+		var x := 8.0 + k * step
+		var type: String = t.boss if t.has("boss") else t.groups[0].type
+		var traits: Array = [] if t.has("boss") else t.groups[0].get("traits", [])
+		var bad: bool = not threats[k].missing.is_empty()
+		if bad:
+			btn_threat.draw_style_box(Look.box(Color("#e5484d", 0.55), Color("#e5484d"), 6, 0, 0, 1), Rect2(x - 3, 3, step - 2, btn_threat.size.y - 6))
+		var tint := Color.WHITE
+		if "ironclad" in traits:
+			tint = Color(0.6, 0.7, 0.85)
+		if "stealth" in traits:
+			tint = Color(0.5, 0.95, 0.92, 0.75)
+		_insect(btn_threat, type, Rect2(x, 4, 21, btn_threat.size.y - 8), tint)
+		_text(btn_threat, str(threats[k].wave), Vector2(x + 30, btn_threat.size.y * 0.5), 13 if compact else 14, Look.CREAM)
+
+
 func _next_shown(n: int) -> int:
-	var most := 3 if compact else 5
+	var most := 2 if compact and not threats.is_empty() else 3 if compact or not threats.is_empty() else 5
 	return n if n <= most + 1 and not compact else mini(n, most)
 
 
@@ -851,8 +771,15 @@ func _key_badge(b: Button, key: String) -> void:
 
 
 func _draw_captain(b: Button) -> void:
-	_sprite(b, "captain", Rect2(4, 4, b.size.x - 8, b.size.y - 8), 0.95, Color.WHITE if not b.disabled else Color(0.5, 0.5, 0.5))
-	if m.battle.has_captain():
+	var here: bool = m.battle.has_captain()
+	var ready: bool = here or m.battle.can_summon()
+	_sprite(b, "captain", Rect2(4, 4, b.size.x - 8, b.size.y - 8), 0.95, Color(0, 0, 0, 0.6) if not ready else Color.WHITE if not b.disabled else Color(0.5, 0.5, 0.5))
+	if not here:
+		if ready:
+			b.draw_arc(b.size * 0.5, b.size.x * 0.5 - 2.0, 0, TAU, 32, Look.GOLD, 4.0)
+		else:
+			_text(b, "%d/%d" % m.battle.summon_progress(), b.size * 0.5, 15)
+	else:
 		# How close the Captain is to its next level
 		var need: float = m.battle.captain_xp_needed()
 		var part := 1.0 if need == INF else clampf(m.battle.captain.xp / need, 0.0, 1.0)
@@ -898,6 +825,9 @@ func _draw_caste(b: Button, caste: String) -> void:
 	var can: bool = m.battle.is_caste_open(caste)
 	_sprite(b, caste, Rect2(2, 1, b.size.x - 4, b.size.y - 17), 1.0, Color.WHITE if can else Color(0.3, 0.3, 0.3))
 	_price(b, m.battle.hive_cost(caste), b.size.y - 10, 11 if compact else 13)
+	if can and caste in wanted:  # it answers a threat that's close
+		b.draw_circle(Vector2(b.size.x - 9, 9), 7.0, Color("#e5484d"))
+		_text(b, "!", Vector2(b.size.x - 9, 9), 12, Color.WHITE)
 
 
 func _draw_colony(b: Button, id: String) -> void:
@@ -967,7 +897,11 @@ func affected(tree: int, cell: int, with: String) -> Dictionary:
 	if with != "" and h.pollen[with] < b.cell_cost():
 		return {"cells": [cell], "text": "Needs %d %s pollen" % [b.cell_cost(), str(b.honey_types[with].name).to_lower()], "ok": false, "breaks": false}
 	if special >= 0:
-		return {"cells": h.infusions[special].cells.duplicate(), "text": "This breaks %s" % b.specials[h.infusions[special].special].name, "ok": true, "breaks": true}
+		var left: Array = b.cells_left(tree, cell)
+		var name: String = b.specials[h.infusions[special].special].name
+		if left.size() < int(b.cfg.honeycomb.infuse_min_cluster):
+			return {"cells": h.infusions[special].cells.duplicate(), "text": "This breaks %s" % name, "ok": true, "breaks": true}
+		return {"cells": [cell], "text": "%s shrinks to %d cells" % [name, left.size()], "ok": true, "breaks": false}
 	if with == "":
 		return {"cells": [cell], "text": "Empties this cell", "ok": true, "breaks": false}
 	var after: Array = h.cells.duplicate()
@@ -980,6 +914,9 @@ func affected(tree: int, cell: int, with: String) -> Dictionary:
 		text = "Attack becomes %s" % word
 	elif 0 in joined and honey.tier > h.honey.tier:
 		text = "Stronger %s: %d joined" % [word, joined.size()]
+	elif joined.any(func(c): return b.infusion_at(tree, c) >= 0):
+		var k: int = joined.filter(func(c): return b.infusion_at(tree, c) >= 0)[0]
+		text = "%s spreads here" % b.specials[h.infusions[b.infusion_at(tree, k)].special].name
 	elif joined.size() > 1:
 		text = "Joins %d %s cells" % [joined.size() - 1, str(b.honey_types[with].name).to_lower()]
 	return {"cells": joined, "text": text, "ok": true, "breaks": false}
@@ -1130,32 +1067,12 @@ func _on_sell() -> void:
 	selling = not selling
 
 
-func _on_new_game() -> void:
-	if m.battle.wave > 0 and m.battle.is_active() and not leaving:
-		leaving = true
-		return
-	if m.battle.wave > 0:
-		m._new_battle()
-	open_setup()
-
-
 func open_menu() -> void:
-	leaving = false
-	setup_panel.visible = false
 	menu_panel.visible = true
-
-
-func open_setup() -> void:
-	if m.battle.wave > 0:
-		m._new_battle()
-	menu_panel.visible = false
-	setup_panel.visible = true
 
 
 func close_popups() -> void:
 	menu_panel.visible = false
-	setup_panel.visible = false
-	leaving = false
 
 
 ## Closes the topmost thing that's open. False if there was nothing.
@@ -1164,8 +1081,9 @@ func go_back() -> bool:
 		close_popups()
 	elif summary_panel.visible:
 		summary_panel.visible = false
-	elif news_open:
+	elif news_open or threats_open:
 		news_open = false
+		threats_open = false
 	elif mode() == "colony":
 		colony_open = false
 	else:
@@ -1181,6 +1099,7 @@ func picked() -> void:
 	card_page = "comb"
 	colony_open = false
 	news_open = false
+	threats_open = false
 
 
 # --- Showing the battle -------------------------------------------------------------------
@@ -1198,8 +1117,12 @@ func refresh() -> void:
 	btn_wave.custom_minimum_size = Vector2(76, 36)
 	btn_wave.queue_redraw()
 	_refresh_next()
+	threats = b.coming_threats(2 if compact else 3) if b.is_active() else []
+	btn_threat.visible = not threats.is_empty()
+	btn_threat.custom_minimum_size = Vector2(14 + threats.size() * (40 if compact else 46), 36)
+	btn_threat.queue_redraw()
 	btn_pause.icon = Look.icon("play" if m.paused else "pause")
-	btn_pause.disabled = b.state != "wave"
+	btn_pause.disabled = not m.can_pause()
 	btn_speed.text = "%dx" % m.speed
 
 	var now := mode()
@@ -1242,7 +1165,8 @@ func _refresh_next() -> void:
 
 func _refresh_main() -> void:
 	var b = m.battle
-	btn_captain.visible = b.has_captain()
+	btn_captain.visible = b.is_captain_allowed()
+	btn_captain.tooltip_text = "Send the Captain somewhere (F, or right-click the map)" if b.has_captain() else m.summon_text()
 	btn_captain.disabled = not b.is_active()
 	btn_captain.set_pressed_no_signal(false)
 	btn_captain.queue_redraw()
@@ -1265,12 +1189,13 @@ func _refresh_main() -> void:
 			btn_start.text = "New game"
 		_:
 			btn_start.text = "Next wave" if b.wave > 0 else "Start"
-			if m.auto_next and b.wave > 0:
+			if m.auto_next and b.wave > 0 and not m.paused:
 				btn_start.text = "Next in %d" % ceili(m.AUTO_SECONDS - m.auto_t)
 
 
 func _refresh_build() -> void:
 	var b = m.battle
+	wanted = m.wanted_castes()
 	for caste in build_buttons:
 		build_buttons[caste].set_pressed_no_signal(caste == pick)
 		build_buttons[caste].queue_redraw()
@@ -1421,6 +1346,8 @@ func _refresh_popups() -> void:
 		side = m._describe_enemy(m._inspected())
 	elif i >= 0 and not b.hives.has(i) and not b.is_tree_ready(i):
 		side = "This sapling can hold a hive from wave %d." % b.tree_ready[i]
+	elif threats_open and not threats.is_empty():
+		side = m.describe_threats(threats)
 	elif news_open and news.has("text"):
 		side = "Wave %d: %s" % [news.for, news.text]
 	side_panel.visible = side != ""
@@ -1437,37 +1364,6 @@ func _refresh_popups() -> void:
 		menu_buttons.auto.text = "Auto waves: " + ("on" if m.auto_next else "off")
 		menu_buttons.tips.text = "Tips: " + ("off" if m.profile.tips.has("off") else "on")
 		menu_buttons.size.text = "Large buttons: " + ("on" if compact else "off")
-		menu_buttons["new"].text = "End this game?" if leaving else "New game"
-	if setup_panel.visible:
-		_refresh_setup()
-
-
-func _refresh_setup() -> void:
-	var b = m.battle
-	for id in map_buttons:
-		var best := int(m.records.get(m._record_key(id), 0))
-		map_buttons[id].set_pressed_no_signal(id == m.map_id)
-		map_buttons[id].text = str(id).capitalize() + (" (%d)" % best if best > 0 else "")
-		map_buttons[id].tooltip_text = "Best wave held: %d" % best
-	for id in mod_map_buttons:
-		mod_map_buttons[id].set_pressed_no_signal(id == m.map_id)
-	for id in difficulty_buttons:
-		difficulty_buttons[id].set_pressed_no_signal(id == m.difficulty)
-	var twists: Array = m.data.challenges.keys()
-	if opt_challenge.selected != twists.find(m.challenge) + 1:
-		opt_challenge.select(twists.find(m.challenge) + 1)
-	for k in twists.size():
-		# A star for each challenge won on this map and difficulty
-		var won: bool = int(m.records.get(m._record_key(m.map_id, twists[k]), 0)) >= b.stage_waves()
-		var label: String = m.data.challenges[twists[k]].name + (" ★" if won else "")
-		if opt_challenge.get_item_text(k + 1) != label:
-			opt_challenge.set_item_text(k + 1, label)
-	lbl_challenge.visible = m.challenge != ""
-	if m.challenge != "":
-		lbl_challenge.text = m.data.challenges[m.challenge].desc
-	btn_continue.visible = b.wave == 0 and not m.saved.is_empty()
-	if btn_continue.visible:
-		btn_continue.text = "Continue: %s, wave %d" % [str(m.saved.map).capitalize(), int(m.saved.battle.wave) + 1]
 
 
 ## Puts everything where it belongs in the window.
@@ -1488,7 +1384,7 @@ func place() -> void:
 
 	var now := mode()
 	var bare := not compact or now == "main"
-	if strip_box.get_meta("bare", null) != bare:  # a new style lays everything out again
+	if not strip_box.has_meta("bare") or strip_box.get_meta("bare") != bare:  # a new style lays everything out again
 		strip_box.set_meta("bare", bare)
 		strip_box.add_theme_stylebox_override("panel", StyleBoxEmpty.new() if bare else Look.box(Look.PANEL, Look.WOOD, 10, 6, 5))
 	if compact:
@@ -1519,7 +1415,7 @@ func place() -> void:
 			toast.position.x = room.position.x if card.position.x + card.size.x * 0.5 > s.x * 0.5 else room.end.x - t.x
 	lbl_goal.size = Vector2(s.x * 0.6, 0)
 	lbl_goal.position = Vector2(s.x * 0.2, room.position.y + 70.0)
-	for p in [summary_panel, gift_panel, menu_panel, setup_panel]:
+	for p in [summary_panel, gift_panel, menu_panel]:
 		if p.visible:
 			p.size = Vector2.ZERO
 			var want: Vector2 = p.get_combined_minimum_size()

@@ -9,7 +9,7 @@
     { "id": "upgrade", "text": "You have wax to spare. Click a hive, then Upgrade, or build another." },
     { "id": "cluster", "text": "Fill cells next to the center with the same color to make the hive's attack stronger." },
     { "id": "infuse",  "text": "You can afford an infusion. Click a hive, pick an essence next to the colors, then click a glowing group of cells." },
-    { "id": "captain", "text": "Click the Captain's button (F), then the map, to send your big bee where insects get through." },
+    { "id": "captain", "text": "The Bumblebee Captain is ready to join you. Click its button (F), then the map, to say where it should go." },
     { "id": "mastery", "text": "A hive can pick a mastery. Click it, then the gold star." }
   ]
 }

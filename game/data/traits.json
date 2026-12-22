@@ -5,5 +5,6 @@
   "regrowing":  { "name": "Regrowing", "color": "#f28ca8", "regen": 0.06, "hint": "heals over time; burn and poison stop it, or kill it fast" },
   "burrowing":  { "name": "Burrowing", "color": "#7a5a3a", "burrow_up": 2.5, "burrow_down": 2.0, "hint": "safe while underground; pools and Scouts bring it up" },
   "fireproof":  { "name": "Fireproof", "color": "#d9452b", "resist": "burn", "hint": "can't burn; use another color or plain stings" },
-  "toxinproof": { "name": "Toxin-proof", "color": "#4fb54a", "resist": "poison", "hint": "can't be poisoned; use another color or plain stings" }
+  "toxinproof": { "name": "Toxin-proof", "color": "#4fb54a", "resist": "poison", "hint": "can't be poisoned; use another color or plain stings" },
+  "ironclad":   { "name": "Ironclad", "color": "#c9d3de", "shell": 2, "hint": "nothing hurts it until its shell is broken. Bomb, Mortar and Lance hives break it, and so do Crack and Rot" }
 }

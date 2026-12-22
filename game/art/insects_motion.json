@@ -1,5 +1,5 @@
 {
-  "_note": "How each enemy moves, read by the game (scripts/game/insects.gd) and the mock (tools/art/motion.py). Looks only: the rules keep every enemy on the path's center line at its own dist, and these are drawn around it. Lengths are screen pixels at 64 px a hex. Ground movement runs on distance walked (stride = one cycle), so slowed enemies step slower and frozen ones stop. Flight runs on time, so wings keep beating.",
+  "_note": "like: a stand-in until it has its own sprites: another insect's, at scale and in tint. How each enemy moves, read by the game (scripts/game/insects.gd) and the mock (tools/art/motion.py). Looks only: the rules keep every enemy on the path's center line at its own dist, and these are drawn around it. Lengths are screen pixels at 64 px a hex. Ground movement runs on distance walked (stride = one cycle), so slowed enemies step slower and frozen ones stop. Flight runs on time, so wings keep beating.",
   "kinds": {
     "walk": "legs step once per stride; waddle = side-to-side px, bob = up-and-down px, surge = 0-1, how much each stride is a push and a pause",
     "scurry": "short dashes with a stop between; rest = share of the stride spent still",
@@ -40,6 +40,8 @@
     "gnat": {"kind": "fly", "height": 12, "bob": [4, 0.37], "weave": [5, 0.53]},
     "mosquito": {"kind": "fly", "height": 18, "bob": [3, 0.8], "weave": [9, 2.1]},
     "dragonfly": {"kind": "fly", "height": 24, "bob": [1, 1.1], "dart": 0.85, "dart_stride": 110},
-    "hornet_queen": {"kind": "fly", "height": 34, "bob": [5, 1.6]}
+    "hornet_queen": {"kind": "fly", "height": 34, "bob": [5, 1.6]},
+    "carrier": {"like": "jewel", "scale": 2.0, "tint": "#d0a0ff"},
+    "goliath": {"like": "rhino", "scale": 2.2, "tint": "#ffb08a"}
   }
 }
