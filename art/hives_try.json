@@ -1,0 +1,33 @@
+{
+  "assets": [
+    {
+      "id": "burst_big_94",
+      "endpoint": "inpaint-v3",
+      "out": "art/style/hives/try/burst_big_94.png",
+      "body": {
+        "description": "lush round leafy tree canopy, dark green and teal leaf clumps with bright yellow leaf tufts and small red and orange berries, matching the rest of the tree, cozy top-down pixel art",
+        "inpainting_image": {
+          "image": {
+            "file": "art/style/hives/try/burst_layered.png"
+          },
+          "size": {
+            "width": 64,
+            "height": 64
+          }
+        },
+        "mask_image": {
+          "image": {
+            "file": "art/style/hives/try/burst_mask2.png"
+          },
+          "size": {
+            "width": 64,
+            "height": 64
+          }
+        },
+        "no_background": false,
+        "crop_to_mask": true,
+        "seed": 94
+      }
+    }
+  ]
+}

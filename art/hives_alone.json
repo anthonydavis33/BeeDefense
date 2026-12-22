@@ -1,0 +1,299 @@
+{
+  "_note": "Standalone hives, one per hive type, each with its own bold shape and accent color. tools/art/place_hives.py puts them in the shared tree. Run: python tools/pixellab/pixellab.py manifest art/hives_alone.json [--go]",
+  "assets": [
+    {
+      "id": "sting",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/sting.png",
+      "body": {
+        "description": "a classic golden straw beehive skep with one big sharp stinger poking out of its entrance, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "bomb",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/bomb.png",
+      "body": {
+        "description": "a round dark red beehive shaped like a cartoon bomb with a lit fuse on top and wax balls, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "scout",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/scout.png",
+      "body": {
+        "description": "a tall narrow golden tower beehive with a big brass telescope on top, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "mortar",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/mortar.png",
+      "body": {
+        "description": "a squat golden beehive with a thick dark wooden cannon barrel pointing up at an angle, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "swarm",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/swarm.png",
+      "body": {
+        "description": "a golden beehive skep with a ring of many tiny yellow and black bees flying all around it, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 42
+      }
+    },
+    {
+      "id": "burst",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/burst.png",
+      "body": {
+        "description": "a golden beehive bristling with long white spikes pointing outward in every direction like a starburst, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "lance",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/lance.png",
+      "body": {
+        "description": "a golden beehive skep with a long thick silver lance spear stuck through it sideways, the spear poking far out on both sides, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 42
+      }
+    },
+    {
+      "id": "static",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/static.png",
+      "body": {
+        "description": "a bright blue beehive crackling with yellow lightning bolts, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "focus",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/focus.png",
+      "body": {
+        "description": "a golden beehive with a big red and white bullseye target painted on the front, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "nurse",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/nurse.png",
+      "body": {
+        "description": "a white beehive with a big red cross on the front and a small honey jar, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "fan",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/fan.png",
+      "body": {
+        "description": "a golden beehive skep in the middle with two huge clear insect wings attached to its left and right sides, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 42
+      }
+    },
+    {
+      "id": "martyr",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/martyr.png",
+      "body": {
+        "description": "a dark crimson beehive with one giant black stinger and glowing red drips, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "lookout",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/lookout.png",
+      "body": {
+        "description": "a golden beehive with a tall wooden pole and a big red pennant flag on top, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    },
+    {
+      "id": "waxworks",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/alone/waxworks.png",
+      "body": {
+        "description": "a pale cream beehive with stacked white wax candles and honeycomb blocks around it, single object floating, no ground, no grass, no shadow, plain empty background, bold clear silhouette, cozy top-down pixel art game tower",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 41
+      }
+    }
+  ]
+}

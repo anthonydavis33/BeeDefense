@@ -1,0 +1,371 @@
+{
+  "_note": "Each hive type redrawn as one image (hive and tree together), from art/style/hives/placed/<type>.png as init_image. Run: python tools/pixellab/pixellab.py manifest art/hives_one.json [--go]",
+  "looks": {
+    "sting": "a classic golden straw beehive skep with one big sharp stinger poking out of its entrance",
+    "bomb": "a round dark red beehive shaped like a cartoon bomb with a lit fuse on top and wax balls",
+    "scout": "a tall narrow golden tower beehive with a big brass telescope on top",
+    "mortar": "a squat golden beehive with a thick dark wooden cannon barrel pointing up at an angle",
+    "swarm": "a golden beehive skep with a ring of tiny bees flying around it",
+    "burst": "a golden beehive bristling with long white spikes pointing outward in every direction like a starburst",
+    "lance": "a golden beehive skep pierced by a long silver spear",
+    "static": "a bright blue beehive crackling with yellow lightning bolts",
+    "focus": "a golden beehive with a big red and white bullseye target painted on the front",
+    "nurse": "a white beehive with a big red cross on the front and a small honey jar",
+    "fan": "a golden beehive skep with two huge clear insect wings spread on its sides",
+    "martyr": "a dark crimson beehive with one giant black stinger and glowing red drips",
+    "lookout": "a golden beehive with a tall wooden pole and a big red pennant flag on top",
+    "waxworks": "a pale cream beehive with stacked white wax candles and honeycomb blocks around it"
+  },
+  "assets": [
+    {
+      "id": "sting",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/sting.png",
+      "body": {
+        "description": "one leafy tree seen from above with a classic golden straw beehive skep with one big sharp stinger poking out of its entrance nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/sting.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "bomb",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/bomb.png",
+      "body": {
+        "description": "one leafy tree seen from above with a round dark red beehive shaped like a cartoon bomb with a lit fuse on top and wax balls nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/bomb.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "scout",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/scout.png",
+      "body": {
+        "description": "one leafy tree seen from above with a tall narrow golden tower beehive with a big brass telescope on top nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/scout.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "mortar",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/mortar.png",
+      "body": {
+        "description": "one leafy tree seen from above with a squat golden beehive with a thick dark wooden cannon barrel pointing up at an angle nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/mortar.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "swarm",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/swarm.png",
+      "body": {
+        "description": "one leafy tree seen from above with a golden beehive skep with a ring of tiny bees flying around it nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/swarm.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "burst",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/burst.png",
+      "body": {
+        "description": "one leafy tree seen from above with a golden beehive bristling with long white spikes pointing outward in every direction like a starburst nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/burst.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "lance",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/lance.png",
+      "body": {
+        "description": "one leafy tree seen from above with a golden beehive skep pierced by a long silver spear nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/lance.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "static",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/static.png",
+      "body": {
+        "description": "one leafy tree seen from above with a bright blue beehive crackling with yellow lightning bolts nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/static.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "focus",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/focus.png",
+      "body": {
+        "description": "one leafy tree seen from above with a golden beehive with a big red and white bullseye target painted on the front nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/focus.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "nurse",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/nurse.png",
+      "body": {
+        "description": "one leafy tree seen from above with a white beehive with a big red cross on the front and a small honey jar nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/nurse.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "fan",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/fan.png",
+      "body": {
+        "description": "one leafy tree seen from above with a golden beehive skep with two huge clear insect wings spread on its sides nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/fan.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "martyr",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/martyr.png",
+      "body": {
+        "description": "one leafy tree seen from above with a dark crimson beehive with one giant black stinger and glowing red drips nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/martyr.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "lookout",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/lookout.png",
+      "body": {
+        "description": "one leafy tree seen from above with a golden beehive with a tall wooden pole and a big red pennant flag on top nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/lookout.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    },
+    {
+      "id": "waxworks",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/one/waxworks.png",
+      "body": {
+        "description": "one leafy tree seen from above with a pale cream beehive with stacked white wax candles and honeycomb blocks around it nestled deep in the middle of its canopy, leaves and branches growing over the edges of the hive, the hive and tree drawn together as one, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/placed/waxworks.png"
+        },
+        "init_image_strength": 250,
+        "seed": 51
+      }
+    }
+  ]
+}

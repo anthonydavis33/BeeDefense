@@ -1,0 +1,604 @@
+{
+ "tileset_id": "df4f901d-8187-4e7b-ae70-2e590460a42c",
+ "metadata": {
+  "edge_types": [
+   "lower",
+   "upper"
+  ],
+  "terrain_prompts": {
+   "lower": "lush green meadow grass with short tufts, featuring gentle surface texture and soft highlights and shadows",
+   "upper": "slightly darker lush grass with clover leaves and a few tiny white and yellow flowers, showing moderate surface variation and soft lighting depth"
+  },
+  "terrain_ids": {
+   "lower": "5e9fc224-88a6-4516-a4a5-5cc8fde54dde",
+   "upper": "a1ddce7b-dcc8-4077-99b4-6aee4f05a30f"
+  },
+  "transition_size": 0.0,
+  "view": "high top-down",
+  "generation_parameters": {
+   "tile_strength": 1.0,
+   "tileset_adherence": 100.0,
+   "text_guidance_scale": 8.0,
+   "tileset_adherence_freedom": 500
+  },
+  "created_at": "2026-12-22T01:36:04.401621+00:00"
+ },
+ "tiles": [
+  {
+   "file": 1,
+   "id": "13",
+   "corners": {
+    "NW": "upper",
+    "NE": "upper",
+    "SW": "lower",
+    "SE": "upper"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     1,
+     1,
+     255
+    ],
+    "row_2": [
+     255,
+     0,
+     1,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 2,
+   "id": "10",
+   "corners": {
+    "NW": "upper",
+    "NE": "lower",
+    "SW": "upper",
+    "SE": "lower"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     1,
+     0,
+     255
+    ],
+    "row_2": [
+     255,
+     1,
+     0,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 3,
+   "id": "4",
+   "corners": {
+    "NW": "lower",
+    "NE": "upper",
+    "SW": "lower",
+    "SE": "lower"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     0,
+     1,
+     255
+    ],
+    "row_2": [
+     255,
+     0,
+     0,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 4,
+   "id": "12",
+   "corners": {
+    "NW": "upper",
+    "NE": "upper",
+    "SW": "lower",
+    "SE": "lower"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     1,
+     1,
+     255
+    ],
+    "row_2": [
+     255,
+     0,
+     0,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 5,
+   "id": "6",
+   "corners": {
+    "NW": "lower",
+    "NE": "upper",
+    "SW": "upper",
+    "SE": "lower"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     0,
+     1,
+     255
+    ],
+    "row_2": [
+     255,
+     1,
+     0,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 6,
+   "id": "8",
+   "corners": {
+    "NW": "upper",
+    "NE": "lower",
+    "SW": "lower",
+    "SE": "lower"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     1,
+     0,
+     255
+    ],
+    "row_2": [
+     255,
+     0,
+     0,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 7,
+   "id": "5e9fc224-88a6-4516-a4a5-5cc8fde54dde",
+   "corners": {
+    "NW": "lower",
+    "NE": "lower",
+    "SW": "lower",
+    "SE": "lower"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     0,
+     0,
+     255
+    ],
+    "row_2": [
+     255,
+     0,
+     0,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 8,
+   "id": "1",
+   "corners": {
+    "NW": "lower",
+    "NE": "lower",
+    "SW": "lower",
+    "SE": "upper"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     0,
+     0,
+     255
+    ],
+    "row_2": [
+     255,
+     0,
+     1,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 9,
+   "id": "11",
+   "corners": {
+    "NW": "upper",
+    "NE": "lower",
+    "SW": "upper",
+    "SE": "upper"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     1,
+     0,
+     255
+    ],
+    "row_2": [
+     255,
+     1,
+     1,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 10,
+   "id": "3",
+   "corners": {
+    "NW": "lower",
+    "NE": "lower",
+    "SW": "upper",
+    "SE": "upper"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     0,
+     0,
+     255
+    ],
+    "row_2": [
+     255,
+     1,
+     1,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 11,
+   "id": "2",
+   "corners": {
+    "NW": "lower",
+    "NE": "lower",
+    "SW": "upper",
+    "SE": "lower"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     0,
+     0,
+     255
+    ],
+    "row_2": [
+     255,
+     1,
+     0,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 12,
+   "id": "5",
+   "corners": {
+    "NW": "lower",
+    "NE": "upper",
+    "SW": "lower",
+    "SE": "upper"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     0,
+     1,
+     255
+    ],
+    "row_2": [
+     255,
+     0,
+     1,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 13,
+   "id": "a1ddce7b-dcc8-4077-99b4-6aee4f05a30f",
+   "corners": {
+    "NW": "upper",
+    "NE": "upper",
+    "SW": "upper",
+    "SE": "upper"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     1,
+     1,
+     255
+    ],
+    "row_2": [
+     255,
+     1,
+     1,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 14,
+   "id": "14",
+   "corners": {
+    "NW": "upper",
+    "NE": "upper",
+    "SW": "upper",
+    "SE": "lower"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     1,
+     1,
+     255
+    ],
+    "row_2": [
+     255,
+     1,
+     0,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 15,
+   "id": "9",
+   "corners": {
+    "NW": "upper",
+    "NE": "lower",
+    "SW": "lower",
+    "SE": "upper"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     1,
+     0,
+     255
+    ],
+    "row_2": [
+     255,
+     0,
+     1,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "file": 16,
+   "id": "7",
+   "corners": {
+    "NW": "lower",
+    "NE": "upper",
+    "SW": "upper",
+    "SE": "upper"
+   },
+   "pattern_4x4": {
+    "row_0": [
+     255,
+     255,
+     255,
+     255
+    ],
+    "row_1": [
+     255,
+     0,
+     1,
+     255
+    ],
+    "row_2": [
+     255,
+     1,
+     1,
+     255
+    ],
+    "row_3": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,1105 @@
+{
+  "_note": "Every insect: a still sprite (facing up) and its move animation from it. Wasp and beetle were made earlier (art/style/test, art/style/test2) and copied in. Run stills first, then the _move entries. python tools/pixellab/pixellab.py manifest art/insects.json [--go] [--only id] Hedgehog and badger are side views: the game mirrors them left or right instead of turning them. bullfrog.png is bullfrog_crouch.png moved down 8 px on a 64x96 canvas, so the legs have room to stretch in bullfrog_leap.png. rhino.png is rhino_green.png with its green shell recolored chestnut.",
+  "assets": [
+    {
+      "id": "moth",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/moth.png",
+      "body": {
+        "description": "fuzzy lavender purple moth with broad soft wings spread wide and feathery antennae, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "moth_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/moth_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/moth.png"
+        },
+        "action": "flying forward toward the top of the image, wings beating fast, body steady, seen from above",
+        "frame_count": 4,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "cicada",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/cicada.png",
+      "body": {
+        "description": "chunky cicada with big clear veined wings folded over a green and brown body, wide head with big eyes, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "cicada_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/cicada_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/cicada.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "nymph",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/nymph.png",
+      "body": {
+        "description": "small hunched pale brown cicada nymph without wings, six short legs, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 4,
+        "direction": "north",
+        "init_image": {
+          "file": "art/style/insects/init/nymph.png"
+        },
+        "init_image_strength": 130
+      }
+    },
+    {
+      "id": "nymph_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/nymph_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/nymph.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "mantis",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/mantis.png",
+      "body": {
+        "description": "green praying mantis with folded spiked forearms and a long body carrying a swollen pale egg sac on its back, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 5,
+        "direction": "north",
+        "init_image": {
+          "file": "art/style/insects/init/mantis.png"
+        },
+        "init_image_strength": 170
+      }
+    },
+    {
+      "id": "mantis_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/mantis_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/mantis.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "herder",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/herder.png",
+      "body": {
+        "description": "large ant with a big round abdomen glowing soft green, six legs, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 3,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "herder_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/herder_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/herder.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "hopper",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/hopper.png",
+      "body": {
+        "description": "bright green grasshopper with long folded hind legs and short antennae, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "hopper_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/hopper_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/hopper.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "shellback",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/shellback.png",
+      "body": {
+        "description": "round beetle with a big domed armored orange shell plate with a faint glowing blue rim, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 3,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "shellback_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/shellback_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/shellback.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "raider",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/raider.png",
+      "body": {
+        "description": "big mean orange and black hornet with clear wings spread and strong jaws, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "raider_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/raider_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/raider.png"
+        },
+        "action": "flying forward toward the top of the image, wings beating fast, body steady, seen from above",
+        "frame_count": 4,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "cricket",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/cricket.png",
+      "body": {
+        "description": "furry brown mole cricket with big shovel shaped front legs, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 3,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "cricket_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/cricket_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/cricket.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "dragonfly",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/dragonfly.png",
+      "body": {
+        "description": "teal dragonfly with four long clear wings spread out flat and a long thin body, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "dragonfly_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/dragonfly_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/dragonfly.png"
+        },
+        "action": "flying forward toward the top of the image, wings beating fast, body steady, seen from above",
+        "frame_count": 4,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "gnat",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/gnat.png",
+      "body": {
+        "description": "tiny grey gnat with clear wings, very small, drawn in the middle third of the image, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "gnat_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/gnat_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/gnat.png"
+        },
+        "action": "flying forward toward the top of the image, wings beating fast, body steady, seen from above",
+        "frame_count": 4,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "rhino_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/rhino_green.png",
+      "body": {
+        "description": "big glossy dark chestnut brown rhinoceros beetle, one long thick horn pointing forward from its head, six sturdy legs spread to the sides, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 45,
+        "direction": "north",
+        "init_image": {
+          "file": "art/style/insects/init/rhino2.png"
+        },
+        "init_image_strength": 210
+      }
+    },
+    {
+      "id": "rhino_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/rhino_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/rhino.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "bombardier",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/bombardier.png",
+      "body": {
+        "description": "beetle with an orange head and legs and a dark blue black shell, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 3,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "bombardier_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/bombardier_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/bombardier.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "mosquito",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/mosquito.png",
+      "body": {
+        "description": "thin mosquito with long spindly legs, a long needle mouth, two clear wings and a red belly, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 5,
+        "direction": "north",
+        "init_image": {
+          "file": "art/style/insects/init/mosquito.png"
+        },
+        "init_image_strength": 145
+      }
+    },
+    {
+      "id": "mosquito_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/mosquito_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/mosquito.png"
+        },
+        "action": "flying forward toward the top of the image, wings beating fast, body steady, seen from above",
+        "frame_count": 4,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "flatworm",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/flatworm.png",
+      "body": {
+        "description": "long straight flat wide flatworm with wavy edges and dark and cream stripes, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 3,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "flatworm_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/flatworm_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/flatworm.png"
+        },
+        "action": "sliding forward toward the top of the image, body gently stretching and squeezing, seen from above",
+        "frame_count": 6,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "halfworm",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/halfworm.png",
+      "body": {
+        "description": "short straight flat flatworm with wavy edges and dark and cream stripes, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 4,
+        "direction": "north",
+        "init_image": {
+          "file": "art/style/insects/init/halfworm.png"
+        },
+        "init_image_strength": 200
+      }
+    },
+    {
+      "id": "halfworm_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/halfworm_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/halfworm.png"
+        },
+        "action": "sliding forward toward the top of the image, body gently stretching and squeezing, seen from above",
+        "frame_count": 6,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "wormbit",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/wormbit.png",
+      "body": {
+        "description": "tiny piece of flat striped flatworm, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 4,
+        "direction": "north",
+        "init_image": {
+          "file": "art/style/insects/init/wormbit.png"
+        },
+        "init_image_strength": 200
+      }
+    },
+    {
+      "id": "wormbit_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/wormbit_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/wormbit.png"
+        },
+        "action": "sliding forward toward the top of the image, body gently stretching and squeezing, seen from above",
+        "frame_count": 6,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "spider",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/spider.png",
+      "body": {
+        "description": "round brown spider with eight hairy legs spread around it, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "spider_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/spider_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/spider.png"
+        },
+        "action": "crawling forward toward the top of the image, eight legs stepping, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "jewel",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/jewel.png",
+      "body": {
+        "description": "jewel beetle with a shimmering metallic green and blue shell, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "jewel_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/jewel_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/jewel.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "bullant",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/bullant.png",
+      "body": {
+        "description": "big red and black bull ant with large jaws, six legs, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 5,
+        "direction": "north",
+        "init_image": {
+          "file": "art/style/insects/init/bullant.png"
+        },
+        "init_image_strength": 170
+      }
+    },
+    {
+      "id": "bullant_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/bullant_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/bullant.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "hedgehog",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/hedgehog.png",
+      "body": {
+        "description": "round hedgehog seen from above: a big brown oval of spines with a small pink pointed snout at the top and four tiny pink feet peeking out at the sides, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 5,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "badger",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/badger.png",
+      "body": {
+        "description": "black honey badger seen from above: a broad silver white stripe covering its whole back from its head to its short tail, four black legs with claws at the sides, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 5,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "badger_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/badger_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/badger.png"
+        },
+        "action": "walking forward toward the left of the image, four legs stepping, body bobbing gently, seen from the side",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "hornet_queen",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/hornet_queen.png",
+      "body": {
+        "description": "huge royal hornet queen, orange and black with a small golden crown, large clear wings spread, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "hornet_queen_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/hornet_queen_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/hornet_queen.png"
+        },
+        "action": "flying forward toward the top of the image, wings beating fast, body steady, seen from above",
+        "frame_count": 4,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "ant",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/ant.png",
+      "body": {
+        "description": "small red ant with three round body parts, two antennae and six thin legs spread to the sides, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 11,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "ant_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/ant_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/ant.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "mantling",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/mantling.png",
+      "body": {
+        "description": "the back of a small pale green baby praying mantis, thin straight body, two folded forearms in front, four thin legs to the sides, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 11,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "mantling_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/mantling_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/mantling.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "centipede",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/centipede.png",
+      "body": {
+        "description": "long straight red orange centipede with many long yellow legs sticking out to both sides along its whole body, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 12,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "centipede_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/centipede_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/centipede.png"
+        },
+        "action": "crawling forward, its many legs rippling in a wave from tail to head, body staying straight, seen from directly above, head pointing to the top of the image",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "slug",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/slug.png",
+      "body": {
+        "description": "the back of a fat shiny wet olive green slug, smooth body tapering to a pointed tail at the bottom, two eye stalks at the top, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 23,
+        "direction": "north",
+        "init_image": {
+          "file": "art/style/insects/init/slug.png"
+        },
+        "init_image_strength": 170
+      }
+    },
+    {
+      "id": "slug_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/slug_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/slug.png"
+        },
+        "action": "slug gliding toward the top of the image, small ripples running along its body, eye stalks swaying a little, seen from directly above",
+        "frame_count": 6,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "bullfrog_crouch",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/bullfrog_crouch.png",
+      "body": {
+        "description": "the back of a big fat green bullfrog, bird's eye view of its broad spotted back, two bulging eyes at the top edge of the head, front feet at the sides, big folded hind legs at the bottom, no face, no belly, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 12,
+        "direction": "north"
+      }
+    },
+    {
+      "id": "bullfrog_leap",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/insects/bullfrog_leap.png",
+      "body": {
+        "description": "the back of a big fat green bullfrog stretched out in the middle of a leap, broad back with a pale patch, front feet reaching forward, long muscular hind legs stretched out straight behind it with webbed feet, seen from directly above, head pointing to the top of the image, symmetrical, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 96
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 32,
+        "direction": "north",
+        "init_image": {
+          "file": "art/style/insects/init/frog_leap.png"
+        },
+        "init_image_strength": 200
+      }
+    },
+    {
+      "id": "bullfrog_up",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/bullfrog_up.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/bullfrog.png"
+        },
+        "action": "frog pushes off and leaps toward the top of the image, hind legs unfolding until they are stretched out straight behind it, seen from directly above",
+        "frame_count": 6,
+        "no_background": true,
+        "seed": 2,
+        "last_frame": {
+          "file": "art/style/insects/bullfrog_leap.png"
+        }
+      }
+    },
+    {
+      "id": "bullfrog_down",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/bullfrog_down.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/bullfrog_leap.png"
+        },
+        "action": "frog lands from a leap, hind legs folding back in beside its body until it is crouching, seen from directly above",
+        "frame_count": 6,
+        "no_background": true,
+        "seed": 1,
+        "last_frame": {
+          "file": "art/style/insects/bullfrog.png"
+        }
+      }
+    },
+    {
+      "id": "hopper_jump",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/hopper_jump.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/hopper.png"
+        },
+        "action": "a grasshopper leap toward the top of the image: hind legs fold up tight, then kick out straight behind it, wings flick open in the air, then it lands with legs folded, seen from directly above, head pointing to the top of the image",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "hedgehog_move",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/insects/hedgehog_move.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/insects/hedgehog.png"
+        },
+        "action": "trundling walk toward the left of the image, short legs taking clear big steps one after another, body rocking, seen from the side",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 3
+      }
+    }
+  ]
+}

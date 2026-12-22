@@ -141,6 +141,7 @@ func _process(_delta: float) -> bool:
 			while b.hives[tree].level < b.max_level():
 				b.upgrade(tree)
 			b.wax = 1000
+			main.ui_dirty = true  # the panels follow the wax ten times a second
 		19:
 			_click_control(main.brush_buttons["green"])
 			_click(_cell(18))
@@ -166,6 +167,7 @@ func _process(_delta: float) -> bool:
 			_check("and goes away in a new game", not main.summary_panel.visible)
 			_check("R restarts", b != main.battle or main.battle.wave == 0)
 			b.wax = 1000
+			main.ui_dirty = true
 		25:
 			_check("the colony panel shows with no hive selected", main.colony_panel.visible and not main.honey_panel.visible)
 			_click_control(main.colony_buttons["brood"])

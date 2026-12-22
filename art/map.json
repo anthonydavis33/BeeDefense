@@ -1,0 +1,308 @@
+{
+ "_note": "Map sprites the game still draws with code. python tools/pixellab/pixellab.py manifest art/map.json [--go]",
+ "assets": [
+  {
+   "id": "captain",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/captain.png",
+   "body": {
+    "description": "big fat fluffy bumblebee captain with a tiny red cape and golden crown, thick yellow and black stripes, wings spread wide, seen from directly above, head pointing to the top of the image, symmetrical, game sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 48,
+     "height": 48
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1,
+    "direction": "north"
+   }
+  },
+  {
+   "id": "captain_fly",
+   "endpoint": "animate-with-text-v3",
+   "out": "art/style/map/captain_fly.png",
+   "body": {
+    "first_frame": {
+     "file": "art/style/map/captain.png"
+    },
+    "action": "flying forward toward the top of the image, wings beating fast, body steady, seen from above",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 1
+   }
+  },
+  {
+   "id": "guard_bee",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/guard_bee.png",
+   "body": {
+    "description": "small sturdy guard honeybee with a tiny bronze helmet, yellow and black stripes, wings spread, seen from directly above, head pointing to the top of the image, symmetrical, game sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1,
+    "direction": "north"
+   }
+  },
+  {
+   "id": "queen_hive",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/queen_hive.png",
+   "body": {
+    "description": "grand royal golden beehive skep with a little crown on top, honey dripping, small round entrance, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 48,
+     "height": 48
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "bramble",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/bramble.png",
+   "body": {
+    "description": "dense thorny bramble bush with tangled dark vines and a few red berries, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "log",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/log.png",
+   "body": {
+    "description": "fallen mossy tree log lying on its side with pale cut end rings, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "switch",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/switch.png",
+   "body": {
+    "description": "small wooden lever switch on a stone base, lever leaning to the left, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "burrow",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/burrow.png",
+   "body": {
+    "description": "round dark insect burrow hole in the ground with a low rim of loose dug earth, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "gate",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/gate.png",
+   "body": {
+    "description": "closed low wooden fence gate with two posts and crossbars, front view, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "caltrops",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/caltrops.png",
+   "body": {
+    "description": "small scatter of sharp golden wax thorns lying flat on the ground, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "switch_2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/switch_2.png",
+   "body": {
+    "description": "old mechanical floor lever: a round grey stone base with a slot and a long thin golden metal handle with a round red knob, tilted far to the left, single object centered, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "switch_3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/switch_3.png",
+   "body": {
+    "description": "old mechanical floor lever: a round grey stone base with a slot and a long thin golden metal handle with a round red knob, tilted far to the left, single object centered, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "caltrops_2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/caltrops_2.png",
+   "body": {
+    "description": "three small spiky golden metal caltrops, star-shaped jacks with sharp points, lying apart from each other, single object centered, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "caltrops_3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/map/caltrops_3.png",
+   "body": {
+    "description": "three small spiky golden metal caltrops, star-shaped jacks with sharp points, lying apart from each other, single object centered, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "captain_flap",
+   "endpoint": "animate-with-text-v3",
+   "out": "art/style/map/captain_flap.png",
+   "body": {
+    "first_frame": {
+     "file": "art/style/map/captain.png"
+    },
+    "action": "wings flapping fast in big strokes, wings sweeping forward then folding back along the body, body still, seen from above",
+    "frame_count": 4,
+    "no_background": true,
+    "seed": 2
+   }
+  }
+ ]
+}

@@ -1716,6 +1716,10 @@ func _stun_hive(i: int, how: Dictionary, from: Vector2) -> void:
 
 ## What some creatures do besides walking: raid hives, heal others, slime, charge, leap, drop passengers.
 func _behave(dt: float) -> void:
+	# Worked out once for everyone who needs them: who could use healing, and where the worker bees are.
+	# Nobody gets hurt in here, and a robbed worker is struck off, so both stay right.
+	var hurt = null
+	var workers = null
 	for e in enemies.duplicate():
 		if e.champion != "" and champion_types[e.champion].has("haste") and e.hp > 0.0 and e.hush_t <= 0.0 and not Effects.is_held(e):
 			var rally: Dictionary = champion_types[e.champion].haste
@@ -1729,8 +1733,12 @@ func _behave(dt: float) -> void:
 		var et: Dictionary = enemy_types[e.type]
 		if et.has("heals"):
 			var left := int(et.heals.max_hit)
-			for other in enemies:
-				if left > 0 and not is_same(other, e) and other.hp > 0.0 and other.hp < other.max_hp \
+			if hurt == null:
+				hurt = enemies.filter(func(x): return x.hp > 0.0 and x.hp < x.max_hp)
+			for other in hurt:
+				if left <= 0:
+					break
+				if other.hp < other.max_hp and not is_same(other, e) \
 						and other.pos.distance_to(e.pos) <= float(et.heals.radius):
 					other["hp"] = minf(other.max_hp, other.hp + float(et.heals.per_second) * dt)
 					left -= 1
@@ -1739,15 +1747,18 @@ func _behave(dt: float) -> void:
 			if e.unhurt_t < float(et.rallies.seconds):
 				var left := int(et.rallies.max_hit)
 				for other in enemies:
-					if left > 0 and not is_same(other, e) and other.type != e.type and other.pos.distance_to(e.pos) <= float(et.rallies.radius):
+					if left <= 0:
+						break
+					if other.type != e.type and other.pos.distance_to(e.pos) <= float(et.rallies.radius):
 						Effects.hasten(other, float(et.rallies.haste), dt * 2.0)
 						left -= 1
 			continue
 		if et.has("slimes"):
 			if e.burn_t <= 0.0:
+				var reach := float(et.slimes.length)
 				for other in enemies:
-					var od: float = path.dist_on(other.dist, other.lane, e.lane)
-					if not is_nan(od) and od < e.dist and e.dist - od <= float(et.slimes.length) and other.type != e.type \
+					var od: float = other.dist if other.lane == e.lane else path.dist_on(other.dist, other.lane, e.lane)
+					if not is_nan(od) and od < e.dist and e.dist - od <= reach and other.type != e.type \
 							and Effects.reaches(other, false):
 						Effects.hasten(other, float(et.slimes.haste), dt * 2.0)
 			continue
@@ -1755,7 +1766,9 @@ func _behave(dt: float) -> void:
 		if e.act_cd > 0.0:
 			continue
 		if et.has("drains"):
-			if _drain_worker(e, et.drains):
+			if workers == null:
+				workers = _workers_out()
+			if _drain_worker(e, et.drains, workers):
 				e["act_cd"] = float(et.drains.every)
 		elif et.has("webs"):
 			var prey := _nearest_unguarded_hive(e.pos, float(et.webs.range))
@@ -1782,7 +1795,7 @@ func _behave(dt: float) -> void:
 				var from: Vector2 = e.pos
 				_place(e, e.dist + float(et.leaps.distance))
 				e["act_cd"] = float(et.leaps.every)
-				events.append({"kind": "leap", "from": from, "to": e.pos})
+				events.append({"kind": "leap", "from": from, "to": e.pos, "id": e.id, "distance": float(et.leaps.distance)})
 		elif et.has("drops") and e.drops_left > 0:
 			e["drops_left"] -= 1
 			e["act_cd"] = float(et.drops.every)
@@ -1801,16 +1814,26 @@ func _nearest_unguarded_hive(p: Vector2, r: float) -> int:
 
 ## A Mosquito drains the first worker bee in reach: the worker starts its trip over, so its
 ## pollen is lost, and the Mosquito heals.
-func _drain_worker(e: Dictionary, how: Dictionary) -> bool:
+func _drain_worker(e: Dictionary, how: Dictionary, workers: Array) -> bool:
+	var reach := float(how.range)
+	for w in workers:
+		if w[1].distance_to(e.pos) <= reach:
+			w[0]["t"] = 0.0
+			e["hp"] = minf(e.max_hp, e.hp + float(how.heal))
+			events.append({"kind": "drain", "from": w[1], "to": e.pos})
+			workers.erase(w)
+			return true
+	return false
+
+
+## Every worker bee away from its hive: [its link, where it is].
+func _workers_out() -> Array:
+	var out: Array = []
 	for i in hives:
 		for k in hives[i].links.size():
-			var at := worker_position(i, k)
-			if hives[i].links[k].t > 0.0 and at.distance_to(e.pos) <= float(how.range):
-				hives[i].links[k]["t"] = 0.0
-				e["hp"] = minf(e.max_hp, e.hp + float(how.heal))
-				events.append({"kind": "drain", "from": at, "to": e.pos})
-				return true
-	return false
+			if hives[i].links[k].t > 0.0:
+				out.append([hives[i].links[k], worker_position(i, k)])
+	return out
 
 
 ## Caltrops hit each ground enemy that walks over them once, until the charges run out.
@@ -1837,7 +1860,7 @@ func _fire_mortar(i: int) -> void:
 		return
 	var watch := float(c.blast_radius) + 2.0
 	for e in enemies:
-		if Effects.reaches(e, bool(c.air)) and not Effects.is_hidden(e) and e.pos.distance_to(h.aim) <= watch:
+		if e.pos.distance_to(h.aim) <= watch and Effects.reaches(e, bool(c.air)) and not Effects.is_hidden(e):
 			shells.append({"hive": i, "pos": h.aim, "t": float(c.flight_seconds)})
 			h["cooldown"] += 1.0 / hive_rate(i)
 			events.append({"kind": "sting", "from": trees[i], "to": h.aim, "color": h.honey.center,
@@ -2256,7 +2279,8 @@ func _pick_target(origin: Vector2, mode: String, r: float, air: bool = true, see
 	var best_score := -INF
 	for e in enemies:
 		var d: float = origin.distance_to(e.pos)
-		if d > r or e.tunnel or (Effects.is_airborne(e) and not air) or (Effects.is_hidden(e) and not sees_stealth):
+		if d > r or e.tunnel or (e.flying and not air and Effects.is_airborne(e)) \
+				or ((e.stealth or e.burrows) and not sees_stealth and Effects.is_hidden(e)):
 			continue
 		var score: float
 		match mode:

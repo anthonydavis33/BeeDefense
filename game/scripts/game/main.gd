@@ -12,6 +12,9 @@ const GuideScreen = preload("res://scripts/game/guide_screen.gd")
 const MapEditor = preload("res://scripts/game/map_editor.gd")
 const Mods = preload("res://scripts/core/mods.gd")
 const Share = preload("res://scripts/core/share.gd")
+const World = preload("res://scripts/game/world.gd")
+const ComboArt = preload("res://scripts/game/combo_art.gd")
+const Insects = preload("res://scripts/game/insects.gd")
 const Tips = preload("res://scripts/game/tips.gd")
 const Goals = preload("res://scripts/core/goals.gd")
 const Sound = preload("res://scripts/game/sound.gd")
@@ -21,13 +24,7 @@ const FIXED_DT := 0.05
 const ORIGIN := Vector2(40, 100)
 const SPEEDS: Array[int] = [1, 2, 3]
 
-const COL_GRASS := Color("#5b8f45")
-const COL_WATER := Color("#4a86b8")
-const COL_PATH := Color("#c9a86a")
 const COL_PATH_EDGE := Color("#9c7f4b")
-const COL_TREE := Color("#2f5a2a")
-const COL_YOUNG_TREE := Color("#3f7a35")
-const COL_SAPLING := Color("#8fcf6a")
 const COL_WAX_BALL := Color("#e8b04a")
 const COL_TRUNK := Color("#6b4a2b")
 const COL_HIVE := Color("#f2b632")
@@ -35,13 +32,6 @@ const COL_HIVE_EDGE := Color("#8a5a12")
 const COL_RANGE := Color(1, 1, 0.6, 0.12)
 const COL_RANGE_EDGE := Color(1, 1, 0.6, 0.6)
 const COL_STING := Color(1, 0.95, 0.4)
-const STATUS_COLORS := {
-	"burn": Color("#d9452b"), "slow": Color("#8a4fd1"), "poison": Color("#4fb54a"),
-	"rot": Color("#8a8f2a"), "hex": Color("#e85fd8"), "root": Color("#ffffff"),
-	"reveal": Color("#7fe3e0"), "freeze": Color("#d5f3ff"), "chill": Color("#58c4f0"),
-	"crack": Color("#ff9d7a"), "turn": Color("#bdbdbd"),
-	"haste": Color("#ffb03a"), "coat": Color("#f0a030"), "hush": Color("#c9a2ff"), "bounty": Color("#d7e34a"),
-}
 const COL_GOD := Color("#ffe066")
 
 var data: Dictionary
@@ -170,7 +160,19 @@ var wave_combos := {}  ## combo triggers this wave, for the log
 var wave_leaks := {}  ## enemy type -> leaks this wave, for the log
 var end_logged := false
 var hex_cache: Dictionary = {}  ## hex tile shapes in pixels for the current map
-var map_layer: Node2D  ## draws hex tiles behind the rest of the map
+var insects := Insects.new()  ## draws the enemies
+var world := World.new()  ## draws the ground, trees and flowers
+var ground_layer: Node2D  ## the ground's shader
+var map_layer: Node2D  ## obstacles, gates, switches and burrows
+var layers: Dictionary = {}  ## the rest of the map, bottom to top: ground, effects, trees, live
+var layer_keys: Dictionary = {}  ## what the ground and trees layers showed when last drawn
+var ink: CanvasItem  ## the layer being drawn
+var area_cache: Dictionary = {}  ## circles cut off at the map's edge
+var captain_at := Vector2.ZERO  ## where the Captain is drawn, in pixels
+var captain_way := Vector2.UP
+var ui_clock := 0.0  ## time to the next refresh of the panels
+var ui_state: Array = []  ## what refreshes them at once when it changes
+var ui_dirty := true
 
 
 func _ready() -> void:
@@ -178,6 +180,7 @@ func _ready() -> void:
 		_load_mods()
 	data = _load_data()
 	unit = float(data.map.unit_px)
+	_build_layers()
 	_build_ui()
 	if not tool_run:
 		_load_records()
@@ -200,6 +203,10 @@ func _new_battle(from: Dictionary = {}) -> void:
 	battle = Battle.new(fresh)
 	if not from.is_empty():
 		battle.load_state(from)
+	insects.reset(battle, ORIGIN, unit)
+	area_cache.clear()
+	layer_keys.clear()
+	ui_dirty = true
 	selected_tree = -1
 	selected_enemy = -1
 	auto_t = 0.0
@@ -220,11 +227,16 @@ func _new_battle(from: Dictionary = {}) -> void:
 
 
 func _process(delta: float) -> void:
+	var stepped := false
 	if battle.state == "wave" and not paused and help == null:
 		accum += delta * speed
 		while accum >= FIXED_DT and battle.state == "wave":
 			battle.step(FIXED_DT)
 			accum -= FIXED_DT
+			stepped = true
+		if stepped:
+			insects.sync()
+		insects.advance(delta * speed)
 	else:
 		accum = 0.0
 
@@ -235,7 +247,7 @@ func _process(delta: float) -> void:
 				var col: Color = COL_STING if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				var caste: String = ev.get("caste", "sting")
 				var ft: float = float(ev.get("flight", 0.3 if caste == "bomb" else (0.25 if caste == "fan" else 0.12)))
-				flashes.append({"from": ev.from, "to": ev.to + _lane_offset(ev.target) if ev.has("target") else ev.to, "t": ft, "max_t": ft,
+				flashes.append({"from": ev.from, "to": _from_px(insects.last_spot(ev.target.id, _to_px(ev.to))) if ev.has("target") else ev.to, "t": ft, "max_t": ft,
 					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0)),
 					"jumps": ev.get("jumps", []), "cone": float(ev.get("cone", 0.0)), "reach": float(ev.get("reach", 0.0)), "power": float(ev.get("power", 1.0))})
 			"wave_cleared":
@@ -268,7 +280,7 @@ func _process(delta: float) -> void:
 				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": Color(battle.enemy_types[ev.type].color).lightened(0.4), "r": 0.7})
 			"combo":
 				wave_combos[ev.combo] = wave_combos.get(ev.combo, 0) + 1
-				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": Color(battle.combos[ev.combo].color),
+				combo_rings.append({"pos": ev.pos, "t": 0.5, "max_t": 0.5, "kind": str(battle.combos[ev.combo].kind), "color": Color(battle.combos[ev.combo].color),
 					"r": float(battle.combos[ev.combo].get("radius", 0.5))})
 			"ability":
 				combo_rings.append({"pos": ev.pos, "t": 0.5, "color": Color(battle.abilities[ev.ability].color), "r": ev.radius})
@@ -281,7 +293,7 @@ func _process(delta: float) -> void:
 				flashes.append({"from": ev.from, "to": ev.to, "t": 0.4, "max_t": 0.4, "color": Color("#ff5a1f"), "caste": "sting", "splash": 0.0})
 				combo_rings.append({"pos": ev.to, "t": 0.35, "color": Color("#ff5a1f"), "r": 0.7})
 			"leap":
-				flashes.append({"from": ev.from, "to": ev.to, "t": 0.3, "max_t": 0.3, "color": Color("#9fd14b"), "caste": "swarm", "splash": 0.0})
+				insects.leap(ev.id, ev.distance)
 			"god":
 				beams.append({"from": ev.from, "at": ev.at, "t": 0.5, "color": Color(battle.honey_types[ev.god].color)})
 			"crowned":
@@ -315,8 +327,70 @@ func _process(delta: float) -> void:
 	goal_time = maxf(0.0, goal_time - delta)
 	lbl_goal.visible = goal_time > 0.0
 
-	_refresh_ui()
-	queue_redraw()
+	# The panels are slow to lay out, so they only follow the battle ten times a second
+	var state := [battle.get_instance_id(), battle.state, battle.wave, battle.offer.size(), battle.hives.size(), selected_tree, selected_enemy,
+		hover_cell, brush, planting, aiming, casting, paused, speed, help != null]
+	ui_clock -= delta
+	var fresh := ui_dirty or ui_clock <= 0.0 or state != ui_state
+	if fresh:
+		ui_dirty = false
+		ui_clock = 0.1
+		ui_state = state
+		_refresh_ui()
+		if not stepped:
+			insects.sync()
+			insects.advance(0.0)
+	_redraw(stepped or fresh)
+
+
+## A click or key may change anything, so show it at once.
+func _input(event: InputEvent) -> void:
+	if not event is InputEventMouseMotion:
+		ui_dirty = true
+
+
+func _build_layers() -> void:
+	ground_layer = Node2D.new()
+	ground_layer.material = world.material
+	ground_layer.draw.connect(func(): ground_layer.draw_texture_rect(world.sheet, Rect2(ORIGIN, _map_px()), false))
+	add_child(ground_layer)
+	map_layer = Node2D.new()
+	map_layer.draw.connect(_draw_map_layer)
+	add_child(map_layer)
+	for id in ["ground", "effects", "trees", "live"]:
+		var layer := Node2D.new()
+		layers[id] = layer
+		var paint: Callable = {"ground": _draw_ground, "effects": _draw_effects, "trees": _draw_trees, "live": _draw_live}[id]
+		layer.draw.connect(func():
+			ink = layer
+			paint.call())
+		add_child(layer)
+
+
+## Draws each layer again only when it needs it. A layer that isn't redrawn costs almost nothing, so put
+## anything that stands still on the ground or trees layer and add what it depends on to that layer's key.
+## `changed`: the rules have moved on or something was clicked.
+func _redraw(changed: bool) -> void:
+	_update_map_layer()
+	var focus := selected_tree if selected_tree >= 0 else hover_tree
+	if changed or layer_keys.get("focus") != focus:
+		layer_keys["focus"] = focus
+		_redraw_if_new("ground", [battle.map_version, battle.wave, battle.state, focus, battle.hive_range(focus) if focus >= 0 else 0.0])
+	if changed:
+		layers.effects.queue_redraw()
+		var trees := [selected_tree, battle.wave, battle.state, battle.map_version, battle.trees.size()]
+		for i in battle.hives:
+			var h: Dictionary = battle.hives[i]
+			trees.append([i, h.level, h.caste, h.honey.center, h.honey.tier, h.mastery, h.god, h.stun_t > 0.0, h.web_t > 0.0,
+				h.infusions.map(func(inf): return inf.special)])
+		_redraw_if_new("trees", trees)
+	layers.live.queue_redraw()
+
+
+func _redraw_if_new(id: String, key: Array) -> void:
+	if layer_keys.get(id) != key:
+		layer_keys[id] = key
+		layers[id].queue_redraw()
 
 
 # --- Input -------------------------------------------------------------------
@@ -512,7 +586,7 @@ func _enemy_at(px: Vector2) -> int:
 	var best := -1
 	var best_d := unit * 0.6
 	for e in battle.enemies:
-		var d := _to_px(e.pos + _lane_offset(e)).distance_to(px)
+		var d := insects.spot(e).distance_to(px)
 		if not e.tunnel and d < best_d:
 			best_d = d
 			best = e.id
@@ -529,31 +603,15 @@ func _to_px(u: Vector2) -> Vector2:
 
 # --- Drawing -----------------------------------------------------------------
 
-func _draw() -> void:
-	var map_size := Vector2(data.map.size[0], data.map.size[1]) * unit
+## The map's own things: trails, tunnels, the queen, the picked tree's range, and flowers.
+func _draw_ground() -> void:
 	var hex: bool = data.map.has("hex")
-	if hex:
-		_update_map_layer()
-	else:
-		draw_rect(Rect2(ORIGIN, map_size), COL_GRASS)
-		if not hex_cache.is_empty():
-			hex_cache = {}
-			map_layer.queue_redraw()
-
-	for w in battle.water:
-		if not hex:
-			_draw_area(_to_px(w.pos), w.r * unit, COL_WATER, Color.TRANSPARENT)
-
-	# The second trail goes first, so the one that's open from the start lies on top
 	var pts := PackedVector2Array()
 	for lane in range(battle.path.lanes.size() - 1, -1, -1):
 		pts = PackedVector2Array()
 		for p in battle.path.lanes[lane].points:
 			pts.append(_to_px(p))
 		var open: bool = battle.is_trail_open(lane, battle.wave + (0 if battle.state == "wave" else 1))
-		if not hex:
-			draw_polyline(pts, COL_PATH_EDGE if open else COL_GRASS.darkened(0.2), unit * 0.9)
-			draw_polyline(pts, COL_PATH if open else COL_GRASS.lerp(COL_PATH, 0.35), unit * 0.75)
 		if lane < battle.nest_routes.size():  # one label per nest
 			_draw_label(pts[0] + Vector2(4, -unit * 0.55), "enter" if open else "opens on wave %d" % battle.trail_from[lane], Color.WHITE)
 	for t in battle.path.tunnels:
@@ -564,10 +622,8 @@ func _draw() -> void:
 			_draw_burrow_way(t[0], t[1], lane)
 		else:
 			_draw_tunnel(t[0], t[1], lane)
-	if hex:
-		_draw_map_hover()
-	draw_circle(pts[pts.size() - 1], unit * 0.5, Color("#7a4a1e"))
-	_draw_label(pts[pts.size() - 1] + Vector2(-unit * 0.6, -unit * 0.6), "queen", Color.WHITE)
+	world.draw(ink, "queen_hive", pts[-1] + Vector2(0, unit * 0.55))
+	_draw_label(pts[-1] + Vector2(-unit * 0.5, -unit * 0.75), "queen", Color.WHITE)
 
 	var focus := selected_tree if selected_tree >= 0 else hover_tree
 	if focus >= 0:
@@ -576,22 +632,28 @@ func _draw() -> void:
 			_draw_dashed(_to_px(battle.trees[focus]), _to_px(battle.flowers[link.flower].pos), Color(1, 1, 1, 0.55))
 
 	for f in battle.flowers:
-		_draw_flower(_to_px(f.pos), Color(battle.honey_types[f.color].color))
+		if world.has("flower_" + f.color):
+			world.draw(ink, "flower_" + f.color, _to_px(f.pos) + Vector2(0, 16))
+		else:  # a color from a mod
+			_draw_flower(_to_px(f.pos), Color(battle.honey_types[f.color].color))
 
+
+## What hives and creatures leave on the map. It only moves when the rules do.
+func _draw_effects() -> void:
 	# Pools and spore clouds on the path
 	for z in battle.zones:
 		var col := _special_color(z.special)
 		col.a = 0.35 if battle.specials[z.special].kind == "pool" else 0.25
 		var d: float = z.dist - z.half
 		while d <= z.dist + z.half:
-			draw_circle(_to_px(battle.path.position_at(d, z.lane)), unit * 0.42, col)
+			ink.draw_circle(_to_px(battle.path.position_at(d, z.lane)), unit * 0.42, col)
 			d += 0.2
 
 	# Auras around hives: Scout's stealth reveal, then Fog
 	for i in battle.hives:
 		var caste: Dictionary = battle.caste_of(i)
 		if caste.has("reveal_radius"):
-			var rc: Color = STATUS_COLORS["reveal"]
+			var rc: Color = Insects.STATUS_COLORS["reveal"]
 			rc.a = 0.8 if i == selected_tree else 0.35
 			_draw_area(_to_px(battle.trees[i]), float(caste.reveal_radius) * unit, Color.TRANSPARENT, rc)
 		if caste.has("boost_radius") and i == selected_tree:
@@ -604,28 +666,24 @@ func _draw() -> void:
 
 	for t in battle.traps:
 		var c := _to_px(t.pos)
-		for k in 5:
-			var q := c + Vector2.from_angle(TAU * k / 5.0 + 0.4) * unit * 0.22
-			draw_line(q - Vector2(4, 3), q + Vector2(4, 3), COL_HIVE_EDGE, 2.5)
-			draw_line(q - Vector2(4, -3), q + Vector2(4, -3), COL_HIVE, 2.0)
-		_draw_label(c + Vector2(-6, 5), str(t.charges), Color.WHITE)
+		world.draw(ink, "caltrops", c + Vector2(0, 16))
+		_draw_label(c + Vector2(15, 16), str(t.charges), Color.WHITE)
 
 	for l in battle.lures:
 		var la: Dictionary = battle.abilities[l.ability]
 		var lc := Color(la.color)
 		for k in 3:
 			var grow := fposmod(l.t + k / 3.0, 1.0)  # rings closing in on the spot
-			draw_arc(_to_px(l.pos), grow * float(la.radius) * unit, 0, TAU, 32, Color(lc, 0.8 * (1.0 - grow)), 2.5)
-		draw_circle(_to_px(l.pos), 7.0, lc)
+			ink.draw_arc(_to_px(l.pos), grow * float(la.radius) * unit, 0, TAU, 32, Color(lc, 0.8 * (1.0 - grow)), 2.5)
+		ink.draw_circle(_to_px(l.pos), 7.0, lc)
 
 	for g in battle.guards:
 		var c := _to_px(g.pos)
-		for k in 6:
-			var q := c + Vector2.from_angle(TAU * k / 6.0) * unit * 0.3
-			draw_circle(q, 5.0, Color("#ffd84a"))
-			draw_line(q - Vector2(0, 4), q + Vector2(0, 4), Color.BLACK, 2.0)
+		for k in 3:
+			var q := c + Vector2.from_angle(TAU * k / 3.0 - PI / 2) * unit * 0.36
+			world.draw(ink, "guard_bee", q + Vector2(0, 16))
 		var full: float = float(battle.abilities[g.ability].stamina)
-		draw_arc(c, unit * 0.5, -PI / 2, -PI / 2 + TAU * g.stamina / full, 24, Color(battle.abilities[g.ability].color), 3.0)
+		ink.draw_arc(c, unit * 0.5, -PI / 2, -PI / 2 + TAU * g.stamina / full, 24, Color(battle.abilities[g.ability].color), 3.0)
 
 	# Slug slime on the path, unless it's burning
 	for e in battle.enemies:
@@ -633,114 +691,77 @@ func _draw() -> void:
 		if st.has("slimes") and e.burn_t <= 0.0:
 			var d: float = maxf(0.0, e.dist - float(st.slimes.length))
 			while d < e.dist:
-				draw_circle(_to_px(battle.path.position_at(d, e.lane)), unit * 0.24, Color(0.85, 0.95, 0.5, 0.3))
+				ink.draw_circle(_to_px(battle.path.position_at(d, e.lane)), unit * 0.24, Color(0.85, 0.95, 0.5, 0.3))
 				d += 0.25
 
-	for i in battle.trees.size():
+
+func _draw_trees() -> void:
+	# From the back row to the front, so nearer trees stand before farther ones
+	var by_row: Array = range(battle.trees.size())
+	by_row.sort_custom(func(a, b): return battle.trees[a].y < battle.trees[b].y or (battle.trees[a].y == battle.trees[b].y and a < b))
+	for i in by_row:
 		var c := _to_px(battle.trees[i])
+		var foot := c + Vector2(0, World.FOOT)
+		if i == selected_tree:
+			_draw_ring(foot - Vector2(0, 4), Color.WHITE)
 		if battle.hives.has(i):
 			_draw_hive(c, battle.hives[i])
 		elif not battle.is_tree_ready(i):
-			# Sapling: small, pale, with the waves left until it can hold a hive
-			draw_circle(c + Vector2(0, unit * 0.1), unit * 0.07, COL_TRUNK)
-			draw_circle(c, unit * 0.22, COL_SAPLING)
-			draw_arc(c, unit * 0.4, 0, TAU, 24, Color(1, 1, 1, 0.35), 1.0)
+			# Sapling, with the waves left until it can hold a hive
+			world.draw(ink, "sapling", c + Vector2(0, 14))
 			_draw_label(c + Vector2(-6, unit * 0.62), "%dw" % battle.waves_to_grow(i), Color(1, 1, 1, 0.85))
 		else:
-			draw_circle(c + Vector2(0, unit * 0.15), unit * 0.12, COL_TRUNK)
-			draw_circle(c, unit * 0.4, COL_TREE if battle.tree_kind[i] == "tree" else COL_YOUNG_TREE)
-		if i == selected_tree:
-			draw_arc(c, unit * 0.55, 0, TAU, 32, Color.WHITE, 2.0)
+			world.draw(ink, "tree", foot)
 
+
+## A ring lying on the ground around a tree's foot.
+func _draw_ring(c: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 33:
+		pts.append(c + Vector2.from_angle(TAU * k / 32.0) * Vector2(29, 11))
+	ink.draw_polyline(pts, Color(0, 0, 0, 0.4), 5.0)
+	ink.draw_polyline(pts, col, 2.5)
+
+
+## Everything that moves, drawn every frame.
+func _draw_live() -> void:
+	var item := ink.get_canvas_item()
 	for i in battle.hives:
 		for k in battle.hives[i].links.size():
-			var wp := _to_px(battle.worker_position(i, k))
-			draw_circle(wp, 3.0, Color("#ffd84a"))
-			draw_circle(wp, 1.2, Color.BLACK)
+			insects.draw_mark(item, insects.marks.worker, _to_px(battle.worker_position(i, k)))
+	var now := Time.get_ticks_msec() / 1000.0
+	var speck := func(at: Vector2, col: Color): insects.draw_mark(item, insects.marks.flake, at, col)
+	for i in battle.hives:
+		for key in battle.hives[i].honey.borders:
+			if battle.combos.has(key):
+				ComboArt.drift(str(battle.combos[key].kind), _to_px(battle.trees[i]), now, i, Color(battle.combos[key].color), speck)
+	if data.map.has("hex"):
+		_draw_map_hover()
 
-	for e in _draw_order():
-		var et: Dictionary = battle.enemy_types[e.type]
-		var p := _to_px(e.pos + _lane_offset(e))
-		var r := float(et.radius) * unit * (1.5 if e.champion != "" else 1.0)
-		if e.tunnel or Effects.is_hidden(e):
-			continue  # in a tunnel, or drawn last, on top of the crowd
-		if Effects.is_airborne(e):
-			# Shadow on the ground, wings, and the body lifted above it
-			draw_circle(p + Vector2(3, 6), r * 0.8, Color(0, 0, 0, 0.25))
-			var wing := Color(battle.trait_types.flying.color)
-			wing.a = 0.8
-			draw_circle(p + Vector2(-r * 0.9, -2), r * 0.6, wing)
-			draw_circle(p + Vector2(r * 0.9, -2), r * 0.6, wing)
-		if e.curl_t > 0.0:
-			for k in 16:  # a ball of spikes
-				var spike := Vector2.from_angle(TAU * k / 16.0)
-				draw_line(p + spike * r * 0.8, p + spike * r * 1.45, Color("#4a3826"), 3.0)
-		draw_circle(p, r, Color(et.color).lerp(STATUS_COLORS.freeze, 0.75 if e.freeze_t > 0.0 else 0.0))
-		_draw_creature_mark(e, et, p, r)
-		if et.has("hatches"):
-			# Show what's inside: a nymph under a cracked shell, or a clutch of eggs
-			var inner: Dictionary = battle.enemy_types[et.hatches.type]
-			if int(et.hatches.count) == 1:
-				draw_circle(p, r * 0.5, Color(inner.color))
-				draw_polyline(PackedVector2Array([p + Vector2(0, -r), p + Vector2(-r * 0.25, -r * 0.4),
-					p + Vector2(r * 0.25, r * 0.4), p + Vector2(0, r)]), Color(0, 0, 0, 0.6), 1.5)
-			else:
-				var eggs := mini(6, int(et.hatches.count))
-				for k in eggs:
-					draw_circle(p + Vector2.from_angle(TAU * k / eggs) * r * 0.5, r * (0.2 if eggs > 2 else 0.35), Color(inner.color))
-		if e.armor > 0.0:
-			var plate := Color(battle.trait_types.armored.color)
-			draw_arc(p, r, 0, TAU, 16, plate, 4.0 if Effects.effective_armor(e) > 0.0 else 1.5)
-		else:
-			draw_arc(p, r, 0, TAU, 16, Color(0, 0, 0, 0.6), 1.5)
-		# Traits without a look of their own get a small colored diamond
-		var mark := p + Vector2(r * 0.8, r * 0.8)
-		for tr in e.traits:
-			if tr in ["regrowing", "fireproof", "toxinproof"]:
-				draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -6), mark + Vector2(6, 0),
-					mark + Vector2(0, 6), mark + Vector2(-6, 0)]), Color.WHITE)
-				draw_circle(mark, 3.0, Color(battle.trait_types[tr].color))
-				mark.x += 10.0
-		var ring := r + 3.0
-		if e.shield > 0.0:
-			draw_arc(p, ring, -PI / 2, -PI / 2 + TAU * e.shield / e.shield_max, 24, Color("#9ad8ff"), 3.5)
-			ring += 4.0
-		# Status rings, one per active effect
-		for status in Effects.active(e):
-			draw_arc(p, ring, 0, TAU, 20, STATUS_COLORS[status], 2.0)
-			ring += 3.0
-		if e.champion != "":
-			var champ_col := Color(battle.champion_types[e.champion].color)
-			draw_arc(p, ring + 1.0, 0, TAU, 24, COL_GOD, 3.0)
-			for k in 6:
-				draw_circle(p + Vector2.from_angle(TAU * k / 6.0 - PI / 2) * (ring + 5.0), 3.0, champ_col)
-			_draw_label(p + Vector2(-34, ring + 20), battle.champion_name(e), champ_col.lightened(0.4))
-		var w := r * 2.0
-		var frac: float = clampf(e.hp / e.max_hp, 0.0, 1.0)
-		draw_rect(Rect2(p + Vector2(-r, -r - 7), Vector2(w, 4)), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(p + Vector2(-r, -r - 7), Vector2(w * frac, 4)), Color("#6fdc5a"))
+	insects.draw_bodies(ink)
+	for v in insects.order:
+		if v.special:
+			_draw_extras(v)
+	insects.draw_bars(ink, Color(battle.trait_types.armored.color))
 
 	# Hidden stealth enemies: a pale see-through body and a broken outline, with no health bar
-	for e in battle.enemies:
-		if not e.tunnel and Effects.is_hidden(e):
-			var p := _to_px(e.pos + _lane_offset(e))
-			var r := float(battle.enemy_types[e.type].radius) * unit
-			if Effects.is_under(e):
-				# Burrowed: a mound of dirt
-				draw_circle(p, r * 0.9, COL_PATH_EDGE.darkened(0.25))
-				draw_circle(p + Vector2(-2, -2), r * 0.55, COL_PATH_EDGE)
-				continue
-			var ghost: Color = STATUS_COLORS["reveal"]
-			ghost.a = 0.3
-			draw_circle(p, r, ghost)
-			for k in 4:
-				draw_arc(p, r + 2.0, TAU * k / 4.0, TAU * (k + 0.6) / 4.0, 6, STATUS_COLORS["reveal"], 2.5)
+	for v in insects.hidden:
+		var p: Vector2 = v.spot
+		var r: float = v.kind.radius
+		if Effects.is_under(v.e):
+			# Burrowed: a mound of dirt
+			ink.draw_circle(p, r * 0.9, COL_PATH_EDGE.darkened(0.25))
+			ink.draw_circle(p + Vector2(-2, -2), r * 0.55, COL_PATH_EDGE)
+			continue
+		insects.draw_ghost(ink, v)
+		for k in 4:
+			ink.draw_arc(p, r + 2.0, TAU * k / 4.0, TAU * (k + 0.6) / 4.0, 6, Insects.STATUS_COLORS["reveal"], 2.5)
 
 	var seen := _inspected()
 	if not seen.is_empty() and not seen.tunnel:
-		var sp := _to_px(seen.pos + _lane_offset(seen))
+		var sp := insects.spot(seen)
 		for k in 4:
-			draw_arc(sp, unit * 0.65, TAU * k / 4.0 + 0.3, TAU * (k + 1) / 4.0 - 0.3, 8, Color.WHITE, 3.0)
+			ink.draw_arc(sp, unit * 0.65, TAU * k / 4.0 + 0.3, TAU * (k + 1) / 4.0 - 0.3, 8, Color.WHITE, 3.0)
 
 	for f in flashes:
 		var a := _to_px(f.from)
@@ -751,68 +772,71 @@ func _draw() -> void:
 				var k: float = 1.0 - f.t / f.max_t
 				var ball := a.lerp(b, minf(k * 2.0, 1.0)) - Vector2(0, sin(minf(k * 2.0, 1.0) * PI) * unit * 0.8)
 				if k < 0.5:
-					draw_circle(ball, 4.0, COL_WAX_BALL)
+					ink.draw_circle(ball, 4.0, COL_WAX_BALL)
 				else:
 					var col: Color = f.color if f.color != COL_STING else COL_WAX_BALL
 					col.a = 1.0 - (k - 0.5) * 2.0
-					draw_arc(b, f.splash * unit * (k + 0.2), 0, TAU, 24, col, 3.0)
+					ink.draw_arc(b, f.splash * unit * (k + 0.2), 0, TAU, 24, col, 3.0)
 			"scout":
-				draw_line(a, b, Color(1, 1, 1, 0.85), 1.0)
-				draw_circle(b, 3.0, f.color)
+				ink.draw_line(a, b, Color(1, 1, 1, 0.85), 1.0)
+				ink.draw_circle(b, 3.0, f.color)
 			"mortar":
 				# A high shell on its way to the aim point
 				var k: float = 1.0 - f.t / f.max_t
 				var shell := a.lerp(b, k) - Vector2(0, sin(k * PI) * unit * 2.0)
-				draw_circle(shell, 4.5, Color("#3a2a1a"))
-				draw_circle(shell, 2.5, f.color if f.color != COL_STING else COL_WAX_BALL)
+				ink.draw_circle(shell, 4.5, Color("#3a2a1a"))
+				ink.draw_circle(shell, 2.5, f.color if f.color != COL_STING else COL_WAX_BALL)
 			"swarm":
-				draw_line(a, b, f.color, 1.0)
+				ink.draw_line(a, b, f.color, 1.0)
 			"burst":
 				var k: float = 1.0 - f.t / f.max_t
 				var col: Color = f.color
 				col.a = 0.7 * (1.0 - k)
-				draw_arc(a, f.splash * unit * (0.3 + 0.7 * k), 0, TAU, 32, col, 3.0)
+				ink.draw_arc(a, f.splash * unit * (0.3 + 0.7 * k), 0, TAU, 32, col, 3.0)
 			"lance":
-				draw_line(a, b, Color(0, 0, 0, 0.4), 5.0)
-				draw_line(a, b, f.color, 3.0)
+				ink.draw_line(a, b, Color(0, 0, 0, 0.4), 5.0)
+				ink.draw_line(a, b, f.color, 3.0)
 			"static":
 				var from := a
 				for to in [b] + f.jumps.map(func(p): return _to_px(p)):
 					var mid: Vector2 = (from + to) / 2.0 + (to - from).orthogonal() * 0.18
-					draw_polyline(PackedVector2Array([from, mid, to]), f.color, 2.5)
-					draw_circle(to, 3.0, Color.WHITE)
+					ink.draw_polyline(PackedVector2Array([from, mid, to]), f.color, 2.5)
+					ink.draw_circle(to, 3.0, Color.WHITE)
 					from = to
 			"focus":
 				# The beam thickens as the damage ramps up
-				draw_line(a, b, Color(f.color, 0.4), 2.0 + 2.0 * f.power)
-				draw_line(a, b, Color.WHITE, 1.5)
+				ink.draw_line(a, b, Color(f.color, 0.4), 2.0 + 2.0 * f.power)
+				ink.draw_line(a, b, Color.WHITE, 1.5)
 			"fan":
 				var k: float = 1.0 - f.t / f.max_t
 				var col := Color(f.color, 0.8 * (1.0 - k))
 				var half := deg_to_rad(f.cone) / 2.0
 				var way := (b - a).angle()
 				for part in [0.5, 0.75, 1.0]:
-					draw_arc(a, f.reach * unit * part * (0.6 + 0.4 * k), way - half, way + half, 16, col, 2.5)
+					ink.draw_arc(a, f.reach * unit * part * (0.6 + 0.4 * k), way - half, way + half, 16, col, 2.5)
 			_:
-				draw_line(a, b, f.color, 2.0)
+				ink.draw_line(a, b, f.color, 2.0)
 				for j in f.get("jumps", []):
-					draw_line(b, _to_px(j), f.color, 1.5)
+					ink.draw_line(b, _to_px(j), f.color, 1.5)
 
 	if battle.weather != "":
-		_draw_weather(map_size)
+		_draw_weather(Vector2(data.map.size[0], data.map.size[1]) * unit)
 	_draw_captain()
 
 	for g in beams:
 		var col: Color = g.color.lightened(0.2)
 		col.a = g.t / 0.5
 		for at in g.at:
-			draw_line(_to_px(g.from), _to_px(at), col, 2.0)
-			draw_circle(_to_px(at), unit * 0.4 * (1.2 - g.t), Color(col, col.a * 0.6))
+			ink.draw_line(_to_px(g.from), _to_px(at), col, 2.0)
+			ink.draw_circle(_to_px(at), unit * 0.4 * (1.2 - g.t), Color(col, col.a * 0.6))
 
 	for r in combo_rings:
 		var col: Color = r.color
+		if r.has("kind"):
+			ComboArt.burst(ink, r.kind, _to_px(r.pos), maxf(r.r, 0.8) * unit, 1.0 - clampf(r.t / r.max_t, 0.0, 1.0), col)
+			continue
 		col.a = clampf(r.t / 0.35, 0.0, 1.0)
-		draw_arc(_to_px(r.pos), maxf(r.r, 0.3) * unit, 0, TAU, 32, col, 3.0)
+		ink.draw_arc(_to_px(r.pos), maxf(r.r, 0.3) * unit, 0, TAU, 32, col, 3.0)
 
 	# Mortar aim points: a crosshair and the blast area
 	for i in battle.hives:
@@ -842,123 +866,66 @@ func _draw() -> void:
 
 
 ## A light tint and a few moving marks, so the weather shows without hiding the path.
-## Hex tiles sit on a layer of their own behind everything else, drawn again only when the map
-## changes. Sending hundreds of hexes every frame cost about a fifth of the frame rate.
+## The ground and what stands on it are drawn again only when the map changes.
 func _update_map_layer() -> void:
-	if map_layer == null:
-		map_layer = Node2D.new()
-		map_layer.show_behind_parent = true
-		map_layer.draw.connect(_draw_map_layer)
-		add_child(map_layer)
 	if not is_same(hex_cache.get("battle"), battle) or hex_cache.get("version") != battle.map_version:
 		_build_hex_cache()
+		world.set_map(battle, _map_px() / unit, unit)
+		ground_layer.queue_redraw()
 		map_layer.queue_redraw()
 
 
+func _map_px() -> Vector2:
+	return Vector2(data.map.size[0], data.map.size[1]) * unit
+
+
 func _draw_map_layer() -> void:
-	if hex_cache.is_empty():
-		return
-	map_layer.draw_rect(Rect2(ORIGIN, Vector2(data.map.size[0], data.map.size[1]) * unit), COL_GRASS)
-	for t in hex_cache.tiles:
-		map_layer.draw_colored_polygon(t.poly, t.color)
-	map_layer.draw_multiline(hex_cache.edges, Color(0, 0, 0, 0.10), 1.0)
-	map_layer.draw_multiline(hex_cache.path_edges, COL_PATH_EDGE, 2.0)
-	for m in hex_cache.marks:
+	for m in hex_cache.get("marks", []):
 		_draw_mark(m)
 
 
 ## Obstacles, gates, switches and burrows on the map layer.
 func _draw_mark(m: Dictionary) -> void:
 	var c: Vector2 = m.c
-	var u := unit
 	match str(m.tile):
-		"bramble":
-			for k in 5:
-				var a := TAU * k / 5.0
-				map_layer.draw_circle(c + Vector2(cos(a), sin(a)) * u * 0.2, u * 0.14, Color("#2c4a22"))
-				map_layer.draw_line(c + Vector2(cos(a), sin(a)) * u * 0.25, c + Vector2(cos(a + 0.3), sin(a + 0.3)) * u * 0.42, Color("#5a3b22"), 1.5)
-			map_layer.draw_circle(c, u * 0.12, Color("#3d6330"))
-		"rock":
-			map_layer.draw_circle(c + Vector2(0, u * 0.04), u * 0.36, Color("#5f5a52"))
-			map_layer.draw_circle(c, u * 0.33, Color("#8f8a80"))
-			map_layer.draw_circle(c + Vector2(-u * 0.1, -u * 0.1), u * 0.1, Color("#b3aea3"))
-		"log":
-			var side := Vector2(u * 0.38, -u * 0.12)
-			map_layer.draw_line(c - side, c + side, COL_TRUNK.darkened(0.3), u * 0.34)
-			map_layer.draw_line(c - side, c + side, COL_TRUNK, u * 0.28)
-			map_layer.draw_circle(c + side, u * 0.15, Color("#c9a26b"))
-		"gate":
-			var post := Vector2(u * 0.36, 0)
-			map_layer.draw_circle(c - post, u * 0.07, COL_TRUNK)
-			map_layer.draw_circle(c + post, u * 0.07, COL_TRUNK)
-			if m.shut:
-				for dy in [-0.1, 0.1]:
-					map_layer.draw_line(c - post + Vector2(0, u * dy), c + post + Vector2(0, u * dy), COL_TRUNK.darkened(0.2), 4.0)
 		"switch":
-			map_layer.draw_circle(c, u * 0.3, Color("#6b5a3a"))
-			var tip := Vector2(-u * 0.28 if m.pos == 0 else u * 0.28, -u * 0.32)
-			map_layer.draw_line(c, c + tip, Color("#f2d06b"), 4.0)
-			map_layer.draw_circle(c + tip, u * 0.08, Color("#f2b632"))
+			world.draw(map_layer, "switch_left" if m.pos == 0 else "switch_right", c + Vector2(0, 16))
+		"gate":
+			world.draw(map_layer, "gate" if m.shut else "gate_open", c + Vector2(0, 16))
 		"burrow":
-			map_layer.draw_circle(c, u * 0.3, Color("#2a1c10") if not m.shut else COL_TRUNK)
-			if m.shut:
-				map_layer.draw_line(c - Vector2(u * 0.2, u * 0.2), c + Vector2(u * 0.2, u * 0.2), Color("#2a1c10"), 2.0)
-				map_layer.draw_line(c - Vector2(u * 0.2, -u * 0.2), c + Vector2(u * 0.2, -u * 0.2), Color("#2a1c10"), 2.0)
+			world.draw(map_layer, "burrow_plugged" if m.shut else "burrow", c + Vector2(0, 16))
+		_:  # bramble, rock, log
+			world.draw(map_layer, str(m.tile), c + Vector2(0, 16))
 
 
+## Obstacles, gates, switches and burrows to draw, and the hexes' edges for planting.
 func _build_hex_cache() -> void:
 	var cells: Dictionary = battle.hex_cells
 	var marks: Array = []
-	var box := PackedVector2Array([ORIGIN, ORIGIN + Vector2(data.map.size[0] * unit, 0),
-		ORIGIN + Vector2(data.map.size[0], data.map.size[1]) * unit, ORIGIN + Vector2(0, data.map.size[1] * unit)])
-	var tiles: Array = []
 	var edges := PackedVector2Array()
-	var path_edges := PackedVector2Array()
+	var box := Rect2(ORIGIN, _map_px()).grow(1.0)
 	for cell in cells:
 		var tile: String = cells[cell]
-		var col: Color
+		var c := _to_px(HexMap.center(cell))
 		match tile:
-			"path", "queen", "crossing", "tunnel":
-				col = COL_PATH
-			"nest":
-				col = COL_PATH.darkened(0.15)
-			"water":
-				col = COL_WATER
 			"gate", "burrow":
-				col = COL_PATH
-				marks.append({"tile": tile, "c": _to_px(HexMap.center(cell)),
-					"shut": battle.is_gate_shut(cell) if tile == "gate" else battle.is_plugged(cell)})
+				marks.append({"tile": tile, "c": c, "shut": battle.is_gate_shut(cell) if tile == "gate" else battle.is_plugged(cell)})
 			"bramble", "rock", "log", "switch":
-				col = COL_GRASS.darkened(0.08)
 				var s: int = battle.switch_at(cell)
-				marks.append({"tile": tile, "c": _to_px(HexMap.center(cell)), "pos": battle.toggle_state[s] if s >= 0 else 0})
-			_:
-				# A faint pattern so the grass reads as tiles
-				col = COL_GRASS.lightened(0.04 * ((cell.x * 2 + cell.y) % 3) - 0.02)
-		var corners := PackedVector2Array()
-		for p in HexMap.corners(HexMap.center(cell)):
-			corners.append(_to_px(p))
-		for part in Geometry2D.intersect_polygons(corners, box):
-			tiles.append({"poly": part, "color": col})
-		var walk: bool = tile in HexMap.WALKABLE
+				marks.append({"tile": tile, "c": c, "pos": battle.toggle_state[s] if s >= 0 else 0})
+		var corners := HexMap.corners(HexMap.center(cell))
 		for k in 6:
-			var a := corners[k]
-			var b := corners[(k + 1) % 6]
-			if not Rect2(box[0], box[2] - box[0]).grow(1.0).has_point((a + b) * 0.5):
-				continue
-			# Each edge once; a path tile's edge next to a non-path tile is the path's border
-			var other: Vector2i = HexMap.cell_at((_from_px(a) + _from_px(b)) * 0.5 * 2.0 - HexMap.center(cell))
-			var other_walk: bool = cells.get(other, "") in HexMap.WALKABLE
-			if walk and not other_walk:
-				path_edges.append_array([a, b])
-			elif cell < other or not cells.has(other):
+			var a := _to_px(corners[k])
+			var b := _to_px(corners[(k + 1) % 6])
+			var other: Vector2i = HexMap.cell_at((_from_px(a) + _from_px(b)) - HexMap.center(cell))
+			if box.has_point((a + b) * 0.5) and (cell < other or not cells.has(other)):  # each edge once
 				edges.append_array([a, b])
-	hex_cache = {"battle": battle, "version": battle.map_version, "tiles": tiles, "edges": edges, "path_edges": path_edges, "marks": marks}
+	hex_cache = {"battle": battle, "version": battle.map_version, "edges": edges, "marks": marks}
 
 
 func _draw_weather(map_size: Vector2) -> void:
 	var col := Color(battle.weather_types[battle.weather].color)
-	draw_rect(Rect2(ORIGIN, map_size), Color(col, 0.22 if battle.weather == "fog" else 0.1))
+	ink.draw_rect(Rect2(ORIGIN, map_size), Color(col, 0.22 if battle.weather == "fog" else 0.1))
 	var now := Time.get_ticks_msec() / 1000.0
 	var drift := Vector2.ZERO
 	match str(battle.weather):
@@ -972,13 +939,16 @@ func _draw_weather(map_size: Vector2) -> void:
 			drift = Vector2(40, 35)
 		_:
 			return
+	var streaks := PackedVector2Array()
 	for k in 60:
 		var at := Vector2(fposmod(k * 197.0 + drift.x * now, map_size.x), fposmod(k * 113.0 + drift.y * now, map_size.y)) + ORIGIN
 		if battle.weather in ["rain", "wind"]:
 			var tail := (at - drift * 0.04).clamp(ORIGIN, ORIGIN + map_size)
-			draw_line(tail, at, Color(col.lightened(0.3), 0.45), 1.5)
+			streaks.append_array([tail, at])
 		else:
-			draw_circle(at, 2.5, Color(col.lightened(0.3), 0.7))
+			insects.draw_mark(ink.get_canvas_item(), insects.marks.flake, at, Color(col.lightened(0.3), 0.7))
+	if not streaks.is_empty():
+		ink.draw_multiline(streaks, Color(col.lightened(0.3), 0.45), 1.5)
 
 
 ## A hollow log lying over the path.
@@ -990,7 +960,7 @@ func _draw_burrow_way(from: float, to: float, lane: int) -> void:
 	var b := _to_px(battle.path.position_at(to, lane))
 	var n := maxi(2, int(a.distance_to(b) / (unit * 0.35)))
 	for k in n + 1:
-		draw_circle(a.lerp(b, float(k) / n), 2.5, Color(0.15, 0.1, 0.05, 0.6))
+		ink.draw_circle(a.lerp(b, float(k) / n), 2.5, Color(0.15, 0.1, 0.05, 0.6))
 
 
 ## The name and price of a switch or a paid map event under the mouse.
@@ -1009,7 +979,7 @@ func _draw_map_hover() -> void:
 		if picked_event == ev.id:
 			text += " (click again to pay)"
 	if text != "":
-		draw_arc(c, unit * 0.55, 0, TAU, 24, Color(1, 1, 0.6, 0.9), 2.0)
+		ink.draw_arc(c, unit * 0.55, 0, TAU, 24, Color(1, 1, 0.6, 0.9), 2.0)
 		_draw_label(c + Vector2(unit * 0.6, -unit * 0.4), text, Color(1, 1, 0.7))
 
 
@@ -1020,13 +990,13 @@ func _draw_tunnel(from: float, to: float, lane: int = 0) -> void:
 		log_pts.append(_to_px(battle.path.position_at(d, lane)))
 		d += 0.25
 	log_pts.append(_to_px(battle.path.position_at(to, lane)))
-	draw_polyline(log_pts, COL_TRUNK.darkened(0.35), unit * 1.1)
-	draw_polyline(log_pts, COL_TRUNK, unit * 0.95)
+	ink.draw_polyline(log_pts, COL_TRUNK.darkened(0.35), unit * 1.1)
+	ink.draw_polyline(log_pts, COL_TRUNK, unit * 0.95)
 	var side := (log_pts[-1] - log_pts[0]).normalized().orthogonal() * unit
 	for k in [-0.25, 0.05, 0.3]:
-		draw_line(log_pts[0] + side * k, log_pts[-1] + side * k, COL_TRUNK.darkened(0.2), 1.5)
+		ink.draw_line(log_pts[0] + side * k, log_pts[-1] + side * k, COL_TRUNK.darkened(0.2), 1.5)
 	for mouth in [log_pts[0], log_pts[-1]]:
-		draw_line(mouth - side * 0.42, mouth + side * 0.42, Color("#1e140c"), 8.0)
+		ink.draw_line(mouth - side * 0.42, mouth + side * 0.42, Color("#1e140c"), 8.0)
 
 
 func _draw_captain() -> void:
@@ -1037,71 +1007,52 @@ func _draw_captain() -> void:
 	var r := float(battle.captain_type.range) * unit
 	if cap.goal != cap.pos:
 		_draw_dashed(c, _to_px(cap.goal), COL_GOD)
-		draw_arc(_to_px(cap.goal), 6.0, 0, TAU, 16, COL_GOD, 2.0)
+		ink.draw_arc(_to_px(cap.goal), 6.0, 0, TAU, 16, COL_GOD, 2.0)
 	_draw_area(c, r, Color.TRANSPARENT, Color(COL_GOD, 0.45))
 	if sending:
 		_draw_area(_to_px(plant_hover), r, Color(COL_GOD, 0.1), COL_GOD)
-	# A fat striped bee with wings, and its level
-	draw_circle(c + Vector2(3, 8), 13.0, Color(0, 0, 0, 0.25))
-	for side in [-1, 1]:
-		draw_circle(c + Vector2(side * 12, -9), 8.0, Color(1, 1, 1, 0.75))
-	draw_circle(c, 15.0, Color.BLACK)
-	draw_circle(c, 13.0, Color("#ffd84a"))
-	for y in [-5.0, 3.0]:
-		var half := sqrt(169.0 - y * y) - 1.0
-		draw_line(c + Vector2(-half, y), c + Vector2(half, y), Color.BLACK, 4.0)
-	draw_circle(c + Vector2(14, 12), 8.0, Color(0, 0, 0, 0.8))
-	draw_string(ThemeDB.fallback_font, c + Vector2(10, 17), str(cap.level + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_GOD)
+	# It glides after its place in the rules, facing the way it flies, over its shadow
+	if captain_at.distance_to(c) > unit * 2.0:
+		captain_at = c
+	captain_at = captain_at.lerp(c, 1.0 - exp(-get_process_delta_time() * 12.0))
+	if captain_at.distance_to(c) > 1.0:
+		captain_way = captain_way.slerp((c - captain_at).normalized(), 0.25).normalized() if captain_way.dot(c - captain_at) > -0.9 * c.distance_to(captain_at) \
+			else captain_way.rotated(0.3)
+	var now := Time.get_ticks_msec() / 1000.0
+	var wings: String = "captain_fly_%d" % [1, 2, 3, 4, 3, 2][int(now * 24.0) % 6]
+	world.draw_turned(ink, wings, captain_at, captain_way, 0.8, Color(0, 0, 0, 0.35))
+	c = captain_at - Vector2(0, 14.0 + 2.0 * sin(now * 3.0))
+	world.draw_turned(ink, wings, c, captain_way)
+	ink.draw_circle(c + Vector2(18, 14), 8.0, Color(0, 0, 0, 0.8))
+	ink.draw_string(ThemeDB.fallback_font, c + Vector2(14, 19), str(cap.level + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_GOD)
 
 
-## What sets each newer creature apart at a glance.
-func _draw_creature_mark(e: Dictionary, et: Dictionary, p: Vector2, r: float) -> void:
+## What a sprite can't show: a creature's power at work, its shield, or that it's a champion.
+func _draw_extras(v: Insects.View) -> void:
+	var e := v.e
+	var et: Dictionary = battle.enemy_types[e.type]
+	var p := v.spot
+	var r := v.kind.radius * v.scale
 	if et.has("heals"):
-		draw_arc(p, float(et.heals.radius) * unit, 0, TAU, 32, Color(0.5, 1, 0.5, 0.3), 1.5)
-		draw_line(p - Vector2(r * 0.5, 0), p + Vector2(r * 0.5, 0), Color("#8dff8d"), 3.0)
-		draw_line(p - Vector2(0, r * 0.5), p + Vector2(0, r * 0.5), Color("#8dff8d"), 3.0)
-	elif et.has("raids"):
-		for k in [-0.35, 0.1, 0.55]:
-			draw_line(p + Vector2(-r * 0.75, r * k), p + Vector2(r * 0.75, r * k), Color(0, 0, 0, 0.75), 2.5)
-	elif et.has("leaps"):
-		for side in [-1, 1]:
-			draw_polyline(PackedVector2Array([p + Vector2(side * r * 0.6, r * 0.2), p + Vector2(side * r * 1.3, -r * 0.7),
-				p + Vector2(side * r * 1.5, r * 0.8)]), Color(et.color).darkened(0.4), 2.0)
-	elif et.has("webs"):
-		for k in 8:
-			var leg := Vector2.from_angle(TAU * (k + 0.5) / 8.0)
-			draw_line(p + leg * r, p + leg * r * 1.5, Color(et.color).darkened(0.3), 2.0)
-		draw_circle(p, r * 0.3, Color.WHITE)
-	elif et.has("drains"):
-		draw_line(p, p + Vector2(0, r * 1.9), Color("#ff5a6f"), 2.0)
-	elif et.has("frenzy"):
-		for k in [-0.5, 0.0, 0.5]:  # legs, and redder the more it's hurt
-			draw_line(p + Vector2(-r * 1.3, r * k), p + Vector2(r * 1.3, r * k), Color(et.color).darkened(0.4), 2.0)
-		draw_circle(p, r * 0.6, Color("#ffe066").lerp(Color("#ff2a1a"), 1.0 - clampf(e.hp / e.max_hp, 0.0, 1.0)))
-	elif et.has("adapts"):
-		var shine := Color.WHITE
+		ink.draw_arc(p, float(et.heals.radius) * unit, 0, TAU, 32, Color(0.5, 1, 0.5, 0.3), 1.5)
+	elif et.has("rallies") and e.unhurt_t < float(et.rallies.seconds):
+		ink.draw_arc(p, float(et.rallies.radius) * unit, 0, TAU, 32, Color(1, 0.35, 0.2, 0.5), 2.0)
+	elif et.has("adapts") and e.resist != "":
 		for id in battle.honey_types:
-			if battle.honey_types[id].effect == e.resist:
-				shine = Color(battle.honey_types[id].color)  # the color it now shrugs off
-		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 0.7), p + Vector2(r * 0.55, 0),
-			p + Vector2(0, r * 0.7), p + Vector2(-r * 0.55, 0)]), shine)
-	elif et.has("rallies"):
-		if e.unhurt_t < float(et.rallies.seconds):
-			draw_arc(p, float(et.rallies.radius) * unit, 0, TAU, 32, Color(1, 0.35, 0.2, 0.5), 2.0)
-		for side in [-1, 1]:
-			draw_line(p + Vector2(side * r * 0.3, -r * 0.8), p + Vector2(side * r * 0.7, -r * 1.5), Color(et.color).darkened(0.4), 2.5)
-	elif et.has("charges"):
-		var ahead: Vector2 = _heading(e)
-		draw_line(p + ahead * r * 0.6, p + ahead * r * 1.6, Color("#e8dcc0"), 4.0)
-	elif et.has("slimes"):
-		draw_arc(p, r * 0.6, 0, TAU * 0.8, 20, Color(et.color).darkened(0.45), 2.5)
-	elif et.has("blast"):
-		draw_circle(p, r * 0.55, Color("#ff5a1f"))
-		draw_circle(p, r * 0.25, Color("#ffe066"))
-	elif et.has("drops") and e.drops_left > 0:
-		draw_circle(p + Vector2(0, r * 0.4), r * 0.35, Color(battle.enemy_types[et.drops.type].color))
-	if et.get("boss", false):
-		draw_arc(p, r * 0.75, 0, TAU, 24, COL_GOD, 2.0)
+			if battle.honey_types[id].effect == e.resist:  # a gem in the color it now shrugs off
+				var c := p + Vector2(0, r * 0.2)
+				ink.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(5, 0), c + Vector2(0, 6), c + Vector2(-5, 0)]),
+					Color(battle.honey_types[id].color))
+	var ring := r + 3.0
+	if e.shield > 0.0:
+		ink.draw_arc(p, ring, -PI / 2, -PI / 2 + TAU * e.shield / e.shield_max, 24, Color("#9ad8ff"), 3.5)
+		ring += 4.0
+	if e.champion != "":
+		var champ_col := Color(battle.champion_types[e.champion].color)
+		ink.draw_arc(p, ring + 1.0, 0, TAU, 24, COL_GOD, 3.0)
+		for k in 6:
+			ink.draw_circle(p + Vector2.from_angle(TAU * k / 6.0 - PI / 2) * (ring + 5.0), 3.0, champ_col)
+		_draw_label(p + Vector2(-34, ring + 20), battle.champion_name(e), champ_col.lightened(0.4))
 
 
 func _draw_boss_bars() -> void:
@@ -1111,9 +1062,9 @@ func _draw_boss_bars() -> void:
 		if not et.get("boss", false) and e.champion == "":
 			continue
 		var box := Rect2(ORIGIN.x + 360, y, 400, 16)
-		draw_rect(box, Color(0, 0, 0, 0.7))
-		draw_rect(Rect2(box.position, Vector2(box.size.x * clampf(e.hp / e.max_hp, 0.0, 1.0), box.size.y)), Color("#d9452b"))
-		draw_rect(box, COL_GOD, false, 1.5)
+		ink.draw_rect(box, Color(0, 0, 0, 0.7))
+		ink.draw_rect(Rect2(box.position, Vector2(box.size.x * clampf(e.hp / e.max_hp, 0.0, 1.0), box.size.y)), Color("#d9452b"))
+		ink.draw_rect(box, COL_GOD, false, 1.5)
 		_draw_label(box.position + Vector2(8, 13), "%s  %d / %d" % [et.name if e.champion == "" else battle.champion_name(e), ceili(e.hp), int(e.max_hp)], Color.WHITE)
 		y += 22.0
 
@@ -1122,19 +1073,21 @@ func _draw_crosshair(u: Vector2, radius: float, col: Color) -> void:
 	var c := _to_px(u)
 	var fill := col
 	fill.a *= 0.15
-	draw_circle(c, radius * unit, fill)
-	draw_arc(c, radius * unit, 0, TAU, 32, col, 1.5)
-	draw_line(c - Vector2(8, 0), c + Vector2(8, 0), col, 1.5)
-	draw_line(c - Vector2(0, 8), c + Vector2(0, 8), col, 1.5)
+	ink.draw_circle(c, radius * unit, fill)
+	ink.draw_arc(c, radius * unit, 0, TAU, 32, col, 1.5)
+	ink.draw_line(c - Vector2(8, 0), c + Vector2(8, 0), col, 1.5)
+	ink.draw_line(c - Vector2(0, 8), c + Vector2(0, 8), col, 1.5)
 
 
 func _draw_plant_ghost() -> void:
+	if not hex_cache.is_empty():
+		ink.draw_multiline(hex_cache.edges, Color(0, 0, 0, 0.18), 1.0)
 	var c := _to_px(battle.plant_spot(plant_hover))
 	var ok: bool = battle.plant_problem(plant_hover) == ""
 	var r: float = battle.hive_range() * unit
 	_draw_area(c, r, Color(0.6, 1, 0.6, 0.10) if ok else Color(1, 0.4, 0.4, 0.10),
 		Color(0.6, 1, 0.6, 0.7) if ok else Color(1, 0.4, 0.4, 0.7))
-	draw_circle(c, unit * 0.22, COL_SAPLING if ok else Color(1, 0.4, 0.4))
+	world.draw(ink, "sapling", c + Vector2(0, 14), Color.WHITE if ok else Color(1, 0.45, 0.45))
 	_draw_label(c + Vector2(14, -10), "covers %.1f" % battle.path_coverage_at(battle.plant_spot(plant_hover)), Color.WHITE)
 
 
@@ -1146,8 +1099,8 @@ func _special_color(id: String) -> Color:
 func _draw_flower(c: Vector2, col: Color) -> void:
 	for k in 5:
 		var a := TAU * k / 5.0
-		draw_circle(c + Vector2(cos(a), sin(a)) * 6.0, 4.5, col)
-	draw_circle(c, 3.5, Color("#ffe066"))
+		ink.draw_circle(c + Vector2(cos(a), sin(a)) * 6.0, 4.5, col)
+	ink.draw_circle(c, 3.5, Color("#ffe066"))
 
 
 func _draw_dashed(a: Vector2, b: Vector2, col: Color) -> void:
@@ -1155,60 +1108,30 @@ func _draw_dashed(a: Vector2, b: Vector2, col: Color) -> void:
 	var dir := (b - a) / length
 	var s := 0.0
 	while s < length:
-		draw_line(a + dir * s, a + dir * minf(s + 6.0, length), col, 1.5)
+		ink.draw_line(a + dir * s, a + dir * minf(s + 6.0, length), col, 1.5)
 		s += 12.0
 
 
 ## A filled circle with an edge, cut off at the edge of the map so it never covers the panels.
 func _draw_area(c: Vector2, r: float, fill: Color, edge: Color) -> void:
-	var circle := PackedVector2Array()
-	for k in 64:
-		circle.append(c + Vector2.from_angle(TAU * k / 64.0) * r)
-	var m := Vector2(data.map.size[0], data.map.size[1]) * unit
-	var bounds := PackedVector2Array([ORIGIN, ORIGIN + Vector2(m.x, 0), ORIGIN + m, ORIGIN + Vector2(0, m.y)])
-	if fill.a > 0.0:
-		for poly in Geometry2D.intersect_polygons(circle, bounds):
-			draw_colored_polygon(poly, fill)
-	if edge.a > 0.0:
+	var key := Vector3(c.x, c.y, r)
+	if not area_cache.has(key):
+		if area_cache.size() > 200:
+			area_cache.clear()
+		var circle := PackedVector2Array()
+		for k in 64:
+			circle.append(c + Vector2.from_angle(TAU * k / 64.0) * r)
+		var m := Vector2(data.map.size[0], data.map.size[1]) * unit
+		var bounds := PackedVector2Array([ORIGIN, ORIGIN + Vector2(m.x, 0), ORIGIN + m, ORIGIN + Vector2(0, m.y)])
+		var fills := Geometry2D.intersect_polygons(circle, bounds)
 		circle.append(circle[0])
-		for line in Geometry2D.intersect_polyline_with_polygon(circle, bounds):
-			draw_polyline(line, edge, 1.5)
-
-
-## Small enemies first, then big ones, then those that hatch others, then flyers, so a
-## crowd doesn't bury a Cicada or Brood Mantis.
-func _draw_order() -> Array:
-	var small := []
-	var big := []
-	var hatching := []
-	var air := []
-	for e in battle.enemies:
-		if Effects.is_airborne(e):
-			air.append(e)
-		elif battle.enemy_types[e.type].has("hatches"):
-			hatching.append(e)
-		elif _is_big(e.type):
-			big.append(e)
-		else:
-			small.append(e)
-	return small + big + hatching + air
-
-
-func _is_big(type: String) -> bool:
-	return float(battle.enemy_types[type].radius) >= 0.3
-
-
-## Drawing only: small enemies walk along the sides of the path and big ones down the middle,
-## so they overlap less. The rules still treat every enemy as being on the path's center line.
-func _lane_offset(e: Dictionary) -> Vector2:
-	if _is_big(e.type):
-		return Vector2.ZERO
-	return _heading(e).orthogonal() * (0.2 if int(e.id) % 2 == 0 else -0.2)
-
-
-## Which way an enemy is walking.
-func _heading(e: Dictionary) -> Vector2:
-	return (battle.path.position_at(e.dist + 0.3, e.lane) - battle.path.position_at(e.dist - 0.3, e.lane)).normalized()
+		area_cache[key] = [fills, Geometry2D.intersect_polyline_with_polygon(circle, bounds)]
+	if fill.a > 0.0:
+		for poly in area_cache[key][0]:
+			ink.draw_colored_polygon(poly, fill)
+	if edge.a > 0.0:
+		for line in area_cache[key][1]:
+			ink.draw_polyline(line, edge, 1.5)
 
 
 func _draw_range(i: int) -> void:
@@ -1228,115 +1151,66 @@ func _draw_range(i: int) -> void:
 		for n in lanes.size():
 			var p: Vector2 = battle.path.position_at(d, lanes[n])
 			if d >= spans[n].x and d < spans[n].y and not battle.path.in_tunnel(d, lanes[n]) and p.distance_to(battle.trees[i]) <= range_u:
-				draw_circle(_to_px(p), 3.0, Color(1, 1, 0.5, 0.8))
+				ink.draw_circle(_to_px(p), 3.0, Color(1, 1, 0.5, 0.8))
 		d += 0.25
 
 
 func _draw_hive(c: Vector2, h: Dictionary) -> void:
-	var hex := PackedVector2Array()
-	for k in 6:
-		var a := TAU * k / 6.0 + PI / 6.0
-		hex.append(c + Vector2(cos(a), sin(a)) * unit * 0.45)
-	draw_colored_polygon(hex, COL_HIVE)
-	hex.append(hex[0])
-	draw_polyline(hex, COL_HIVE_EDGE, 2.0)
-	if h.honey.center != "":
-		draw_circle(c, unit * 0.23, COL_HIVE_EDGE.darkened(0.4))
-		draw_circle(c, unit * 0.18, Color(battle.honey_types[h.honey.center].color))
-	# Caste mark: a wax ball for Bomb, a lookout ring for Scout
-	match str(h.caste):
-		"bomb":
-			draw_circle(c + Vector2(unit * 0.42, unit * 0.3), unit * 0.14, COL_WAX_BALL)
-			draw_arc(c + Vector2(unit * 0.42, unit * 0.3), unit * 0.14, 0, TAU, 16, Color(0, 0, 0, 0.7), 1.5)
-		"scout":
-			var sc := c + Vector2(unit * 0.42, -unit * 0.3)
-			draw_circle(sc, unit * 0.14, Color(0, 0, 0, 0.7))
-			draw_arc(sc, unit * 0.1, 0, TAU, 16, Color.WHITE, 1.5)
-			draw_line(sc - Vector2(unit * 0.16, 0), sc + Vector2(unit * 0.16, 0), Color.WHITE, 1.0)
-			draw_line(sc - Vector2(0, unit * 0.16), sc + Vector2(0, unit * 0.16), Color.WHITE, 1.0)
-		"mortar":
-			var mc := c + Vector2(unit * 0.42, -unit * 0.3)
-			draw_line(mc + Vector2(-4, 5), mc + Vector2(4, -6), Color("#3a2a1a"), 6.0)
-			draw_circle(mc + Vector2(-4, 6), 4.0, Color("#3a2a1a"))
-		"swarm":
-			var wc := c + Vector2(unit * 0.42, -unit * 0.3)
-			for k in 3:
-				var bp := wc + Vector2(cos(TAU * k / 3.0), sin(TAU * k / 3.0)) * 5.0
-				draw_circle(bp, 2.8, Color("#ffd84a"))
-				draw_circle(bp, 1.2, Color.BLACK)
-		"burst":
-			for k in 6:
-				var dir := Vector2.from_angle(TAU * k / 6.0)
-				draw_line(c + dir * unit * 0.45, c + dir * unit * 0.62, Color("#3a2a1a"), 3.0)
-		"lance":
-			var lc := c + Vector2(unit * 0.42, -unit * 0.3)
-			draw_line(lc + Vector2(-6, 8), lc + Vector2(7, -9), Color.WHITE, 3.0)
-		"static":
-			var sx := c + Vector2(unit * 0.42, -unit * 0.3)
-			draw_polyline(PackedVector2Array([sx + Vector2(3, -9), sx + Vector2(-4, 1), sx + Vector2(4, 0), sx + Vector2(-3, 9)]),
-				Color("#fff27a"), 3.0)
-		"focus":
-			var fc := c + Vector2(unit * 0.42, -unit * 0.3)
-			draw_circle(fc, unit * 0.15, Color(0, 0, 0, 0.7))
-			draw_circle(fc, unit * 0.08, Color("#ff5a5a"))
-		"nurse":
-			var nc := c + Vector2(unit * 0.42, -unit * 0.3)
-			draw_circle(nc, unit * 0.15, Color("#ffc9dc"))
-			draw_line(nc - Vector2(4, 0), nc + Vector2(4, 0), Color("#c2185b"), 2.5)
-			draw_line(nc - Vector2(0, 4), nc + Vector2(0, 4), Color("#c2185b"), 2.5)
-		"fan":
-			var fan := c + Vector2(unit * 0.42, -unit * 0.3)
-			for k in 3:
-				draw_arc(fan + Vector2(-5, 5), 4.0 + k * 4.0, -PI / 2, 0, 8, Color.WHITE, 2.0)
-		"martyr":
-			var dr := c + Vector2(unit * 0.42, -unit * 0.3)
-			draw_circle(dr + Vector2(0, 3), 5.0, Color("#d9452b"))
-			draw_colored_polygon(PackedVector2Array([dr + Vector2(-4.5, 1), dr + Vector2(0, -9), dr + Vector2(4.5, 1)]), Color("#d9452b"))
-		"lookout":
-			var eye := c + Vector2(unit * 0.42, -unit * 0.3)
-			draw_colored_polygon(PackedVector2Array([eye + Vector2(-9, 0), eye + Vector2(0, -6), eye + Vector2(9, 0), eye + Vector2(0, 6)]), Color.WHITE)
-			draw_circle(eye, 3.5, Color.BLACK)
-		"waxworks":
-			var wx := c + Vector2(unit * 0.42, -unit * 0.3)
-			draw_rect(Rect2(wx - Vector2(6, 5), Vector2(12, 10)), COL_WAX_BALL)
-			draw_rect(Rect2(wx - Vector2(6, 5), Vector2(12, 10)), Color(0, 0, 0, 0.7), false, 1.5)
+	var foot := c + Vector2(0, World.FOOT)
+	var crown := c + Vector2(0, World.FOOT - 40.0)  # the middle of the leaves
+	if h.god != "":
+		_draw_ring(foot - Vector2(0, 4), COL_GOD)
+	if world.has(h.caste):
+		world.draw(ink, world.hive_sprite(h), foot)
+	else:  # a type from a mod: the plain tree with a hive on it
+		world.draw(ink, "tree", foot)
+		ink.draw_circle(crown, unit * 0.25, COL_HIVE_EDGE)
+		ink.draw_circle(crown, unit * 0.2, COL_HIVE)
 	if h.mastery >= 0:
 		# A gold star, on the left or right by which mastery it is
-		var star := c + Vector2(unit * (-0.42 if h.mastery == 0 else 0.42), unit * 0.34)
+		var star := c + Vector2(unit * (-0.55 if h.mastery == 0 else 0.55), unit * 0.4)
 		var tips := PackedVector2Array()
 		for k in 10:
 			tips.append(star + Vector2.from_angle(TAU * k / 10.0 - PI / 2) * (7.0 if k % 2 == 0 else 3.2))
-		draw_colored_polygon(tips, COL_GOD)
+		ink.draw_colored_polygon(tips, COL_GOD)
 	if h.god != "":
-		var top := c + Vector2(0, -unit * 0.36)
-		draw_colored_polygon(PackedVector2Array([top + Vector2(-12, 4), top + Vector2(-13, -9), top + Vector2(-6, -2),
+		var top := foot - Vector2(0, 58)
+		ink.draw_colored_polygon(PackedVector2Array([top + Vector2(-12, 4), top + Vector2(-13, -9), top + Vector2(-6, -2),
 			top + Vector2(0, -12), top + Vector2(6, -2), top + Vector2(13, -9), top + Vector2(12, 4)]), COL_GOD)
-		draw_arc(c, unit * 0.52, 0, TAU, 32, COL_GOD, 2.5)
 	if h.stun_t > 0.0:
-		draw_circle(c, unit * 0.45, Color(0, 0, 0, 0.5))
-		draw_line(c + Vector2(-9, -9), c + Vector2(9, 9), Color("#ff5a1f"), 4.0)
-		draw_line(c + Vector2(-9, 9), c + Vector2(9, -9), Color("#ff5a1f"), 4.0)
+		ink.draw_circle(crown, unit * 0.45, Color(0, 0, 0, 0.5))
+		ink.draw_line(crown + Vector2(-9, -9), crown + Vector2(9, 9), Color("#ff5a1f"), 4.0)
+		ink.draw_line(crown + Vector2(-9, 9), crown + Vector2(9, -9), Color("#ff5a1f"), 4.0)
 	if h.web_t > 0.0 and h.honey.center != "red":
 		for k in 4:
-			var arm := Vector2.from_angle(PI * k / 4.0) * unit * 0.55
-			draw_line(c - arm, c + arm, Color(1, 1, 1, 0.8), 1.5)
-		for r in [0.25, 0.45]:
-			draw_arc(c, unit * r, 0, TAU, 8, Color(1, 1, 1, 0.8), 1.5)
+			var arm := Vector2.from_angle(PI * k / 4.0) * unit * 0.65
+			ink.draw_line(crown - arm, crown + arm, Color(1, 1, 1, 0.8), 1.5)
+		for r in [0.3, 0.55]:
+			ink.draw_arc(crown, unit * r, 0, TAU, 8, Color(1, 1, 1, 0.8), 1.5)
+	# Its level, and the honey in its center cell
+	var pips := c + Vector2(0, World.FOOT + 5.0)
+	var left: float = -(battle.max_level() - 1) * 3.5
+	if h.level > 0:
+		ink.draw_rect(Rect2(pips + Vector2(left - 5.0, -4.0), Vector2(battle.max_level() * 7.0 + 3.0, 8.0)), Color(0, 0, 0, 0.45))
 	for k in int(h.level):
-		draw_circle(c + Vector2((k - (battle.max_level() - 1) / 2.0) * 7.0, unit * 0.62), 2.5, Color.WHITE)
+		ink.draw_circle(pips + Vector2(left + k * 7.0, 0), 2.5, Color.WHITE)
+	if h.honey.center != "":
+		var gem := pips + Vector2(left - 10.0, 0)
+		ink.draw_circle(gem, 5.5, Color(0, 0, 0, 0.75))
+		ink.draw_circle(gem, 4.0, Color(battle.honey_types[h.honey.center].color))
 	# Infused specials: essence initial in the special's honey color, above the hive
 	var x: float = -(h.infusions.size() - 1) * 7.0
 	for inf in h.infusions:
 		var kind: String = inf.special.get_slice("_", 1)
-		var badge := c + Vector2(x, -unit * (0.85 if h.god != "" else 0.62))
-		draw_circle(badge, 6.5, Color(0, 0, 0, 0.7))
-		draw_string(ThemeDB.fallback_font, badge + Vector2(-4, 4), kind.substr(0, 1),
+		var badge := c + Vector2(x, -unit * (1.3 if h.god != "" else 1.05))
+		ink.draw_circle(badge, 6.5, Color(0, 0, 0, 0.7))
+		ink.draw_string(ThemeDB.fallback_font, badge + Vector2(-4, 4), kind.substr(0, 1),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, _special_color(inf.special).lightened(0.35))
 		x += 14.0
 
 
 func _draw_label(pos: Vector2, text: String, col: Color) -> void:
-	draw_string(ThemeDB.fallback_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+	ink.draw_string(ThemeDB.fallback_font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
 
 
 # --- UI ----------------------------------------------------------------------
@@ -1824,23 +1698,25 @@ func _refresh_ui() -> void:
 	lbl_status.text = "Wave %s    Lives %d    Wax %d    %s" % [
 		"%d (endless)" % battle.wave if battle.endless else "%d/%d" % [battle.wave, battle.stage_waves()], battle.lives, battle.wax, "  ".join(ess)]
 
+	var phase := ""
 	match battle.state:
 		"build":
-			lbl_phase.text = "Build phase: click a tree to build or inspect. Space starts the wave."
+			phase = "Build phase: click a tree to build or inspect. Space starts the wave."
 			if auto_next and battle.wave > 0:
-				lbl_phase.text += "      Auto: next wave in %d s" % ceili(AUTO_SECONDS - auto_t)
+				phase += "      Auto: next wave in %d s" % ceili(AUTO_SECONDS - auto_t)
 		"wave":
-			lbl_phase.text = "Wave %d: %d still to spawn, %d on the path%s" % [
+			phase = "Wave %d: %d still to spawn, %d on the path%s" % [
 				battle.wave, battle.spawn_queue.size(), battle.enemies.size(), "   (PAUSED)" if paused else ""]
 			if battle.weather != "":
-				lbl_phase.text += "      " + battle.weather_types[battle.weather].name
+				phase += "      " + battle.weather_types[battle.weather].name
 		"lost":
-			lbl_phase.text = "The hive was overrun on wave %d%s. Press R to restart." % [battle.wave,
+			phase = "The hive was overrun on wave %d%s. Press R to restart." % [battle.wave,
 				", after holding the whole stage" if battle.endless else ""]
 		"won":
-			lbl_phase.text = "All %d waves held! Keep going to see how long your hives last, or press R for a new game." % battle.stage_waves()
+			phase = "All %d waves held! Keep going to see how long your hives last, or press R for a new game." % battle.stage_waves()
 	if message_time > 0.0:
-		lbl_phase.text += "      " + message
+		phase += "      " + message
+	lbl_phase.text = phase
 
 	var n: int = battle.wave + 1
 	if battle.is_active() and (battle.endless or n <= battle.stage_waves()):
@@ -1982,13 +1858,14 @@ func _refresh_selection() -> void:
 	for id in difficulty_buttons:
 		difficulty_buttons[id].set_pressed_no_signal(id == difficulty)
 	var cap: Dictionary = battle.captain
-	lbl_gifts.text = "Captain: level %d, %.0f damage, range %.1f%s. Right-click the map to send it somewhere." % [
+	var perks := "Captain: level %d, %.0f damage, range %.1f%s. Right-click the map to send it somewhere." % [
 		cap.level + 1, battle.captain_damage(), float(battle.captain_type.range),
 		", next level %d%%" % floori(100.0 * cap.xp / battle.captain_xp_needed()) if battle.captain_xp_needed() < INF else ", top level"]
 	if not battle.has_captain():
-		lbl_gifts.text = "No Captain in this challenge."
+		perks = "No Captain in this challenge."
 	if not battle.gifts.is_empty():
-		lbl_gifts.text += "\nGifts: " + ", ".join(battle.gifts.map(func(id): return battle.gift_types[id].name))
+		perks += "\nGifts: " + ", ".join(battle.gifts.map(func(id): return battle.gift_types[id].name))
+	lbl_gifts.text = perks
 	for id in colony_buttons:
 		var ct: Dictionary = battle.colony_types[id]
 		var cost: int = battle.colony_cost(id)
@@ -2024,23 +1901,23 @@ func _refresh_selection() -> void:
 	var next_rate := ""
 	if h.level < battle.max_level():
 		next_rate = " (next level: %.2f/s)" % (battle.hive_rate(i) * float(data.balance.hive.level_rate_mult))
-	lbl_selection.text = "Hive level %d/%d: %.2f stings/s%s, %.1f damage each, %.1f DPS, range %.1f, covers %.1f units of path." % [
+	var about := "Hive level %d/%d: %.2f stings/s%s, %.1f damage each, %.1f DPS, range %.1f, covers %.1f units of path." % [
 		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(i), cover]
 	var done: Array = battle.damage_share(i)
 	if done[0] > 0.0:
-		lbl_selection.text += " Damage so far: %s, %d%% of all." % [_big_number(done[0]), roundi(done[1] * 100)]
+		about += " Damage so far: %s, %d%% of all." % [_big_number(done[0]), roundi(done[1] * 100)]
 	if h.stun_t > 0.0:
-		lbl_selection.text += " STOPPED for %.1f s." % h.stun_t
+		about += " STOPPED for %.1f s." % h.stun_t
 	elif battle.web_mult(i) < 1.0:
-		lbl_selection.text += " WEBBED for %.1f s: slower attacks." % h.web_t
+		about += " WEBBED for %.1f s: slower attacks." % h.web_t
 	elif battle.nurse_boost(i) > 1.0:
-		lbl_selection.text += " A Nurse is speeding it up."
+		about += " A Nurse is speeding it up."
 	if battle.nurse_boost(i, "boost_range") > 1.0:
-		lbl_selection.text += " A Lookout gives it more reach."
+		about += " A Lookout gives it more reach."
 	if battle.caste_of(i).has("pollen_cost") and h.pollen.values().max() < float(battle.caste_of(i).pollen_cost):
-		lbl_selection.text += " OUT OF POLLEN: weak stings."
+		about += " OUT OF POLLEN: weak stings."
 	if h.cells.size() < Honeycomb.FULL_CELLS:
-		lbl_selection.text += " At level %d its honeycomb grows to %d cells." % [
+		about += " At level %d its honeycomb grows to %d cells." % [
 			int(data.balance.honeycomb.full_comb_level), Honeycomb.FULL_CELLS]
 	var choices: Array = battle.mastery_choices(i)
 	for k in choices.size():
@@ -2049,9 +1926,10 @@ func _refresh_selection() -> void:
 		master_buttons[k].tooltip_text = choices[k].desc
 		master_buttons[k].disabled = not battle.can_master(i, k)
 	if not choices.is_empty():
-		lbl_selection.text += " MASTERY: pick one for good. %s: %s. %s: %s." % [choices[0].name, choices[0].desc, choices[1].name, choices[1].desc]
+		about += " MASTERY: pick one for good. %s: %s. %s: %s." % [choices[0].name, choices[0].desc, choices[1].name, choices[1].desc]
 	elif h.mastery < 0:
-		lbl_selection.text += " At level %d it can pick a mastery." % int(data.balance.hive.mastery_level)
+		about += " At level %d it can pick a mastery." % int(data.balance.hive.mastery_level)
+	lbl_selection.text = about
 	btn_upgrade.visible = true
 	btn_sell.visible = true
 	btn_aim.visible = battle.is_aimed(i)

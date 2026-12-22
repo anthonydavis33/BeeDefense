@@ -73,14 +73,43 @@ def find_images(obj) -> list[bytes]:
     return found
 
 
+def with_files(obj):
+    """Replace {"file": "path"} in a body with the image as Base64Image (paths from the repo root)."""
+    if isinstance(obj, dict):
+        if set(obj) == {"file"}:
+            data = (REPO_ROOT / obj["file"]).read_bytes()
+            return {"type": "base64", "base64": base64.b64encode(data).decode(), "format": "png"}
+        return {k: with_files(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [with_files(v) for v in obj]
+    return obj
+
+
 def generate(entry: dict) -> list[bytes]:
-    resp = request("POST", "/" + entry["endpoint"], entry["body"])
+    resp = request("POST", "/" + entry["endpoint"], with_files(entry["body"]))
     if "background_job_id" in resp and not find_images(resp):
+        tileset_id = resp.get("tileset_id")
         resp = wait_for_job(resp["background_job_id"])
+        tileset_id = tileset_id or (resp.get("last_response") or {}).get("tileset_id")
+        if tileset_id:
+            return tileset_images(entry, tileset_id)
     usage = resp.get("usage")
     if usage:
         print(f"  usage: {usage}")
     return find_images(resp)
+
+
+def tileset_images(entry: dict, tileset_id: str) -> list[bytes]:
+    """A finished tileset: saves its tiles' corners next to the output as JSON, and returns the
+    sheet first and then each tile (in the same order as the JSON)."""
+    t = request("GET", f"/tilesets/{tileset_id}")
+    tiles = t["tileset"]["tiles"]
+    info = [{"file": k + 1, "id": x["id"], "corners": x["corners"], "pattern_4x4": x["pattern_4x4"]} for k, x in enumerate(tiles)]
+    out = REPO_ROOT / entry["out"]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.with_suffix(".json").write_text(json.dumps({"tileset_id": tileset_id, "metadata": t.get("metadata"), "tiles": info}, indent=1))
+    sheet = find_images(t.get("sheet")) if t.get("sheet") else []
+    return (sheet or [b""])[:1] + [base64.b64decode(x["image"]["base64"] if isinstance(x["image"], dict) else x["image"]) for x in tiles]
 
 
 def cmd_balance(_args) -> None:

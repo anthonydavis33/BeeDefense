@@ -253,9 +253,29 @@ static func tick(e: Dictionary, dt: float, slow_cap: float, dealt: Dictionary) -
 		e["shield"] = minf(e.shield_max, e.shield + e.shield_rate * dt)
 	if e.burrows and not is_held(e):
 		e["burrow_clock"] = fmod(e.burrow_clock + dt, e.burrow_up + e.burrow_down)
-	for key in ["chill_t", "freeze_t", "thaw_t", "crack_t", "turn_t", "surface_t", "haste_t", "curl_t", "coat_t", "hush_t", "bounty_t"]:
-		if e[key] > 0.0:
-			e[key] -= dt
+	# Written out, because every enemy runs this at every step and a loop over the names is much slower
+	if e.chill_t > 0.0:
+		e.chill_t -= dt
+	if e.freeze_t > 0.0:
+		e.freeze_t -= dt
+	if e.thaw_t > 0.0:
+		e.thaw_t -= dt
+	if e.crack_t > 0.0:
+		e.crack_t -= dt
+	if e.turn_t > 0.0:
+		e.turn_t -= dt
+	if e.surface_t > 0.0:
+		e.surface_t -= dt
+	if e.haste_t > 0.0:
+		e.haste_t -= dt
+	if e.curl_t > 0.0:
+		e.curl_t -= dt
+	if e.coat_t > 0.0:
+		e.coat_t -= dt
+	if e.hush_t > 0.0:
+		e.hush_t -= dt
+	if e.bounty_t > 0.0:
+		e.bounty_t -= dt
 	if e.chill_t <= 0.0:
 		e["chill"] = 0
 	if e.burn_t > 0.0:
@@ -281,13 +301,14 @@ static func tick(e: Dictionary, dt: float, slow_cap: float, dealt: Dictionary) -
 	if e.reveal_t > 0.0:
 		e["reveal_t"] -= dt
 	var total: float = e.coat_slow if e.coat_t > 0.0 else 0.0
-	for src in e.slows.keys():
-		var s: Array = e.slows[src]
-		s[1] -= dt
-		if s[1] <= 0.0:
-			e.slows.erase(src)
-		else:
-			total += s[0]
+	if not e.slows.is_empty():
+		for src in e.slows.keys():
+			var s: Array = e.slows[src]
+			s[1] -= dt
+			if s[1] <= 0.0:
+				e.slows.erase(src)
+			else:
+				total += s[0]
 	e["slow"] = minf(total, slow_cap)
 
 

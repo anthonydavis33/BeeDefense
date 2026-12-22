@@ -1,0 +1,1762 @@
+{
+  "_note": "Each themed hive tree in the five honey colors, built from art/style/hives/theme/<type>.png. Combos are shown as in-game effects, not sprites. Run: python tools/pixellab/pixellab.py manifest art/hives_color.json [--go]",
+  "colors": {
+    "red": "filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves",
+    "purple": "filled with thick sticky purple honey dripping down, dusky violet tint on the leaves",
+    "green": "filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves",
+    "blue": "filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves",
+    "amber": "coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves"
+  },
+  "assets": [
+    {
+      "id": "sting_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/sting_red.png",
+      "body": {
+        "description": "a classic sturdy round oak tree with fresh green leaves and a large clearly visible golden straw beehive skep with a sharp stinger set in the middle of its canopy, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/sting.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "sting_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/sting_purple.png",
+      "body": {
+        "description": "a classic sturdy round oak tree with fresh green leaves and a large clearly visible golden straw beehive skep with a sharp stinger set in the middle of its canopy, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/sting.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "sting_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/sting_green.png",
+      "body": {
+        "description": "a classic sturdy round oak tree with fresh green leaves and a large clearly visible golden straw beehive skep with a sharp stinger set in the middle of its canopy, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/sting.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "sting_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/sting_blue.png",
+      "body": {
+        "description": "a classic sturdy round oak tree with fresh green leaves and a large clearly visible golden straw beehive skep with a sharp stinger set in the middle of its canopy, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/sting.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "sting_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/sting_amber.png",
+      "body": {
+        "description": "a classic sturdy round oak tree with fresh green leaves and a large clearly visible golden straw beehive skep with a sharp stinger set in the middle of its canopy, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/sting.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "bomb_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/bomb_red.png",
+      "body": {
+        "description": "a gnarled dark scorched oak tree with smoky grey-green leaves and a round red bomb-shaped beehive with a lit fuse hanging in its branches, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/bomb.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "bomb_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/bomb_purple.png",
+      "body": {
+        "description": "a gnarled dark scorched oak tree with smoky grey-green leaves and a round red bomb-shaped beehive with a lit fuse hanging in its branches, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/bomb.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "bomb_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/bomb_green.png",
+      "body": {
+        "description": "a gnarled dark scorched oak tree with smoky grey-green leaves and a round red bomb-shaped beehive with a lit fuse hanging in its branches, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/bomb.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "bomb_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/bomb_blue.png",
+      "body": {
+        "description": "a gnarled dark scorched oak tree with smoky grey-green leaves and a round red bomb-shaped beehive with a lit fuse hanging in its branches, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/bomb.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "bomb_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/bomb_amber.png",
+      "body": {
+        "description": "a gnarled dark scorched oak tree with smoky grey-green leaves and a round red bomb-shaped beehive with a lit fuse hanging in its branches, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/bomb.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "scout_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/scout_red.png",
+      "body": {
+        "description": "a tall slender pine tree with a large clearly visible tall golden tower beehive with a brass telescope on top, set in the middle of the tree, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/scout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "scout_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/scout_purple.png",
+      "body": {
+        "description": "a tall slender pine tree with a large clearly visible tall golden tower beehive with a brass telescope on top, set in the middle of the tree, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/scout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "scout_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/scout_green.png",
+      "body": {
+        "description": "a tall slender pine tree with a large clearly visible tall golden tower beehive with a brass telescope on top, set in the middle of the tree, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/scout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "scout_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/scout_blue.png",
+      "body": {
+        "description": "a tall slender pine tree with a large clearly visible tall golden tower beehive with a brass telescope on top, set in the middle of the tree, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/scout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "scout_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/scout_amber.png",
+      "body": {
+        "description": "a tall slender pine tree with a large clearly visible tall golden tower beehive with a brass telescope on top, set in the middle of the tree, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/scout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "mortar_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/mortar_red.png",
+      "body": {
+        "description": "a thick squat stump-like tree with a short broad canopy and a large clearly visible golden beehive with a dark cannon barrel pointing up, set in the middle of its canopy, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/mortar.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "mortar_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/mortar_purple.png",
+      "body": {
+        "description": "a thick squat stump-like tree with a short broad canopy and a large clearly visible golden beehive with a dark cannon barrel pointing up, set in the middle of its canopy, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/mortar.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "mortar_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/mortar_green.png",
+      "body": {
+        "description": "a thick squat stump-like tree with a short broad canopy and a large clearly visible golden beehive with a dark cannon barrel pointing up, set in the middle of its canopy, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/mortar.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "mortar_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/mortar_blue.png",
+      "body": {
+        "description": "a thick squat stump-like tree with a short broad canopy and a large clearly visible golden beehive with a dark cannon barrel pointing up, set in the middle of its canopy, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/mortar.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "mortar_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/mortar_amber.png",
+      "body": {
+        "description": "a thick squat stump-like tree with a short broad canopy and a large clearly visible golden beehive with a dark cannon barrel pointing up, set in the middle of its canopy, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/mortar.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "swarm_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/swarm_red.png",
+      "body": {
+        "description": "a bushy round tree with a large clearly visible golden beehive in the middle of its canopy and a cloud of many tiny bees buzzing around it, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/swarm.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "swarm_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/swarm_purple.png",
+      "body": {
+        "description": "a bushy round tree with a large clearly visible golden beehive in the middle of its canopy and a cloud of many tiny bees buzzing around it, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/swarm.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "swarm_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/swarm_green.png",
+      "body": {
+        "description": "a bushy round tree with a large clearly visible golden beehive in the middle of its canopy and a cloud of many tiny bees buzzing around it, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/swarm.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "swarm_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/swarm_blue.png",
+      "body": {
+        "description": "a bushy round tree with a large clearly visible golden beehive in the middle of its canopy and a cloud of many tiny bees buzzing around it, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/swarm.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "swarm_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/swarm_amber.png",
+      "body": {
+        "description": "a bushy round tree with a large clearly visible golden beehive in the middle of its canopy and a cloud of many tiny bees buzzing around it, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/swarm.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "burst_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/burst_red.png",
+      "body": {
+        "description": "a spiky thorny tree with sharp pointed leaves and a golden beehive bristling with white spikes in its branches, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/burst.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "burst_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/burst_purple.png",
+      "body": {
+        "description": "a spiky thorny tree with sharp pointed leaves and a golden beehive bristling with white spikes in its branches, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/burst.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "burst_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/burst_green.png",
+      "body": {
+        "description": "a spiky thorny tree with sharp pointed leaves and a golden beehive bristling with white spikes in its branches, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/burst.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "burst_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/burst_blue.png",
+      "body": {
+        "description": "a spiky thorny tree with sharp pointed leaves and a golden beehive bristling with white spikes in its branches, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/burst.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "burst_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/burst_amber.png",
+      "body": {
+        "description": "a spiky thorny tree with sharp pointed leaves and a golden beehive bristling with white spikes in its branches, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/burst.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lance_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lance_red.png",
+      "body": {
+        "description": "a straight tall birch tree with pale bark and a large clearly visible golden beehive pierced by a long silver spear, set in the middle of its canopy, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lance.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lance_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lance_purple.png",
+      "body": {
+        "description": "a straight tall birch tree with pale bark and a large clearly visible golden beehive pierced by a long silver spear, set in the middle of its canopy, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lance.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lance_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lance_green.png",
+      "body": {
+        "description": "a straight tall birch tree with pale bark and a large clearly visible golden beehive pierced by a long silver spear, set in the middle of its canopy, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lance.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lance_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lance_blue.png",
+      "body": {
+        "description": "a straight tall birch tree with pale bark and a large clearly visible golden beehive pierced by a long silver spear, set in the middle of its canopy, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lance.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lance_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lance_amber.png",
+      "body": {
+        "description": "a straight tall birch tree with pale bark and a large clearly visible golden beehive pierced by a long silver spear, set in the middle of its canopy, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lance.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "static_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/static_red.png",
+      "body": {
+        "description": "a tree with blue-tinged leaves crackling with tiny yellow sparks and a bright blue beehive in its branches, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/static.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "static_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/static_purple.png",
+      "body": {
+        "description": "a tree with blue-tinged leaves crackling with tiny yellow sparks and a bright blue beehive in its branches, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/static.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "static_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/static_green.png",
+      "body": {
+        "description": "a tree with blue-tinged leaves crackling with tiny yellow sparks and a bright blue beehive in its branches, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/static.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "static_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/static_blue.png",
+      "body": {
+        "description": "a tree with blue-tinged leaves crackling with tiny yellow sparks and a bright blue beehive in its branches, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/static.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "static_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/static_amber.png",
+      "body": {
+        "description": "a tree with blue-tinged leaves crackling with tiny yellow sparks and a bright blue beehive in its branches, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/static.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "focus_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/focus_red.png",
+      "body": {
+        "description": "a neat round topiary tree with a golden beehive painted with a big red and white bullseye target in its branches, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/focus.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "focus_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/focus_purple.png",
+      "body": {
+        "description": "a neat round topiary tree with a golden beehive painted with a big red and white bullseye target in its branches, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/focus.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "focus_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/focus_green.png",
+      "body": {
+        "description": "a neat round topiary tree with a golden beehive painted with a big red and white bullseye target in its branches, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/focus.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "focus_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/focus_blue.png",
+      "body": {
+        "description": "a neat round topiary tree with a golden beehive painted with a big red and white bullseye target in its branches, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/focus.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "focus_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/focus_amber.png",
+      "body": {
+        "description": "a neat round topiary tree with a golden beehive painted with a big red and white bullseye target in its branches, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/focus.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "nurse_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/nurse_red.png",
+      "body": {
+        "description": "a gentle blossoming tree covered in soft pink and white flowers with a white beehive marked with a red cross tucked in its branches, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/nurse.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "nurse_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/nurse_purple.png",
+      "body": {
+        "description": "a gentle blossoming tree covered in soft pink and white flowers with a white beehive marked with a red cross tucked in its branches, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/nurse.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "nurse_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/nurse_green.png",
+      "body": {
+        "description": "a gentle blossoming tree covered in soft pink and white flowers with a white beehive marked with a red cross tucked in its branches, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/nurse.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "nurse_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/nurse_blue.png",
+      "body": {
+        "description": "a gentle blossoming tree covered in soft pink and white flowers with a white beehive marked with a red cross tucked in its branches, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/nurse.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "nurse_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/nurse_amber.png",
+      "body": {
+        "description": "a gentle blossoming tree covered in soft pink and white flowers with a white beehive marked with a red cross tucked in its branches, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/nurse.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "fan_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/fan_red.png",
+      "body": {
+        "description": "a wide windswept tree with leaves blowing to one side and a golden beehive with two big clear bee wings in its branches, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/fan.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "fan_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/fan_purple.png",
+      "body": {
+        "description": "a wide windswept tree with leaves blowing to one side and a golden beehive with two big clear bee wings in its branches, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/fan.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "fan_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/fan_green.png",
+      "body": {
+        "description": "a wide windswept tree with leaves blowing to one side and a golden beehive with two big clear bee wings in its branches, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/fan.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "fan_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/fan_blue.png",
+      "body": {
+        "description": "a wide windswept tree with leaves blowing to one side and a golden beehive with two big clear bee wings in its branches, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/fan.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "fan_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/fan_amber.png",
+      "body": {
+        "description": "a wide windswept tree with leaves blowing to one side and a golden beehive with two big clear bee wings in its branches, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/fan.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "martyr_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/martyr_red.png",
+      "body": {
+        "description": "a dark red autumn maple tree with crimson leaves and a large clearly visible dark crimson beehive with one giant black stinger, set in the middle of its canopy, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/martyr.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "martyr_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/martyr_purple.png",
+      "body": {
+        "description": "a dark red autumn maple tree with crimson leaves and a large clearly visible dark crimson beehive with one giant black stinger, set in the middle of its canopy, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/martyr.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "martyr_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/martyr_green.png",
+      "body": {
+        "description": "a dark red autumn maple tree with crimson leaves and a large clearly visible dark crimson beehive with one giant black stinger, set in the middle of its canopy, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/martyr.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "martyr_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/martyr_blue.png",
+      "body": {
+        "description": "a dark red autumn maple tree with crimson leaves and a large clearly visible dark crimson beehive with one giant black stinger, set in the middle of its canopy, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/martyr.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "martyr_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/martyr_amber.png",
+      "body": {
+        "description": "a dark red autumn maple tree with crimson leaves and a large clearly visible dark crimson beehive with one giant black stinger, set in the middle of its canopy, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/martyr.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lookout_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lookout_red.png",
+      "body": {
+        "description": "a very tall poplar tree with a golden beehive and a tall pole with a red pennant flag at its top, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lookout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lookout_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lookout_purple.png",
+      "body": {
+        "description": "a very tall poplar tree with a golden beehive and a tall pole with a red pennant flag at its top, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lookout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lookout_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lookout_green.png",
+      "body": {
+        "description": "a very tall poplar tree with a golden beehive and a tall pole with a red pennant flag at its top, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lookout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lookout_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lookout_blue.png",
+      "body": {
+        "description": "a very tall poplar tree with a golden beehive and a tall pole with a red pennant flag at its top, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lookout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "lookout_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/lookout_amber.png",
+      "body": {
+        "description": "a very tall poplar tree with a golden beehive and a tall pole with a red pennant flag at its top, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/lookout.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "waxworks_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/waxworks_red.png",
+      "body": {
+        "description": "a pale tree with cream colored leaves and a cream beehive surrounded by stacked white wax candles and honeycomb blocks in its branches, the beehive filled with glowing red burning honey, small embers and flames rising, warm red-orange glow on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/waxworks.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "waxworks_purple",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/waxworks_purple.png",
+      "body": {
+        "description": "a pale tree with cream colored leaves and a cream beehive surrounded by stacked white wax candles and honeycomb blocks in its branches, the beehive filled with thick sticky purple honey dripping down, dusky violet tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/waxworks.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "waxworks_green",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/waxworks_green.png",
+      "body": {
+        "description": "a pale tree with cream colored leaves and a cream beehive surrounded by stacked white wax candles and honeycomb blocks in its branches, the beehive filled with bubbling toxic green poison honey, green drips and little poison bubbles, sickly green tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/waxworks.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "waxworks_blue",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/waxworks_blue.png",
+      "body": {
+        "description": "a pale tree with cream colored leaves and a cream beehive surrounded by stacked white wax candles and honeycomb blocks in its branches, the beehive filled with icy pale blue frozen honey, frost and small icicles, snow dusting the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/waxworks.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    },
+    {
+      "id": "waxworks_amber",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/color/waxworks_amber.png",
+      "body": {
+        "description": "a pale tree with cream colored leaves and a cream beehive surrounded by stacked white wax candles and honeycomb blocks in its branches, the beehive coated in thick golden amber honey, glossy amber drips, warm golden tint on the leaves, the tree keeps its own shape, seen from above, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "init_image": {
+          "file": "art/style/hives/theme/waxworks.png"
+        },
+        "init_image_strength": 200,
+        "seed": 71
+      }
+    }
+  ]
+}

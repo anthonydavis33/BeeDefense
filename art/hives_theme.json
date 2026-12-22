@@ -1,0 +1,335 @@
+{
+  "_note": "A themed tree with its hive, one per hive type (approved look: bomb, nurse and static). Run: python tools/pixellab/pixellab.py manifest art/hives_theme.json [--go]",
+  "themes": {
+    "sting": "a classic sturdy round oak tree with fresh green leaves and a large clearly visible golden straw beehive skep with a sharp stinger set in the middle of its canopy",
+    "bomb": "a gnarled dark scorched oak tree with smoky grey-green leaves and a round red bomb-shaped beehive with a lit fuse hanging in its branches",
+    "scout": "a tall slender pine tree with a large clearly visible tall golden tower beehive with a brass telescope on top, set in the middle of the tree",
+    "mortar": "a thick squat stump-like tree with a short broad canopy and a large clearly visible golden beehive with a dark cannon barrel pointing up, set in the middle of its canopy",
+    "swarm": "a big bushy round tree with four small golden straw beehive skeps hanging spread around its canopy, little bees flying between them",
+    "burst": "a spiky thorny tree with sharp pointed leaves and one large golden beehive in the middle of its canopy covered in many round glowing honey bulbs and pods sticking out all around it",
+    "lance": "a straight tall birch tree with pale bark and a large clearly visible golden beehive pierced by a long silver spear, set in the middle of its canopy",
+    "static": "a tree with blue-tinged leaves crackling with tiny yellow sparks and a bright blue beehive in its branches",
+    "focus": "a neat round topiary tree with a golden beehive painted with a big red and white bullseye target in its branches",
+    "nurse": "a gentle blossoming tree covered in soft pink and white flowers with a white beehive marked with a red cross tucked in its branches",
+    "fan": "a wide windswept tree with leaves blowing to one side and a golden beehive with two big clear bee wings in its branches",
+    "martyr": "a dark red autumn maple tree with crimson leaves and a large clearly visible dark crimson beehive with one giant black stinger, set in the middle of its canopy",
+    "lookout": "a very tall big poplar tree filling the whole image, a large clearly visible golden beehive in the middle of its canopy and a tall pole with a big red pennant flag rising from the top",
+    "waxworks": "a pale tree with cream colored leaves and a cream beehive surrounded by stacked white wax candles and honeycomb blocks in its branches"
+  },
+  "assets": [
+    {
+      "id": "sting",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/sting.png",
+      "body": {
+        "description": "a classic sturdy round oak tree with fresh green leaves and a large clearly visible golden straw beehive skep with a sharp stinger set in the middle of its canopy, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 62
+      }
+    },
+    {
+      "id": "bomb",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/bomb.png",
+      "body": {
+        "description": "a gnarled dark scorched oak tree with smoky grey-green leaves and a round red bomb-shaped beehive with a lit fuse hanging in its branches, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 61
+      }
+    },
+    {
+      "id": "scout",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/scout.png",
+      "body": {
+        "description": "a tall slender pine tree with a large clearly visible tall golden tower beehive with a brass telescope on top, set in the middle of the tree, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 62
+      }
+    },
+    {
+      "id": "mortar",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/mortar.png",
+      "body": {
+        "description": "a thick squat stump-like tree with a short broad canopy and a large clearly visible golden beehive with a dark cannon barrel pointing up, set in the middle of its canopy, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 62
+      }
+    },
+    {
+      "id": "swarm",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/swarm.png",
+      "body": {
+        "description": "a big bushy round tree with four small golden straw beehive skeps hanging spread around its canopy, little bees flying between them, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 83,
+        "init_image": {
+          "file": "art/style/hives/try/swarm_init.png"
+        },
+        "init_image_strength": 250
+      }
+    },
+    {
+      "id": "burst",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/burst.png",
+      "body": {
+        "description": "a spiky thorny tree with sharp pointed leaves and one large golden beehive in the middle of its canopy made of a cluster of round striped honey bulbs bunched together, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 83,
+        "init_image": {
+          "file": "art/style/hives/try/burst_init.png"
+        },
+        "init_image_strength": 300
+      }
+    },
+    {
+      "id": "lance",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/lance.png",
+      "body": {
+        "description": "a straight tall birch tree with pale bark and a large clearly visible golden beehive pierced by a long silver spear, set in the middle of its canopy, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 62,
+        "init_image": {
+          "file": "art/style/hives/try/lance_theme_init.png"
+        },
+        "init_image_strength": 250
+      }
+    },
+    {
+      "id": "static",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/static.png",
+      "body": {
+        "description": "a tree with blue-tinged leaves crackling with tiny yellow sparks and a bright blue beehive in its branches, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 61
+      }
+    },
+    {
+      "id": "focus",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/focus.png",
+      "body": {
+        "description": "a neat round topiary tree with a golden beehive painted with a big red and white bullseye target in its branches, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 61
+      }
+    },
+    {
+      "id": "nurse",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/nurse.png",
+      "body": {
+        "description": "a gentle blossoming tree covered in soft pink and white flowers with a white beehive marked with a red cross tucked in its branches, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 61
+      }
+    },
+    {
+      "id": "fan",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/fan.png",
+      "body": {
+        "description": "a wide windswept tree with leaves blowing to one side and a golden beehive with two big clear bee wings in its branches, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 61
+      }
+    },
+    {
+      "id": "martyr",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/martyr.png",
+      "body": {
+        "description": "a dark red autumn maple tree with crimson leaves and a large clearly visible dark crimson beehive with one giant black stinger, set in the middle of its canopy, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 62,
+        "init_image": {
+          "file": "art/style/hives/try/martyr_theme_init.png"
+        },
+        "init_image_strength": 250
+      }
+    },
+    {
+      "id": "lookout",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/lookout.png",
+      "body": {
+        "description": "a very tall big poplar tree filling the whole image, a large clearly visible golden beehive in the middle of its canopy and a tall pole with a big red pennant flag rising from the top, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 84,
+        "init_image": {
+          "file": "art/style/hives/try/lookout_init.png"
+        },
+        "init_image_strength": 250
+      }
+    },
+    {
+      "id": "waxworks",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/hives/theme/waxworks.png",
+      "body": {
+        "description": "a pale tree with cream colored leaves and a cream beehive surrounded by stacked white wax candles and honeycomb blocks in its branches, seen from above, the tree and hive drawn together as one, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 61
+      }
+    }
+  ]
+}

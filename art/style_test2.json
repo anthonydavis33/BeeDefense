@@ -1,0 +1,119 @@
+{
+  "_note": "Style test, round 2. Run: python tools/pixellab/pixellab.py manifest art/style_test2.json [--go]",
+  "assets": [
+    {
+      "id": "tree_hive_a",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/test2/tree_hive_a.png",
+      "body": {
+        "description": "round leafy tree seen from above with a golden straw beehive skep nestled in the canopy, hive entrance hole facing the viewer, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 11
+      }
+    },
+    {
+      "id": "tree_hive_b",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/test2/tree_hive_b.png",
+      "body": {
+        "description": "round leafy tree seen from above with a golden straw beehive skep nestled in the canopy, hive entrance hole facing the viewer, teal green leaves, soft shadow under the tree, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        },
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 12,
+        "init_image": {
+          "file": "art/style/test/tree_hive_init.png"
+        },
+        "init_image_strength": 300
+      }
+    },
+    {
+      "id": "wasp_fly",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/test2/wasp_fly.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/test/wasp.png"
+        },
+        "action": "flying forward toward the top of the image, wings beating fast, body steady, seen from above",
+        "frame_count": 4,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "beetle_walk",
+      "endpoint": "animate-with-text-v3",
+      "out": "art/style/test2/beetle_walk.png",
+      "body": {
+        "first_frame": {
+          "file": "art/style/test/beetle.png"
+        },
+        "action": "crawling forward toward the top of the image, six legs stepping in alternating pairs, seen from above",
+        "frame_count": 8,
+        "no_background": true,
+        "seed": 1
+      }
+    },
+    {
+      "id": "ground_path",
+      "endpoint": "create-tileset",
+      "out": "art/style/test2/ground_path.png",
+      "body": {
+        "lower_description": "lush green meadow grass with short tufts",
+        "upper_description": "soft packed brown dirt path, smooth earth with only a few tiny pebbles",
+        "transition_description": "grass tufts spilling over the edge of the dirt",
+        "tile_size": {
+          "width": 16,
+          "height": 16
+        },
+        "transition_size": 0.25,
+        "mode": "standard",
+        "shading": "medium shading",
+        "detail": "medium detail",
+        "raggedness": 0.5,
+        "seed": 1
+      }
+    },
+    {
+      "id": "ground_grass",
+      "endpoint": "create-tileset",
+      "out": "art/style/test2/ground_grass.png",
+      "body": {
+        "lower_description": "lush green meadow grass with short tufts",
+        "lower_base_tile_id": "5e9fc224-88a6-4516-a4a5-5cc8fde54dde",
+        "upper_description": "slightly darker lush grass with clover leaves and a few tiny white and yellow flowers",
+        "tile_size": {
+          "width": 16,
+          "height": 16
+        },
+        "transition_size": 0.0,
+        "mode": "standard",
+        "shading": "medium shading",
+        "detail": "medium detail",
+        "raggedness": 0.7,
+        "seed": 2
+      }
+    }
+  ]
+}

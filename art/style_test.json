@@ -1,0 +1,149 @@
+{
+  "_note": "Style test: a few sprites in the style of the references, to approve before the rest. Palette: art/style/palette.png. Run: python tools/pixellab/pixellab.py manifest art/style_test.json [--go]",
+  "assets": [
+    {
+      "id": "tree",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/test/tree.png",
+      "body": {
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "description": "round leafy tree canopy seen from above, teal green leaves, dark trunk shadow at the bottom edge, cozy lush top-down pixel art, rich greens, soft dark shadow underneath, chunky leaf clusters, hand-crafted look",
+        "image_size": {
+          "width": 64,
+          "height": 64
+        }
+      }
+    },
+    {
+      "id": "hive",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/test/hive.png",
+      "body": {
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "description": "golden straw beehive skep with a small dark entrance hole and honey drips, game tower, cozy lush top-down pixel art, rich greens, soft dark shadow underneath, chunky leaf clusters, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        }
+      }
+    },
+    {
+      "id": "wasp",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/test/wasp.png",
+      "body": {
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "description": "angry wasp insect with yellow and black stripes and clear wings, seen from above, game enemy, cozy lush top-down pixel art, rich greens, soft dark shadow underneath, chunky leaf clusters, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        }
+      }
+    },
+    {
+      "id": "beetle",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/test/beetle.png",
+      "body": {
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 2,
+        "description": "armored beetle insect seen from directly above, symmetrical, glossy dark green shell split down the middle, six short dark legs, small head with antennae, game enemy sprite, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        }
+      }
+    },
+    {
+      "id": "flower_red",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/test/flower_red.png",
+      "body": {
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 1,
+        "description": "small patch of red flowers with green leaves, cozy lush top-down pixel art, rich greens, soft dark shadow underneath, chunky leaf clusters, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        }
+      }
+    },
+    {
+      "id": "rock",
+      "endpoint": "create-image-pixflux",
+      "out": "art/style/test/rock.png",
+      "body": {
+        "no_background": true,
+        "outline": "selective outline",
+        "shading": "medium shading",
+        "detail": "highly detailed",
+        "view": "high top-down",
+        "color_image": {
+          "file": "art/style/palette.png"
+        },
+        "seed": 3,
+        "description": "pale grey stone boulder, light grey top, darker grey sides, a few cracks, soft shadow, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+        "image_size": {
+          "width": 32,
+          "height": 32
+        }
+      }
+    },
+    {
+      "id": "ground",
+      "endpoint": "create-tileset",
+      "out": "art/style/test/ground.png",
+      "body": {
+        "lower_description": "lush green meadow grass with short tufts, cozy top-down pixel art",
+        "upper_description": "packed brown dirt path with small pebbles, cozy top-down pixel art",
+        "tile_size": {
+          "width": 32,
+          "height": 32
+        },
+        "transition_size": 0.0,
+        "mode": "standard",
+        "shading": "medium shading",
+        "detail": "medium detail",
+        "seed": 1
+      }
+    }
+  ]
+}

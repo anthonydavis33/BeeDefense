@@ -94,6 +94,8 @@ func start(lane: int) -> float:
 
 
 func in_tunnel(d: float, lane: int = 0) -> bool:
+	if tunnels.is_empty():
+		return false
 	for t in tunnels:
 		var on := dist_on(d, lane, int(t[2]) if t.size() > 2 else 0)
 		if on >= t[0] and on <= t[1]:
@@ -107,12 +109,17 @@ func position_at(d: float, lane: int = 0) -> Vector2:
 	d -= lanes[lane].start
 	if d <= 0.0:
 		return points[0]
-	for i in range(1, points.size()):
-		if d <= cum[i]:
-			var seg: float = cum[i] - cum[i - 1]
-			var t: float = (d - cum[i - 1]) / seg if seg > 0.0 else 0.0
-			return points[i - 1].lerp(points[i], t)
-	return points[points.size() - 1]
+	# The first point at or past d. The search rounds d, so step to the exact one from there
+	var i := clampi(cum.bsearch(d), 1, points.size() - 1)
+	while i > 1 and d <= cum[i - 1]:
+		i -= 1
+	while i < points.size() and d > cum[i]:
+		i += 1
+	if i == points.size():
+		return points[i - 1]
+	var seg: float = cum[i] - cum[i - 1]
+	var t: float = (d - cum[i - 1]) / seg if seg > 0.0 else 0.0
+	return points[i - 1].lerp(points[i], t)
 
 
 ## Whether something at distance `d` on trail `lane` is also on trail `other`: either it's the
