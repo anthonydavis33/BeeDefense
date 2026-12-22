@@ -44,7 +44,8 @@ func _click(p: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
 
 
 func _click_control(c: Control) -> void:
-	_click(c.get_global_rect().get_center())
+	_check("%s can be seen" % (c.text if c is Button else c.name), c.is_visible_in_tree())
+	_click(c.get_global_transform_with_canvas() * (c.size * 0.5))
 
 
 func _key(code: Key) -> void:
@@ -56,7 +57,7 @@ func _key(code: Key) -> void:
 
 
 func _cell(cell: int) -> Vector2:
-	return main.hex_ctl.get_global_rect().position + main._cell_center(cell)
+	return main.hud.hex_ctl.get_global_transform_with_canvas() * main.hud.cell_center(cell)
 
 
 func _process(_delta: float) -> bool:
@@ -69,56 +70,67 @@ func _process(_delta: float) -> bool:
 	match step:
 		1:
 			_check("help opens at launch", main.help != null)
-			_check("tips wait for the help screen", not main.tip_panel.visible)
-			_click(main._to_px(b.trees[tree]))
+			_check("tips wait for the help screen", not main.hud.tip_panel.visible)
+			_click(main.to_screen(b.trees[tree]))
 		2:
 			_check("help blocks clicks on the map", main.selected_tree == -1)
 			_key(KEY_SPACE)
 		3:
 			_check("Space closes help without starting the wave", main.help == null and b.state == "build")
+			_check("a new game starts with the choice of map", main.hud.setup_panel.visible)
+			_click_control(main.hud.btn_play)
 			_key(KEY_H)
 		4:
 			_check("H opens help", main.help != null)
 			_click_control(main.help.close_button())
 		5:
 			_check("Play button closes help", main.help == null)
-			_check("the first tip is about building", main.tip_panel.visible and main.tip.id == "build")
+			_check("the first tip is about building", main.hud.tip_panel.visible and main.tip.id == "build")
 			b.wax = 1000
-			_click(main._to_px(b.trees[tree]))
+			_click(main.to_screen(b.trees[tree]))
 		6:
 			_check("click selects a tree", main.selected_tree == tree)
-			_click_control(main.build_buttons["mortar"])
+			_check("and shows the hive types", main.hud.mode() == "build")
+			_click_control(main.hud.build_buttons["mortar"])
+			_check("picking a type doesn't build it yet", b.hives.is_empty() and main.hud.pick == "mortar")
+			_click_control(main.hud.btn_build)
 		7:
 			_check("build button builds", b.hives.has(tree) and b.hives[tree].caste == "mortar")
 			_key(KEY_B)
 			_check("building on a full tree does nothing", b.hives[tree].caste == "mortar" and b.hives.size() == 1)
-			_click_control(main.btn_aim)
+			_click_control(main.hud.btn_aim)
 		8:
 			goal = b.hives[tree].aim
-			_click(main._to_px(b.trees[tree] + Vector2(9, 0)))
+			_click(main.to_screen(b.trees[tree] + Vector2(9, 0)))
 		9:
 			_check("aim out of range is refused", b.hives[tree].aim == goal and main.aiming)
 			goal = b.trees[tree] + Vector2(2, 1.5)
-			_click(main._to_px(goal))
+			_click(main.to_screen(goal))
 		10:
 			_check("click aims the Mortar", b.hives[tree].aim.distance_to(goal) < 0.05 and not main.aiming)
 			for c in b.hives[tree].pollen:
 				b.hives[tree].pollen[c] = 500.0
 			for k in b.essence:
 				b.essence[k] = 500
-			_click_control(main.brush_buttons["green"])
+			_click_control(main.hud.brush_buttons["green"])
 		11:
 			for k in 4:
 				_click(_cell(k))
-			_click_control(main.brush_buttons["purple"])
+			_click_control(main.hud.brush_buttons["purple"])
 		12:
+			var joins: Dictionary = main.hud.affected(tree, 4, "green")
+			_check("painting shows the group a cell would join", joins.cells == [0, 1, 2, 3, 4] and joins.ok and not joins.breaks)
 			_click(_cell(4))
 			_check("cells are painted", b.hives[tree].cells[0] == "green" and b.hives[tree].cells[4] == "purple")
 			_click(_cell(4), MOUSE_BUTTON_RIGHT)
-			_click_control(main.brush_buttons["Shell"])
+			_click_control(main.hud.brush_buttons["Shell"])
 		13:
+			_check("groups that essence can change light up", main.hud.open_groups(tree, "Shell") == [[0, 1, 2, 3]])
+			_check("with all their cells", main.hud.affected(tree, 2, "Shell").cells == [0, 1, 2, 3])
 			_click(_cell(0))
 			_check("cluster is infused", b.hives[tree].infusions.size() == 1)
+			_check("which then no longer lights up", main.hud.open_groups(tree, "Shell").is_empty())
+			_check("and warns before it's broken", main.hud.affected(tree, 1, "red").breaks)
 			_key(KEY_U)
 			_key(KEY_Q)
 			_check("caltrops are locked on wave 1", main.casting == "")
@@ -143,43 +155,50 @@ func _process(_delta: float) -> bool:
 			b.wax = 1000
 			main.ui_dirty = true  # the panels follow the wax ten times a second
 		19:
-			_click_control(main.brush_buttons["green"])
+			_click_control(main.hud.brush_buttons["green"])
 			_click(_cell(18))
 			_check("the outer ring can be clicked", b.hives[tree].cells.size() == 19 and b.hives[tree].cells[18] == "green")
-			_click_control(main.master_buttons[1])
+			main.hud._toggle_page("mastery")
+			main.hud.refresh()
+		20:
+			_click_control(main.hud.master_buttons[1])
 			_check("a click picks a mastery", b.hives[tree].mastery == 1)
 			_key(KEY_Q)
 			_check("Q picks caltrops", main.casting == "caltrops")
-			_click(main._to_px(Vector2(5, 3)))
+			_click(main.to_screen(Vector2(5, 3)))
 			_check("a click drops them", b.traps.size() == 1 and main.casting == "")
 			b.start_wave()
 			b.lives = 1
 			b.spawn_queue.clear()
 			b._spawn({"type": "wasp", "traits": []}, b.path.length - 0.01)
-		20, 21, 22:
+		21, 22, 23:
 			pass
-		23:
+		24:
 			_check("stage is lost", b.state == "lost")
-			_check("a summary shows what got through", main.summary_panel.visible and "1 Wasp" in main.lbl_summary.text)
+			_check("a summary shows what got through", main.hud.summary_panel.visible and "1 Wasp" in main.hud.lbl_summary.text)
 			_check("a lost game isn't kept", main.saved.is_empty() and not FileAccess.file_exists(main.save_path))
 			_key(KEY_R)
-		24:
-			_check("and goes away in a new game", not main.summary_panel.visible)
+		25:
+			_check("and goes away in a new game", not main.hud.summary_panel.visible)
 			_check("R restarts", b != main.battle or main.battle.wave == 0)
 			b.wax = 1000
 			main.ui_dirty = true
-		25:
-			_check("the colony panel shows with no hive selected", main.colony_panel.visible and not main.honey_panel.visible)
-			_click_control(main.colony_buttons["brood"])
+		26:
+			_click_control(main.hud.btn_colony)
+			main.hud.refresh()
+		27:
+			_check("the Colony button shows its upgrades", main.hud.mode() == "colony")
+			_click_control(main.hud.colony_buttons["brood"])
+			_click_control(main.hud.btn_buy)
 			_check("a colony upgrade is bought", b.colony.brood == 1 and b.wax < 1000)
-			_click(main._to_px(Vector2(6, 5)), MOUSE_BUTTON_RIGHT)
+			_click(main.to_screen(Vector2(6, 5)), MOUSE_BUTTON_RIGHT)
 			_check("right-click sends the Captain", b.captain.pos.distance_to(Vector2(6, 5)) < 0.05)
 			_key(KEY_F)
-			_click(main._to_px(Vector2(7, 5)))
+			_click(main.to_screen(Vector2(7, 5)))
 			b.state = "wave"
 			b._spawn({"type": "shellback", "traits": ["armored"]}, 8.0)
 			b.enemies[-1].root_t = 99.0
-			_click(main._to_px(b.enemies[-1].pos))
+			_click(main.to_screen(b.enemies[-1].pos))
 			_check("a click inspects an insect", main.selected_enemy == b.enemies[-1].id and "shield 40 of 40" in main._describe_enemy(main._inspected()))
 			b.enemies.clear()
 			_check("until it's gone", main._inspected().is_empty())
@@ -188,8 +207,13 @@ func _process(_delta: float) -> bool:
 			main.tip_clock = 0.0
 			main._on_no_tips()
 			_check("so does F and a click", b.captain.pos.distance_to(Vector2(7, 5)) < 0.05 and not main.sending)
-			_click_control(main.map_buttons["orchard"])
-		26:
+			main.hud.open_setup()
+			main.hud.refresh()
+		28:
+			_click_control(main.hud.map_buttons["orchard"])
+			_click_control(main.hud.btn_play)
+			_check("Play closes the choice of map", not main.hud.is_paused())
+		29:
 			_check("the map button changes map", main.battle.path.length > 50.0 and main.battle.colony.brood == 0)
 			_check("the best wave is remembered", main.records.get("meadow") == 1 and not main.records.has("orchard"))
 			b = main.battle
@@ -200,51 +224,60 @@ func _process(_delta: float) -> bool:
 			_check("and saved", int(main.records.get("meadow", 0)) == 1)
 			_key(KEY_R)
 			_check("R picks Guard Bees during a game", main.casting == "guards" and main.battle == b)
-			_click(main._to_px(b.path.position_at(8.0)))
+			_click(main.to_screen(b.path.position_at(8.0)))
 			_check("a click posts guards", b.guards.size() == 1)
-		27, 28:
+		30, 31:
 			pass
-		29:
-			_check("a win shows a summary too", main.summary_panel.visible)
+		32:
+			_check("a win shows a summary too", main.hud.summary_panel.visible)
 			_check("holding the last wave wins", b.state == "won" and int(main.records.get("orchard", 0)) == 20)
-			_check("reaching a goal is announced", main.lbl_goal.visible and main.profile.done.has("win") and "★ Safe and sound" in main.lbl_summary.text)
+			_check("reaching a goal is announced", main.hud.lbl_goal.visible and main.profile.done.has("win") and "★ Safe and sound" in main.hud.lbl_summary.text)
 			main.profile = {}
 			main._load_profile()
 			_check("and kept", main.profile.done.has("win"))
-			_click_control(main.btn_start)
-		30:
+			_click_control(main.hud.btn_start)
+		33:
 			_check("Keep going carries on", b.state == "build" and b.endless)
-			_check("a gift is offered", main.gift_panel.visible and b.offer.size() == 3)
+			_check("a gift is offered", main.hud.gift_panel.visible and b.offer.size() == 3)
 			_key(KEY_SPACE)
 			_check("the wave waits for the pick", b.state == "build")
-			_click_control(main.gift_buttons[1])
-		31:
-			_check("a click takes the gift", b.gifts.size() == 1 and not main.gift_panel.visible)
-			_click_control(main.btn_start)
+			_click_control(main.hud.gift_buttons[1])
+		34:
+			_check("a click takes the gift", b.gifts.size() == 1 and not main.hud.gift_panel.visible)
+			_click_control(main.hud.btn_start)
 			_check("wave 21 starts", b.state == "wave" and b.wave == 21)
 			# Closing and opening the game in the middle of a wave
 			main.saved = {}
 			main._load_save()
 			main._new_battle()
-		32:
-			_check("the won game was saved", main.saved.battle.wave == 20 and main.btn_continue.visible)
-			_click_control(main.btn_continue)
-		33:
+		35:
+			_check("the won game was saved", main.saved.battle.wave == 20)
+			main.hud.open_setup()
+			main.hud.refresh()
+		36:
+			_click_control(main.hud.btn_continue)
+		37:
 			_check("Continue brings it back", main.map_id == "orchard" and b.wave == 20 and b.endless and b.gifts.size() == 1)
-			_check("and the button goes away", not main.btn_continue.visible)
+			_check("and closes the menu", not main.hud.is_paused())
 			b.start_wave()
 			b.spawn_queue.clear()
 			b.state = "lost"
-		34:
-			_click_control(main.difficulty_buttons["hard"])
+		38:
+			_check("a lost game offers a new one", main.hud.btn_start.text == "New game")
+			main.hud.open_setup()
+			main.hud.refresh()
+		39:
+			_click_control(main.hud.difficulty_buttons["hard"])
 			_check("the difficulty button starts a hard game", main.battle.lives == int(main.data.difficulty.hard.lives) and main.battle.wave == 0)
-			_click_control(main.btn_sound)
+			main._on_sound()
 			_check("the sound button turns it down", main.sound.level == 1)
 			_key(KEY_M)
 			_check("and M off", main.sound.level == 2)
-			main.opt_challenge.item_selected.emit(1)
+			main.hud.opt_challenge.item_selected.emit(1)
 			var twist: String = main.data.challenges.keys()[0]
 			_check("picking a challenge starts it", main.challenge == twist and main.battle.cfg.rules.max_hives == 4)
+			_key(KEY_ESCAPE)
+			_check("Esc closes the menu", not main.hud.is_paused())
 			main.battle.wax = 10000
 			for t in 5:
 				main.selected_tree = t
@@ -254,7 +287,7 @@ func _process(_delta: float) -> bool:
 			_check("G opens the field guide", main.help != null and main.overlay == "guide")
 			_key(KEY_G)
 			_check("and closes it", main.help == null)
-			_check("tips can be turned off", not main.tip_panel.visible)
+			_check("tips can be turned off", not main.hud.tip_panel.visible)
 			_key(KEY_N)
 			main.battle.wave = 2
 			main._auto_start(1.0)
@@ -277,13 +310,13 @@ func _process(_delta: float) -> bool:
 			_key(KEY_SPACE)
 			_check("keys don't close it", main.help != null)
 			main.help.open_file("res://data/map_thicket.json")
-		35:
+		40:
 			_click_control(main.help._ui["Playtest"])
 			_check("Playtest plays the map", main.help == null and main.map_id == "custom" and main.battle.nest_routes.size() == 2 and main.battle.wave == 0)
 			_check("its records go by the map's contents", main._record_key("custom").begins_with("custom:" + main.Share.map_hash(main.custom_map)))
 			main._show_editor()
 			_check("the editor comes back with it", main.help != null and main.help.map_name == "Thicket")
-		36:
+		41:
 			_click_control(main.help._ui["Close"])
 			_check("and closes", main.help == null and not main.editor_map.is_empty())
 			main._on_map("meadow")
@@ -305,7 +338,7 @@ func _check_log() -> void:
 			if not seen.has(d.event):
 				seen[d.event] = []
 			seen[d.event].append(d)
-	var want := {"session_start": 1, "game_start": 9, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "guide_open": 1, "guide_close": 1, "build": 5, "aim": 1,
+	var want := {"session_start": 1, "game_start": 10, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "guide_open": 1, "guide_close": 1, "build": 5, "aim": 1,
 		"paint": 7, "infuse": 1, "upgrade": 1, "mastery": 1, "ability": 2, "inspect": 1, "tips_off": 1, "auto": 2, "wave_start": 3, "wave_end": 4, "game_end": 3, "endless": 1,
 		"editor_open": 2, "editor_close": 2, "playtest": 1}
 	for k in want:

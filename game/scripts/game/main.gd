@@ -15,6 +15,8 @@ const Share = preload("res://scripts/core/share.gd")
 const World = preload("res://scripts/game/world.gd")
 const AttackArt = preload("res://scripts/game/attack_art.gd")
 const ComboArt = preload("res://scripts/game/combo_art.gd")
+const Look = preload("res://scripts/game/look.gd")
+const Hud = preload("res://scripts/game/hud.gd")
 const Insects = preload("res://scripts/game/insects.gd")
 const Tips = preload("res://scripts/game/tips.gd")
 const Goals = preload("res://scripts/core/goals.gd")
@@ -22,7 +24,7 @@ const Sound = preload("res://scripts/game/sound.gd")
 const PlaytestLog = preload("res://scripts/game/playtest_log.gd")
 
 const FIXED_DT := 0.05
-const ORIGIN := Vector2(40, 100)
+const ORIGIN := Vector2.ZERO  ## the map's corner inside `view`
 const SPEEDS: Array[int] = [1, 2, 3]
 
 const COL_WAX_BALL := Color("#e8b04a")
@@ -48,42 +50,10 @@ var pops: Array = []  ## short effects in one spot (attack_art.gd)
 var message := ""
 var message_time := 0.0
 
-var lbl_status: Label
-var lbl_phase: Label
-var lbl_preview: Label
-var lbl_selection: Label
-var btn_start: Button
-var btn_pause: Button
-var speed_buttons: Array[Button] = []
-var btn_build: Button  ## builds a Sting hive (key B)
-var build_buttons: Dictionary = {}  ## caste -> Button
-var btn_upgrade: Button
-var btn_sell: Button
-var opt_target: OptionButton
-
-## Honeycomb panel (shown when a hive is selected)
-const HEX_R := 20.0
-var honey_panel: PanelContainer
-## Colony upgrades and the map choice (shown when no hive is selected)
-var colony_panel: PanelContainer
-var colony_buttons: Dictionary = {}
-var map_row: HFlowContainer  ## wraps when records make the buttons wider
-var map_buttons: Dictionary = {}
 var map_id := "meadow"
 var difficulty := "normal"
-var difficulty_buttons: Dictionary = {}
 var challenge := ""  ## a key of challenges.json, or ""
-var opt_challenge: OptionButton
-var lbl_challenge: Label
-## How the game went, shown when it ends; Close or Esc hides it
-var summary_panel: PanelContainer
-var lbl_summary: RichTextLabel
-var btn_again: Button
-## Royal gift choice: covers the map until one is picked
-var gift_panel: PanelContainer
-var gift_buttons: Array[Button] = []
-var lbl_gifts: Label
-## Captain mode: the next click sends the Captain (right-click does it any time)
+## Choosing where to send the Captain
 var sending := false
 ## Best wave cleared on each map and difficulty, kept between sessions
 var record_path := "user://records.json"
@@ -92,7 +62,6 @@ var records: Dictionary = {}
 ## of the wave being played, or between waves if the game closes then. Deleted on a loss.
 var save_path := "user://save.dat"
 var saved: Dictionary = {}
-var btn_continue: Button
 ## Sound effects; null in tool runs
 var sound: Sound
 var settings_path := "user://settings.cfg"
@@ -100,23 +69,14 @@ var settings_path := "user://settings.cfg"
 var profile_path := "user://profile.json"
 var profile: Dictionary = Goals.new_profile()
 var goals_now: Array = []  ## goals reached in this game
-var lbl_goal: Label  ## announces a goal
 var goal_time := 0.0
-var btn_sound: Button
-var btn_guide: Button
-var btn_editor: Button  ## back to the editor, while playtesting its map
 var custom_map: Dictionary = {}  ## the editor's map being played; map_id is then "custom"
 var editor_map: Dictionary = {}  ## the editor's work, kept while it's closed
 var mods_dir := Mods.DIR  ## where data mods are looked for
 var mods_found: Array = []  ## Mods.find: every mod there, used or not
 var mod_problems: Dictionary = {}  ## mod id -> what's wrong with it; a mod with problems can't be turned on
 var enabled_mods: Array = []  ## ids of the mods in use, kept in the settings
-var mod_row: HFlowContainer
-var mod_map_buttons: Dictionary = {}
 ## First-game tips; finished ones are kept in the profile
-var tip_panel: PanelContainer
-var lbl_tip: Label
-var btn_no_tips: Button
 var tip: Dictionary = {}
 var tip_clock := 0.0  ## time to the next look for a tip
 var tip_shown: Dictionary = {}  ## tip id -> seconds it has been up
@@ -124,34 +84,27 @@ var tip_shown: Dictionary = {}  ## tip id -> seconds it has been up
 const AUTO_SECONDS := 4.0
 var auto_next := false
 var auto_t := 0.0
-var btn_auto: Button
-var hex_ctl: Control
-var lbl_pollen: Label
-var lbl_attack: Label
-var attack_scroll: ScrollContainer  ## scrolls the attack text once it reaches the bottom of the window
-var brush := ""
-var brush_buttons: Dictionary = {}
-var hover_cell := -1
 
 ## Plant mode: click grass to plant a sapling with essence
 var planting := false
 var plant_hover := Vector2(-1, -1)
-var btn_plant: Button
 ## Aim mode: click the map to set the selected Mortar hive's target spot
 var aiming := false
-var btn_aim: Button
-var master_buttons: Array[Button] = []  ## the selected hive's two masteries, until it picks one
 ## Cast mode: click the map to use this player ability
 var casting := ""
-var ability_buttons: Dictionary = {}
-var preview_for: Array = []  ## which battle and wave the preview text is for
-var lbl_new: Label  ## what's new in the next wave
 var beams: Array = []  ## Bee God strikes: {from, at, t, color}
 var combo_rings: Array = []  ## {pos, t, color}
 
 ## Tools that drive this scene set tool_run before adding it: no help screen and no log.
 var tool_run := false
-var ui_layer: CanvasLayer
+var hud: Hud  ## every control on the screen
+var view: Node2D  ## holds the map's layers and scales them to the window
+var view_at := Vector2.ZERO  ## where the map is when nothing pushes it aside
+var slide := 0.0  ## how far a phone's map is moved up to keep the picked tree in sight
+var boss_bars := 0  ## health bars at the top of the map
+var wave_size := 1.0  ## insects in this wave, for the progress bar
+var overlay_layer: CanvasLayer  ## help, the guide and the editor, made for 1600 x 800 and scaled to fit
+var overlay_shade: ColorRect
 var help: ColorRect  ## the open overlay: a HelpScreen or GuideScreen
 var overlay := "help"  ## which of the two it is, for the log
 var playtest_log: PlaytestLog
@@ -182,7 +135,7 @@ func _ready() -> void:
 	data = _load_data()
 	unit = float(data.map.unit_px)
 	_build_layers()
-	_build_ui()
+	_build_hud()
 	if not tool_run:
 		_load_records()
 		_load_profile()
@@ -193,18 +146,20 @@ func _ready() -> void:
 			"date": Time.get_datetime_string_from_system()})
 	_new_battle()
 	if not tool_run:
+		hud.open_setup()
 		_show_help()
 
 
 ## Starts a fresh game, or carries on from a saved battle.
 func _new_battle(from: Dictionary = {}) -> void:
 	var fresh := _load_data(difficulty, challenge)
-	summary_panel.visible = false
 	fresh["seed"] = 1 if tool_run else randi()
 	battle = Battle.new(fresh)
 	if not from.is_empty():
 		battle.load_state(from)
 	insects.reset(battle, ORIGIN, unit)
+	hud.new_battle()
+	_fit_view()
 	area_cache.clear()
 	layer_keys.clear()
 	ui_dirty = true
@@ -230,7 +185,7 @@ func _new_battle(from: Dictionary = {}) -> void:
 
 func _process(delta: float) -> void:
 	var stepped := false
-	if battle.state == "wave" and not paused and help == null:
+	if battle.state == "wave" and not is_halted():
 		accum += delta * speed
 		while accum >= FIXED_DT and battle.state == "wave":
 			battle.step(FIXED_DT)
@@ -318,7 +273,7 @@ func _process(delta: float) -> void:
 
 	for f in flashes:
 		# A shell lands when the rules say so, whatever the game's speed
-		f["t"] -= delta if f.caste != "mortar" else (0.0 if paused or help != null else delta * speed)
+		f["t"] -= delta if f.caste != "mortar" else (0.0 if is_halted() else delta * speed)
 	flashes = flashes.filter(func(f): return f.t > 0.0)
 	for r in combo_rings:
 		r["t"] -= delta
@@ -333,21 +288,23 @@ func _process(delta: float) -> void:
 	_auto_start(delta)
 	_update_tip(delta)
 	goal_time = maxf(0.0, goal_time - delta)
-	lbl_goal.visible = goal_time > 0.0
+	hud.lbl_goal.visible = goal_time > 0.0
 
 	# The panels are slow to lay out, so they only follow the battle ten times a second
 	var state := [battle.get_instance_id(), battle.state, battle.wave, battle.offer.size(), battle.hives.size(), selected_tree, selected_enemy,
-		hover_cell, brush, planting, aiming, casting, paused, speed, help != null]
+		hud.hover_cell, hud.brush, hud.pick, planting, aiming, casting, paused, speed, help != null]
 	ui_clock -= delta
 	var fresh := ui_dirty or ui_clock <= 0.0 or state != ui_state
 	if fresh:
 		ui_dirty = false
 		ui_clock = 0.1
 		ui_state = state
-		_refresh_ui()
+		hud.refresh()
 		if not stepped:
 			insects.sync()
 			insects.advance(0.0)
+	hud.pulse(delta)
+	_slide_view(delta)
 	_redraw(stepped or fresh)
 
 
@@ -369,13 +326,21 @@ func _input(event: InputEvent) -> void:
 
 func _build_layers() -> void:
 	attacks.world = world
+	RenderingServer.set_default_clear_color(Look.BAR)
+	var frame := Control.new()  # cuts off insects that are still outside the map
+	frame.name = "Frame"
+	frame.clip_contents = true
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(frame)
+	view = Node2D.new()
+	frame.add_child(view)
 	ground_layer = Node2D.new()
 	ground_layer.material = world.material
 	ground_layer.draw.connect(func(): ground_layer.draw_texture_rect(world.sheet, Rect2(ORIGIN, _map_px()), false))
-	add_child(ground_layer)
+	view.add_child(ground_layer)
 	map_layer = Node2D.new()
 	map_layer.draw.connect(_draw_map_layer)
-	add_child(map_layer)
+	view.add_child(map_layer)
 	for id in ["ground", "effects", "trees", "live"]:
 		var layer := Node2D.new()
 		layers[id] = layer
@@ -383,7 +348,7 @@ func _build_layers() -> void:
 		layer.draw.connect(func():
 			ink = layer
 			paint.call())
-		add_child(layer)
+		view.add_child(layer)
 
 
 ## Draws each layer again only when it needs it. A layer that isn't redrawn costs almost nothing, so put
@@ -394,7 +359,7 @@ func _redraw(changed: bool) -> void:
 	var focus := selected_tree if selected_tree >= 0 else hover_tree
 	if changed or layer_keys.get("focus") != focus:
 		layer_keys["focus"] = focus
-		_redraw_if_new("ground", [battle.map_version, battle.wave, battle.state, focus, battle.hive_range(focus) if focus >= 0 else 0.0])
+		_redraw_if_new("ground", [battle.map_version, battle.wave, battle.state, focus, range_of(focus) if focus >= 0 else 0.0])
 	if changed:
 		layers.effects.queue_redraw()
 		var trees := [selected_tree, battle.wave, battle.state, battle.map_version, battle.trees.size()]
@@ -422,16 +387,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				and event.keycode in [KEY_H, KEY_G, KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
 			_close_help()
 		return
+	if hud.is_paused():
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER]:
+			hud.close_popups()
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+			_on_sound()
+		return
 	if not battle.offer.is_empty():
 		# Nothing else until a gift is picked
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
 			_on_gift(event.keycode - KEY_1)
 		return
 	if event is InputEventMouseMotion:
-		hover_tree = _tree_at(event.position)
-		plant_hover = (event.position - ORIGIN) / unit
+		hover_tree = _tree_at(to_map(event.position))
+		plant_hover = _from_px(to_map(event.position))
 	elif event is InputEventMouseButton and event.pressed:
-		plant_hover = (event.position - ORIGIN) / unit
+		var at := to_map(event.position)
+		plant_hover = _from_px(at)
 		if aiming:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				if battle.set_aim(selected_tree, plant_hover):
@@ -472,11 +444,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				planting = false
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			if _tree_at(event.position) < 0 and _click_map(HexMap.cell_at(plant_hover)):
+			if _tree_at(at) < 0 and _click_map(HexMap.cell_at(plant_hover)):
 				return
 			picked_event = ""
-			selected_tree = _tree_at(event.position)
-			selected_enemy = _enemy_at(event.position) if selected_tree < 0 else -1
+			if _tree_at(at) != selected_tree or selected_tree < 0:
+				hud.picked()
+			selected_tree = _tree_at(at)
+			selected_enemy = _enemy_at(at) if selected_tree < 0 else -1
 			if not _inspected().is_empty():
 				_log("inspect", {"type": _inspected().type})
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -505,12 +479,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_A:
 				_on_aim()
 			KEY_F:
-				sending = not sending and battle.is_active() and battle.has_captain()
-				planting = false
-				aiming = false
-				casting = ""
-				if sending:
-					_say("Click where the Captain should go")
+				_on_captain()
 			KEY_H:
 				_show_help()
 			KEY_G:
@@ -520,13 +489,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_M:
 				_on_sound()
 			KEY_ESCAPE:
-				summary_panel.visible = false
-				selected_tree = -1
-				selected_enemy = -1
-				planting = false
-				aiming = false
-				casting = ""
-				sending = false
+				if hud.mode() == "act":
+					_cancel_act()
+				elif selected_tree >= 0 or selected_enemy >= 0:
+					_deselect()
+				elif not hud.go_back():
+					hud.open_menu()
 			_:
 				for id in battle.abilities:
 					if event.keycode == OS.find_keycode_from_string(battle.abilities[id].key):
@@ -593,11 +561,16 @@ func _event_effect(ev: Dictionary) -> String:
 	return ", ".join(parts) if parts else "do it"
 
 
+## The tree at a spot on the map, in map pixels.
 func _tree_at(px: Vector2) -> int:
+	var best := -1
+	var best_d := maxf(unit * 0.6, 24.0 / view.scale.x if hud.compact else 0.0)  # a fingertip on a phone
 	for i in battle.trees.size():
-		if _to_px(battle.trees[i]).distance_to(px) <= unit * 0.6:
-			return i
-	return -1
+		var d := _to_px(battle.trees[i]).distance_to(px)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
 
 
 ## The insect drawn nearest to px, or -1.
@@ -610,6 +583,15 @@ func _enemy_at(px: Vector2) -> int:
 			best_d = d
 			best = e.id
 	return best
+
+
+## From the window to the map's own pixels, and from the map (in units) to the window.
+func to_map(at: Vector2) -> Vector2:
+	return (at - view_at + Vector2(0, slide)) / view.scale.x
+
+
+func to_screen(u: Vector2) -> Vector2:
+	return _to_px(u) * view.scale.x + view_at - Vector2(0, slide)
 
 
 func _from_px(px: Vector2) -> Vector2:
@@ -1022,7 +1004,8 @@ func _draw_extras(v: Insects.View) -> void:
 
 
 func _draw_boss_bars() -> void:
-	var y := ORIGIN.y + 10.0
+	boss_bars = 0
+	var y := 10.0 if not hud.compact else 76.0
 	for e in battle.enemies:
 		var et: Dictionary = battle.enemy_types[e.type]
 		if not et.get("boss", false) and e.champion == "":
@@ -1033,6 +1016,7 @@ func _draw_boss_bars() -> void:
 		ink.draw_rect(box, COL_GOD, false, 1.5)
 		_draw_label(box.position + Vector2(8, 13), "%s  %d / %d" % [et.name if e.champion == "" else battle.champion_name(e), ceili(e.hp), int(e.max_hp)], Color.WHITE)
 		y += 22.0
+		boss_bars += 1
 
 
 func _draw_crosshair(u: Vector2, radius: float, col: Color) -> void:
@@ -1102,7 +1086,7 @@ func _draw_area(c: Vector2, r: float, fill: Color, edge: Color) -> void:
 
 func _draw_range(i: int) -> void:
 	var c := _to_px(battle.trees[i])
-	var range_u: float = battle.hive_range(i)
+	var range_u := range_of(i)
 	var r: float = range_u * unit
 	if range_u < 20.0:
 		_draw_area(c, r, COL_RANGE, COL_RANGE_EDGE)
@@ -1179,551 +1163,74 @@ func _draw_label(pos: Vector2, text: String, col: Color) -> void:
 
 # --- UI ----------------------------------------------------------------------
 
-func _build_ui() -> void:
+func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-
-	var top := HBoxContainer.new()
-	top.position = Vector2(16, 10)
-	top.size = Vector2(1568, 36)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_theme_constant_override("separation", 10)
-	layer.add_child(top)
-
-	lbl_status = _label(18)
-	lbl_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(lbl_status)
-	top.add_child(_button("Help", _show_help))
-	btn_guide = _button("Guide", _show_guide)
-	btn_guide.tooltip_text = "Insects you've met and goals to reach (G)"
-	top.add_child(btn_guide)
-	btn_sound = _button("Sound", _on_sound)
-	btn_sound.tooltip_text = "Sound on, quiet or off (M)"
-	top.add_child(btn_sound)
-	btn_editor = _button("Editor", _show_editor)
-	btn_editor.tooltip_text = "Back to the map editor"
-	btn_editor.visible = false
-	top.add_child(btn_editor)
-	btn_start = _button("Start wave", _on_start)
-	top.add_child(btn_start)
-	btn_auto = _button("Auto", _on_auto)
-	btn_auto.toggle_mode = true
-	btn_auto.tooltip_text = "Start each next wave by itself after %d seconds (N)" % int(AUTO_SECONDS)
-	top.add_child(btn_auto)
-	btn_plant = _button("Plant tree", _on_plant)
-	btn_plant.toggle_mode = true
-	btn_plant.tooltip_text = "Plant a sapling with essence (T). It can hold a hive a few waves later."
-	top.add_child(btn_plant)
-	btn_pause = _button("Pause", _on_pause)
-	top.add_child(btn_pause)
-	for s in SPEEDS:
-		var b := _button("%dx" % s, _set_speed.bind(s))
-		b.toggle_mode = true
-		speed_buttons.append(b)
-		top.add_child(b)
-
-	lbl_phase = _label(14)
-	lbl_phase.position = Vector2(16, 48)
-	layer.add_child(lbl_phase)
-	lbl_preview = _wrapped_label(12, Vector2(16, 66), 1140)
-	layer.add_child(lbl_preview)
-
-	var powers := GridContainer.new()
-	powers.columns = 3
-	powers.position = Vector2(1176, 48)
-	powers.add_theme_constant_override("h_separation", 5)
-	powers.add_theme_constant_override("v_separation", 3)
-	layer.add_child(powers)
-	for id in data.abilities:
-		if str(id).begins_with("_"):
-			continue
-		var b := _button("", _on_ability.bind(id))
-		b.toggle_mode = true
-		b.tooltip_text = data.abilities[id].desc
-		b.add_theme_font_size_override("font_size", 11)
-		powers.add_child(b)
-		ability_buttons[id] = b
-
-	lbl_selection = _wrapped_label(14, Vector2(16, 628), 1140)
-	layer.add_child(lbl_selection)
-	lbl_new = _wrapped_label(14, Vector2(16, 734), 1140)
-	lbl_new.add_theme_color_override("font_color", COL_GOD)
-	layer.add_child(lbl_new)
-
-	var bottom := HBoxContainer.new()
-	bottom.position = Vector2(16, 690)
-	bottom.size = Vector2(1140, 36)
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_theme_constant_override("separation", 6)
-	layer.add_child(bottom)
-
-	for caste in data.castes:
-		if str(caste).begins_with("_"):
-			continue
-		var b := _button(data.castes[caste].name, _on_build.bind(caste))
-		b.tooltip_text = data.castes[caste].desc
-		b.add_theme_font_size_override("font_size", 11)
-		bottom.add_child(b)
-		build_buttons[caste] = b
-	btn_build = build_buttons["sting"]
-	btn_upgrade = _button("Upgrade", _on_upgrade)
-	bottom.add_child(btn_upgrade)
-	for k in 2:
-		var b := _button("", _on_master.bind(k))
-		b.add_theme_color_override("font_color", COL_GOD)
-		master_buttons.append(b)
-		bottom.add_child(b)
-	btn_aim = _button("Aim", _on_aim)
-	btn_aim.toggle_mode = true
-	btn_aim.tooltip_text = "Click the map to choose where this Mortar shells (A)"
-	bottom.add_child(btn_aim)
-	btn_sell = _button("Sell", _on_sell)
-	bottom.add_child(btn_sell)
-	opt_target = OptionButton.new()
-	for mode in Battle.TARGETING:
-		opt_target.add_item("Target: " + mode)
-	opt_target.item_selected.connect(_on_target)
-	opt_target.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bottom.add_child(opt_target)
-
-	_build_honey_panel(layer)
-	_build_colony_panel(layer)
-	_build_gift_panel(layer)
-	_build_summary_panel(layer)
-	lbl_goal = _wrapped_label(18, ORIGIN + Vector2(160, 60), 800)
-	lbl_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_goal.add_theme_color_override("font_color", COL_GOD)
-	lbl_goal.add_theme_color_override("font_outline_color", Color.BLACK)
-	lbl_goal.add_theme_constant_override("outline_size", 8)
-	layer.add_child(lbl_goal)
-	_build_tip_panel(layer)
-	ui_layer = layer
+	hud = Hud.new()
+	hud.compact = OS.has_feature("mobile")
+	if not tool_run:
+		var cfg := ConfigFile.new()
+		if cfg.load(settings_path) == OK:
+			hud.compact = bool(cfg.get_value("screen", "compact", hud.compact))
+	hud.setup(self)
+	layer.add_child(hud)
+	overlay_shade = ColorRect.new()
+	overlay_shade.color = Color(0, 0, 0, 0.75)
+	overlay_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay_shade.visible = false
+	layer.add_child(overlay_shade)
+	overlay_layer = CanvasLayer.new()
+	overlay_layer.layer = 2
+	add_child(overlay_layer)
+	get_window().size_changed.connect(_fit_view)
 
 
-func _build_gift_panel(layer: CanvasLayer) -> void:
-	gift_panel = PanelContainer.new()
-	gift_panel.position = Vector2(240, 250)
-	gift_panel.custom_minimum_size = Vector2(720, 0)
-	var solid := StyleBoxFlat.new()
-	solid.bg_color = Color("#2b2417")
-	solid.border_color = COL_GOD
-	solid.set_border_width_all(2)
-	solid.set_content_margin_all(12)
-	gift_panel.add_theme_stylebox_override("panel", solid)
-	layer.add_child(gift_panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	gift_panel.add_child(box)
-	var title := _label(18)
-	title.text = "The queen sends a gift. Pick one (keys 1 2 3):"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	box.add_child(row)
-	for k in int(data.balance.gifts.choices):
-		var b := _button("", _on_gift.bind(k))
-		b.custom_minimum_size = Vector2(230, 110)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		gift_buttons.append(b)
-		row.add_child(b)
+## Scales the map to the window. On a phone the whole window counts as much smaller, so everything is bigger.
+func _fit_view() -> void:
+	var base: Vector2i = Hud.PHONE if hud.compact else Hud.DESKTOP
+	if get_window().content_scale_size != base:
+		get_window().content_scale_size = base  # comes back here through size_changed if anything moved
+	var room: Rect2 = hud.map_area()
+	var size := _map_px()
+	var zoom := minf(room.size.x / size.x, room.size.y / size.y)
+	view.scale = Vector2(zoom, zoom)
+	view_at = (room.position + (room.size - size * zoom) * 0.5).round()
+	slide = 0.0
+	_move_view()
+	var window := get_viewport().get_visible_rect().size
+	var fit := minf(window.x / 1600.0, window.y / 800.0)
+	overlay_layer.transform = Transform2D(0.0, Vector2(fit, fit), 0.0, (window - Vector2(1600, 800) * fit) * 0.5)
+	ui_dirty = true
 
 
-func _build_tip_panel(layer: CanvasLayer) -> void:
-	tip_panel = PanelContainer.new()
-	tip_panel.position = Vector2(1176, 706)
-	tip_panel.custom_minimum_size = Vector2(408, 0)
-	var solid := StyleBoxFlat.new()
-	solid.bg_color = Color("#2b2417")
-	solid.border_color = COL_HIVE
-	solid.set_border_width_all(1)
-	solid.set_content_margin_all(8)
-	tip_panel.add_theme_stylebox_override("panel", solid)
-	tip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tip_panel.visible = false
-	layer.add_child(tip_panel)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tip_panel.add_child(row)
-	lbl_tip = _label(13)
-	lbl_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(lbl_tip)
-	btn_no_tips = _button("No more tips", _on_no_tips)
-	btn_no_tips.add_theme_font_size_override("font_size", 11)
-	row.add_child(btn_no_tips)
+func _move_view() -> void:
+	var frame: Control = view.get_parent()
+	frame.position = view_at - Vector2(0, slide)
+	frame.size = _map_px() * view.scale.x
 
 
-func _build_summary_panel(layer: CanvasLayer) -> void:
-	summary_panel = PanelContainer.new()
-	summary_panel.position = Vector2(280, 130)
-	summary_panel.custom_minimum_size = Vector2(640, 0)
-	var solid := StyleBoxFlat.new()
-	solid.bg_color = Color("#2b2417")
-	solid.border_color = COL_GOD
-	solid.set_border_width_all(2)
-	solid.set_content_margin_all(14)
-	summary_panel.add_theme_stylebox_override("panel", solid)
-	summary_panel.visible = false
-	layer.add_child(summary_panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	summary_panel.add_child(box)
-	lbl_summary = RichTextLabel.new()
-	lbl_summary.bbcode_enabled = true
-	lbl_summary.fit_content = true
-	lbl_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl_summary.add_theme_font_size_override("normal_font_size", 14)
-	lbl_summary.add_theme_font_size_override("bold_font_size", 14)
-	box.add_child(lbl_summary)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	box.add_child(row)
-	btn_again = _button("New game", _new_battle)
-	row.add_child(btn_again)
-	row.add_child(_button("Close", func(): summary_panel.visible = false))
+## On a phone the strip along the bottom can cover the picked tree, so the map moves up a little.
+func _slide_view(delta: float) -> void:
+	var want := 0.0
+	if hud.compact and hud.mode() in ["build", "hive"]:
+		var y := _to_px(battle.trees[selected_tree]).y * view.scale.x + view_at.y
+		want = maxf(0.0, y - (hud.free_area().end.y - 24.0))
+	if slide != want:
+		slide = move_toward(slide, want, delta * 400.0)
+		_move_view()
+		hud.place()
 
 
-func _build_colony_panel(layer: CanvasLayer) -> void:
-	colony_panel = PanelContainer.new()
-	colony_panel.position = Vector2(1176, 116)
-	colony_panel.custom_minimum_size = Vector2(408, 0)
-	layer.add_child(colony_panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	colony_panel.add_child(box)
-
-	var level_row := HBoxContainer.new()
-	map_row = HFlowContainer.new()
-	box.add_child(map_row)
-	box.add_child(level_row)
-	map_row.visibility_changed.connect(func(): level_row.visible = map_row.visible)
-	var level_lbl := _label(14)
-	level_lbl.text = "Difficulty:"
-	level_row.add_child(level_lbl)
-	for id in data.difficulty:
-		var b := _button(data.difficulty[id].name, _on_difficulty.bind(id))
-		b.toggle_mode = true
-		b.tooltip_text = "%d lives, %d%% of the normal wave size" % [int(data.difficulty[id].lives), roundi(float(data.difficulty[id].budget_mult) * 100)]
-		difficulty_buttons[id] = b
-		level_row.add_child(b)
-	var map_lbl := _label(14)
-	map_lbl.text = "Map:"
-	map_row.add_child(map_lbl)
-	for id in GameData.MAPS:
-		var b := _button(str(id).capitalize(), _on_map.bind(id))
-		b.toggle_mode = true
-		b.add_theme_font_size_override("font_size", 13)
-		map_buttons[id] = b
-		map_row.add_child(b)
-	var make := _button("Map editor", _show_editor)
-	make.add_theme_font_size_override("font_size", 13)
-	make.tooltip_text = "Draw your own map, check it and play it"
-	map_row.add_child(make)
-
-	var twist_row := HBoxContainer.new()
-	box.add_child(twist_row)
-	map_row.visibility_changed.connect(func(): twist_row.visible = map_row.visible)
-	var twist_lbl := _label(14)
-	twist_lbl.text = "Challenge:"
-	twist_row.add_child(twist_lbl)
-	opt_challenge = OptionButton.new()
-	opt_challenge.focus_mode = Control.FOCUS_NONE
-	opt_challenge.add_item("None")
-	for id in data.challenges:
-		opt_challenge.add_item(data.challenges[id].name)
-	opt_challenge.item_selected.connect(_on_challenge)
-	twist_row.add_child(opt_challenge)
-	mod_row = HFlowContainer.new()
-	box.add_child(mod_row)
-	map_row.visibility_changed.connect(func(): mod_row.visible = map_row.visible and not mods_found.is_empty())
-	_fill_mod_row()
-	lbl_challenge = _label(12)
-	lbl_challenge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_challenge.custom_minimum_size = Vector2(400, 0)
-	box.add_child(lbl_challenge)
-
-	btn_continue = _button("", _on_continue)
-	btn_continue.tooltip_text = "Starting a wave in a new game replaces this saved one"
-	box.add_child(btn_continue)
-	box.move_child(btn_continue, 0)
-
-	var title := _label(14)
-	title.text = "Colony: spend wax to help every hive"
-	box.add_child(title)
-	for id in data.colony:
-		if str(id).begins_with("_"):
-			continue
-		var b := _button("", _on_colony.bind(id))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		box.add_child(b)
-		colony_buttons[id] = b
-		var desc := _label(12)
-		desc.text = "    " + data.colony[id].desc
-		box.add_child(desc)
-	lbl_gifts = _label(13)
-	lbl_gifts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_gifts.custom_minimum_size = Vector2(400, 0)
-	box.add_child(lbl_gifts)
+## Whether the battle stands still.
+func is_halted() -> bool:
+	return paused or help != null or hud.is_paused()
 
 
-func _build_honey_panel(layer: CanvasLayer) -> void:
-	honey_panel = PanelContainer.new()
-	honey_panel.position = Vector2(1176, 116)
-	honey_panel.custom_minimum_size = Vector2(408, 0)
-	layer.add_child(honey_panel)
-	var box := VBoxContainer.new()
-	honey_panel.add_child(box)
-
-	var title := _label(14)
-	title.text = "Honeycomb (right-click clears a cell, Esc goes back)"
-	box.add_child(title)
-
-	var row := HBoxContainer.new()
-	box.add_child(row)
-	hex_ctl = Control.new()
-	hex_ctl.custom_minimum_size = Vector2(190, 168)
-	hex_ctl.draw.connect(_draw_honeycomb)
-	hex_ctl.gui_input.connect(_on_hex_input)
-	hex_ctl.mouse_exited.connect(func(): hover_cell = -1)
-	row.add_child(hex_ctl)
-
-	var brushes := GridContainer.new()
-	brushes.columns = 2
-	brushes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(brushes)
-	for id in battle_honey_ids():
-		var b := _button(str(data.honey[id].name), _set_brush.bind(id))
-		b.toggle_mode = true
-		b.add_theme_color_override("font_color", Color(data.honey[id].color).lightened(0.3))
-		b.add_theme_color_override("font_pressed_color", Color(data.honey[id].color).lightened(0.5))
-		brush_buttons[id] = b
-		brushes.add_child(b)
-	var clear := _button("Clear", _set_brush.bind(""))
-	clear.toggle_mode = true
-	brush_buttons[""] = clear
-	brushes.add_child(clear)
-
-	# Essence brushes: click a cell to infuse its whole cluster
-	var infuse_row := HBoxContainer.new()
-	box.add_child(infuse_row)
-	var infuse_lbl := _label(13)
-	infuse_lbl.text = "Infuse:"
-	infuse_row.add_child(infuse_lbl)
-	for kind in data.balance.honeycomb.infuse_cost:
-		var b := _button("%s %d" % [kind, int(data.balance.honeycomb.infuse_cost[kind])], _set_brush.bind(kind))
-		b.toggle_mode = true
-		b.tooltip_text = "Click a cell to turn its cluster (3+ same-color cells) into a special"
-		brush_buttons[kind] = b
-		infuse_row.add_child(b)
-
-	lbl_pollen = _label(13)
-	lbl_pollen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_pollen.custom_minimum_size = Vector2(400, 0)
-	box.add_child(lbl_pollen)
-	lbl_attack = _label(13)
-	lbl_attack.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_attack.custom_minimum_size = Vector2(390, 0)
-	attack_scroll = ScrollContainer.new()
-	attack_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	attack_scroll.add_child(lbl_attack)
-	box.add_child(attack_scroll)
-	brush = battle_honey_ids()[0]
-
-
-func battle_honey_ids() -> Array:
-	return data.honey.keys()
-
-
-func _cell_center(cell: int) -> Vector2:
-	return hex_ctl.size / 2.0 + Honeycomb.POSITIONS[cell] * HEX_R * sqrt(3.0)
-
-
-func _draw_honeycomb() -> void:
-	if selected_tree < 0 or not battle.hives.has(selected_tree):
-		return
-	var h: Dictionary = battle.hives[selected_tree]
-	for cell in h.cells.size():
-		var c := _cell_center(cell)
-		var pts := PackedVector2Array()
-		for k in 6:
-			var a := deg_to_rad(30.0 + 60.0 * k)
-			pts.append(c + Vector2(cos(a), sin(a)) * (HEX_R - 1.5))
-		var color: String = h.cells[cell]
-		var fill := Color("#5a4a2a") if color == "" else Color(battle.honey_types[color].color)
-		hex_ctl.draw_colored_polygon(pts, fill)
-		pts.append(pts[0])
-		var edge := Color("#f2b632") if cell == 0 else Color("#8a5a12")
-		var k: int = battle.infusion_at(selected_tree, cell)
-		if k >= 0:
-			edge = Color.WHITE.darkened(0.15)
-		if cell == hover_cell:
-			edge = Color.WHITE
-		hex_ctl.draw_polyline(pts, edge, 2.0 if cell == 0 or cell == hover_cell or k >= 0 else 1.0)
-		if k >= 0:
-			var kind: String = h.infusions[k].special.get_slice("_", 1)
-			hex_ctl.draw_string(ThemeDB.fallback_font, c + Vector2(-4, 5), kind.substr(0, 1),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
-	# Shared edges: gold where two specials fuse, the combo's color where two honeys react
-	for cell in h.cells.size():
-		for n in Honeycomb.NEIGHBORS[cell]:
-			if n <= cell or n >= h.cells.size():
-				continue
-			var a: String = h.cells[cell]
-			var b: String = h.cells[n]
-			if a == "" or b == "" or a == b:
-				continue
-			var key := (a + "+" + b) if a < b else (b + "+" + a)
-			var fused: bool = battle.infusion_at(selected_tree, cell) >= 0 and battle.infusion_at(selected_tree, n) >= 0
-			if not battle.combos.has(key) and not fused:
-				continue
-			var ca := _cell_center(cell)
-			var cb := _cell_center(n)
-			var mid := (ca + cb) / 2.0
-			var perp := (cb - ca).normalized().orthogonal() * (HEX_R * 0.5)
-			if fused:
-				hex_ctl.draw_line(mid - perp * 1.2, mid + perp * 1.2, COL_GOD, 8.0)
-			if battle.combos.has(key):
-				hex_ctl.draw_line(mid - perp, mid + perp, Color(battle.combos[key].color), 4.0)
-
-
-func _on_hex_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		hover_cell = _cell_at(event.position)
-	elif event is InputEventMouseButton and event.pressed:
-		var cell := _cell_at(event.position)
-		if cell < 0 or selected_tree < 0:
-			return
-		var color := "" if event.button_index == MOUSE_BUTTON_RIGHT else brush
-		if color in battle.essence_kinds():
-			var problem: String = battle.infuse_problem(selected_tree, cell, color)
-			if problem != "":
-				_say(problem)
-			else:
-				battle.infuse(selected_tree, cell, color)
-				_log("infuse", {"tree": selected_tree, "special": battle.hives[selected_tree].infusions[-1].special})
-				_sfx("infuse")
-			return
-		var old: String = battle.hives[selected_tree].cells[cell]
-		if battle.paint(selected_tree, cell, color):
-			_log("paint", {"tree": selected_tree, "cell": cell, "color": color, "was": old, "combos": _combos_on(selected_tree)})
-			_sfx("paint")
-		else:
-			_sfx("no")
-			if battle.state == "wave" and not bool(data.balance.honeycomb.paint_during_wave):
-				_say("Cells can only change between waves")
-			elif color != "" and battle.hives[selected_tree].cells[cell] != color:
-				_say("Need %d %s pollen" % [battle.cell_cost(), data.honey[color].name])
-
-
-func _cell_at(p: Vector2) -> int:
-	if not battle.hives.has(selected_tree):
-		return -1
-	for cell in battle.hives[selected_tree].cells.size():
-		if _cell_center(cell).distance_to(p) <= HEX_R:
-			return cell
-	return -1
-
-
-func _set_brush(id: String) -> void:
-	brush = id
-
-
-func _label(font_size: int) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", font_size)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
-
-
-func _wrapped_label(font_size: int, pos: Vector2, width: float) -> Label:
-	var l := _label(font_size)
-	l.position = pos
-	l.size = Vector2(width, 0)
-	l.custom_minimum_size = Vector2(width, 0)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_constant_override("line_spacing", 0)
-	return l
-
-
-func _button(text: String, cb: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.pressed.connect(cb)
-	return b
-
-
-func _refresh_ui() -> void:
-	var ess := []
-	for k in battle.essence:
-		ess.append("%s %d" % [k, battle.essence[k]])
-	lbl_status.text = "Wave %s    Lives %d    Wax %d    %s" % [
-		"%d (endless)" % battle.wave if battle.endless else "%d/%d" % [battle.wave, battle.stage_waves()], battle.lives, battle.wax, "  ".join(ess)]
-
-	var phase := ""
-	match battle.state:
-		"build":
-			phase = "Build phase: click a tree to build or inspect. Space starts the wave."
-			if auto_next and battle.wave > 0:
-				phase += "      Auto: next wave in %d s" % ceili(AUTO_SECONDS - auto_t)
-		"wave":
-			phase = "Wave %d: %d still to spawn, %d on the path%s" % [
-				battle.wave, battle.spawn_queue.size(), battle.enemies.size(), "   (PAUSED)" if paused else ""]
-			if battle.weather != "":
-				phase += "      " + battle.weather_types[battle.weather].name
-		"lost":
-			phase = "The hive was overrun on wave %d%s. Press R to restart." % [battle.wave,
-				", after holding the whole stage" if battle.endless else ""]
-		"won":
-			phase = "All %d waves held! Keep going to see how long your hives last, or press R for a new game." % battle.stage_waves()
-	if message_time > 0.0:
-		phase += "      " + message
-	lbl_phase.text = phase
-
-	var n: int = battle.wave + 1
-	if battle.is_active() and (battle.endless or n <= battle.stage_waves()):
-		# Building the whole next wave is slow, so only do it when the wave changes
-		if preview_for != [battle.get_instance_id(), n]:
-			preview_for = [battle.get_instance_id(), n]
-			lbl_preview.text = "Next: wave %d  %s" % [n, _describe_wave(n)]
-			lbl_new.text = _describe_new(n)
-	else:
-		preview_for = []
-		lbl_preview.text = ""
-		lbl_new.text = ""
-
-	btn_start.disabled = not battle.state in ["build", "won"] or not battle.offer.is_empty()
-	gift_panel.visible = not battle.offer.is_empty() and help == null
-	for k in gift_buttons.size():
-		gift_buttons[k].visible = k < battle.offer.size()
-		if k < battle.offer.size():
-			var g: Dictionary = battle.gift_types[battle.offer[k]]
-			gift_buttons[k].text = "%s\n\n%s" % [g.name, g.desc]
-	btn_start.text = "Keep going" if battle.state == "won" else "Start wave"
-	var pc: Dictionary = battle.plant_cost()
-	var pc_text := []
-	for k in pc:
-		pc_text.append("%d %s" % [pc[k], k])
-	btn_plant.text = "Plant tree (%s)" % ", ".join(pc_text)
-	btn_plant.set_pressed_no_signal(planting)
-	for id in ability_buttons:
-		var a: Dictionary = battle.abilities[id]
-		var note := ""
-		if not battle.is_ability_unlocked(id):
-			note = " (wave %d)" % int(a.unlock_wave)
-		elif battle.ability_cd[id] > 0.0:
-			note = " (%d s)" % ceili(battle.ability_cd[id])
-		ability_buttons[id].text = "%s: %s%s" % [a.key, a.name, note]
-		ability_buttons[id].disabled = note != "" or not battle.is_active()
-		ability_buttons[id].set_pressed_no_signal(casting == id)
-	btn_pause.text = "Resume" if paused else "Pause"
-	btn_auto.set_pressed_no_signal(auto_next)
-	for k in speed_buttons.size():
-		speed_buttons[k].set_pressed_no_signal(SPEEDS[k] == speed)
-
-	_refresh_selection()
+## How far a hive on tree i reaches, or would reach if the type picked in the strip were built there.
+func range_of(i: int) -> float:
+	if battle.hives.has(i) or i != selected_tree:
+		return battle.hive_range(i)
+	return float(battle.castes[hud.pick].range) * battle.colony_mult("range")
 
 
 func _describe_wave(n: int) -> String:
@@ -1778,159 +1285,36 @@ func _describe_new(n: int) -> String:
 	return "\n".join(lines)
 
 
-func _refresh_selection() -> void:
-	var i := selected_tree
-	for b in build_buttons.values():
-		b.visible = false
-	btn_upgrade.visible = false
-	btn_sell.visible = false
-	btn_aim.visible = false
-	for b in master_buttons:
-		b.visible = false
-	opt_target.visible = false
-	honey_panel.visible = i >= 0 and battle.hives.has(i)
-	colony_panel.visible = not honey_panel.visible
-	# Changing map starts over, so only offer it before the first wave or after the last
-	map_row.visible = battle.wave == 0 or not battle.is_active()
-	btn_editor.visible = not custom_map.is_empty()
-	for id in map_buttons:
-		map_buttons[id].set_pressed_no_signal(id == map_id)
-		map_buttons[id].text = str(id).capitalize() + (" (%d)" % int(records[_record_key(id)]) if records.has(_record_key(id)) else "")
-		map_buttons[id].tooltip_text = "Best wave held: %d" % int(records.get(_record_key(id), 0))
-	for id in mod_map_buttons:
-		mod_map_buttons[id].set_pressed_no_signal(id == map_id)
-	var twists: Array = data.challenges.keys()
-	if opt_challenge.selected != twists.find(challenge) + 1:
-		opt_challenge.select(twists.find(challenge) + 1)
-	for k in twists.size():
-		# A star for each challenge won on this map and difficulty
-		var won: bool = int(records.get(_record_key(map_id, twists[k]), 0)) >= battle.stage_waves()
-		var label: String = data.challenges[twists[k]].name + (" ★" if won else "")
-		if opt_challenge.get_item_text(k + 1) != label:
-			opt_challenge.set_item_text(k + 1, label)
-	lbl_challenge.visible = challenge != ""
-	if challenge != "":
-		lbl_challenge.text = "%s: %s" % [data.challenges[challenge].name, data.challenges[challenge].desc]
-	btn_continue.visible = battle.wave == 0 and not saved.is_empty()
-	if btn_continue.visible:
-		btn_continue.text = "Continue: %s, %s%s, wave %d next" % [str(saved.map).capitalize(),
-			str(data.difficulty[saved.difficulty].name),
-			", " + str(data.challenges[saved.challenge].name) if saved.challenge != "" else "", int(saved.battle.wave) + 1]
-	btn_sound.visible = sound != null
-	if sound != null:
-		btn_sound.text = "Sound: " + sound.level_name()
-	for id in difficulty_buttons:
-		difficulty_buttons[id].set_pressed_no_signal(id == difficulty)
-	var cap: Dictionary = battle.captain
-	var perks := "Captain: level %d, %.0f damage, range %.1f%s. Right-click the map to send it somewhere." % [
-		cap.level + 1, battle.captain_damage(), float(battle.captain_type.range),
-		", next level %d%%" % floori(100.0 * cap.xp / battle.captain_xp_needed()) if battle.captain_xp_needed() < INF else ", top level"]
-	if not battle.has_captain():
-		perks = "No Captain in this challenge."
-	if not battle.gifts.is_empty():
-		perks += "\nGifts: " + ", ".join(battle.gifts.map(func(id): return battle.gift_types[id].name))
-	lbl_gifts.text = perks
-	for id in colony_buttons:
-		var ct: Dictionary = battle.colony_types[id]
-		var cost: int = battle.colony_cost(id)
-		var level := str(battle.colony[id]) + ("/%d" % int(ct.max_level) if int(ct.max_level) > 0 else "")
-		colony_buttons[id].text = "%s  %s  (%s)" % [ct.name, level, "%d wax" % cost if cost >= 0 else "done"]
-		colony_buttons[id].disabled = not battle.can_buy_colony(id)
-	if i < 0 and not _inspected().is_empty():
-		lbl_selection.text = _describe_enemy(_inspected())
-		return
-	if i < 0:
-		var costs := []
-		for caste in battle.castes:
-			costs.append("%s %d" % [battle.castes[caste].name, battle.hive_cost(caste)])
-		lbl_selection.text = "Click a tree to build a hive (%s wax). Keys: Space start/pause, 1-3 speed, B build Sting, U upgrade, S sell, T plant, A aim a Mortar, Q W E R D abilities, right-click or F send the Captain, M sound, G guide, N auto waves, H help. Click an insect to inspect it." % ", ".join(costs)
-		return
-	var cover: float = battle.tree_coverage[i]
-	if not battle.hives.has(i) and not battle.is_tree_ready(i):
-		lbl_selection.text = "Sapling: can hold a hive from wave %d (%d more waves). It will cover %.1f units of path. Forages: %s." % [
-			battle.tree_ready[i], battle.waves_to_grow(i), cover, _forage_text(i)]
-		return
-	if not battle.hives.has(i):
-		lbl_selection.text = "Empty tree: a hive here covers %.1f units of path. Forages: %s." % [cover, _forage_text(i)]
-		for caste in build_buttons:
-			var b: Button = build_buttons[caste]
-			b.visible = true
-			b.text = "%s (%d)" % [battle.castes[caste].name, battle.hive_cost(caste)]
-			b.disabled = not battle.can_build(i, caste)
-		return
+## All about a hive, for its card's info page.
+func _describe_hive(i: int) -> String:
 	var h: Dictionary = battle.hives[i]
-	cover = battle.cover(battle.trees[i], battle.hive_range(i))
+	var cover: float = battle.cover(battle.trees[i], battle.hive_range(i))
 	if battle.is_aimed(i):
 		cover = battle.cover(h.aim, float(battle.caste_of(i).blast_radius), 0.1)
-	var next_rate := ""
+	var t := "Level %d of %d. %.1f damage each, %.2f a second: %.0f damage per second." % [
+		h.level, battle.max_level(), battle.hive_damage(i), battle.hive_rate(i), battle.hive_dps(i)]
 	if h.level < battle.max_level():
-		next_rate = " (next level: %.2f/s)" % (battle.hive_rate(i) * float(data.balance.hive.level_rate_mult))
-	var about := "Hive level %d/%d: %.2f stings/s%s, %.1f damage each, %.1f DPS, range %.1f, covers %.1f units of path." % [
-		h.level, battle.max_level(), battle.hive_rate(i), next_rate, battle.hive_damage(i), battle.hive_dps(i), battle.hive_range(i), cover]
+		t += " Next level: %.2f a second." % (battle.hive_rate(i) * float(data.balance.hive.level_rate_mult))
+	t += " Range %.1f, covering %.1f of path." % [battle.hive_range(i), cover]
 	var done: Array = battle.damage_share(i)
 	if done[0] > 0.0:
-		about += " Damage so far: %s, %d%% of all." % [_big_number(done[0]), roundi(done[1] * 100)]
-	if h.stun_t > 0.0:
-		about += " STOPPED for %.1f s." % h.stun_t
-	elif battle.web_mult(i) < 1.0:
-		about += " WEBBED for %.1f s: slower attacks." % h.web_t
-	elif battle.nurse_boost(i) > 1.0:
-		about += " A Nurse is speeding it up."
+		t += " Damage so far: %s, %d%% of all." % [_big_number(done[0]), roundi(done[1] * 100)]
+	if battle.nurse_boost(i) > 1.0:
+		t += " A Nurse is speeding it up."
 	if battle.nurse_boost(i, "boost_range") > 1.0:
-		about += " A Lookout gives it more reach."
-	if battle.caste_of(i).has("pollen_cost") and h.pollen.values().max() < float(battle.caste_of(i).pollen_cost):
-		about += " OUT OF POLLEN: weak stings."
+		t += " A Lookout gives it more reach."
 	if h.cells.size() < Honeycomb.FULL_CELLS:
-		about += " At level %d its honeycomb grows to %d cells." % [
-			int(data.balance.honeycomb.full_comb_level), Honeycomb.FULL_CELLS]
-	var choices: Array = battle.mastery_choices(i)
-	for k in choices.size():
-		master_buttons[k].visible = true
-		master_buttons[k].text = "%s (%d)" % [choices[k].name, battle.mastery_cost()]
-		master_buttons[k].tooltip_text = choices[k].desc
-		master_buttons[k].disabled = not battle.can_master(i, k)
-	if not choices.is_empty():
-		about += " MASTERY: pick one for good. %s: %s. %s: %s." % [choices[0].name, choices[0].desc, choices[1].name, choices[1].desc]
-	elif h.mastery < 0:
-		about += " At level %d it can pick a mastery." % int(data.balance.hive.mastery_level)
-	lbl_selection.text = about
-	btn_upgrade.visible = true
-	btn_sell.visible = true
-	btn_aim.visible = battle.is_aimed(i)
-	btn_aim.set_pressed_no_signal(aiming)
-	opt_target.visible = true
-	var uc: int = battle.upgrade_cost(i)
-	btn_upgrade.text = "Upgrade (%d)" % uc if uc >= 0 else "Max level"
-	btn_upgrade.disabled = not battle.can_upgrade(i)
-	btn_sell.text = "Sell (+%d)" % battle.sell_value(i)
-	btn_sell.disabled = not battle.is_active()
-	var idx := Battle.TARGETING.find(h.targeting)
-	if opt_target.selected != idx:
-		opt_target.select(idx)
-
-	var pollen := []
-	for id in h.pollen:
-		pollen.append("%s %d" % [data.honey[id].name, int(h.pollen[id])])
-	lbl_pollen.text = "Pollen: %s (a cell costs %d)\nForages: %s" % [", ".join(pollen), battle.cell_cost(), _forage_text(i)]
-	var attack: String = "Attack: " + battle.describe_attack(i)
-	if lbl_attack.text != attack:
-		lbl_attack.text = attack
-		# A grown hive with many reactions has a lot to say
-		lbl_attack.add_theme_font_size_override("font_size", 13 if attack.length() < 500 else 11)
-	var room := 790.0 - attack_scroll.global_position.y
-	attack_scroll.custom_minimum_size.y = minf(lbl_attack.get_combined_minimum_size().y, maxf(100.0, room))
-	for id in brush_buttons:
-		brush_buttons[id].set_pressed_no_signal(id == brush)
-		if id in battle.essence_kinds():
-			brush_buttons[id].text = "%s %d" % [id, battle.infuse_cost(id)]
-	hex_ctl.queue_redraw()
+		t += " At level %d its honeycomb grows to %d cells." % [int(data.balance.honeycomb.full_comb_level), Honeycomb.FULL_CELLS]
+	if h.mastery < 0 and h.level < int(data.balance.hive.mastery_level):
+		t += " At level %d it can pick a mastery." % int(data.balance.hive.mastery_level)
+	return t + "\n\n" + battle.describe_attack(i) + "\n\nBrings pollen from: " + _forage_text(i)
 
 
 func _forage_text(tree: int) -> String:
 	var parts := []
 	for link in battle.tree_links[tree]:
 		var f: Dictionary = battle.flowers[link.flower]
-		parts.append("%s %.1fu (%.1fs trip)" % [data.honey[f.color].name, link.dist, battle.trip_seconds(link.dist)])
+		parts.append("%s (%.0f s trip)" % [data.honey[f.color].name, battle.trip_seconds(link.dist)])
 	return ", ".join(parts) if parts else "no flowers in reach"
 
 
@@ -1981,15 +1365,15 @@ func _describe_enemy(e: Dictionary) -> String:
 
 func _update_tip(delta: float) -> void:
 	if tool_run or profile.tips.has("off"):
-		tip_panel.visible = false
+		hud.tip_panel.visible = false
 		return
 	tip_clock -= delta
 	if tip_clock <= 0.0:
 		tip_clock = 0.3
 		tip = Tips.pick(data.tips.tips, battle, profile.tips)
-		lbl_tip.text = "TIP: " + tip.text if not tip.is_empty() else ""
-	tip_panel.visible = not tip.is_empty() and help == null and not gift_panel.visible and not summary_panel.visible
-	if tip_panel.visible:
+		hud.lbl_tip.text = tip.text if not tip.is_empty() else ""
+	hud.tip_panel.visible = not tip.is_empty() and help == null and not hud.is_paused() and not hud.gift_panel.visible and not hud.summary_panel.visible
+	if hud.tip_panel.visible:
 		tip_shown[tip.id] = tip_shown.get(tip.id, 0.0) + delta
 		if tip_shown[tip.id] > float(data.tips.seconds):
 			profile.tips[tip.id] = true
@@ -2002,6 +1386,21 @@ func _on_no_tips() -> void:
 	_save_profile()
 
 
+## The player closed the tip, so it doesn't come back.
+func _on_tip_done() -> void:
+	if not tip.is_empty():
+		profile.tips[tip.id] = true
+		tip_clock = 0.0
+
+
+func _toggle_tips() -> void:
+	if profile.tips.has("off"):
+		profile.tips.erase("off")
+		_save_profile()
+	else:
+		_on_no_tips()
+
+
 func _on_auto() -> void:
 	auto_next = not auto_next
 	auto_t = 0.0
@@ -2011,7 +1410,7 @@ func _on_auto() -> void:
 
 ## Waits while the player is busy with something that needs a click.
 func _auto_start(delta: float) -> void:
-	var busy: bool = help != null or planting or aiming or sending or casting != "" or not battle.offer.is_empty()
+	var busy: bool = help != null or hud.is_paused() or planting or aiming or sending or casting != "" or not battle.offer.is_empty()
 	if not auto_next or battle.state != "build" or battle.wave == 0:
 		auto_t = 0.0
 	elif not busy:
@@ -2031,6 +1430,58 @@ func _on_gift(k: int) -> void:
 		_sfx("upgrade")
 
 
+func _deselect() -> void:
+	selected_tree = -1
+	selected_enemy = -1
+	hud.picked()
+
+
+func _cancel_act() -> void:
+	planting = false
+	aiming = false
+	casting = ""
+	sending = false
+
+
+## What the bottom strip says while a spot on the map is being chosen.
+func act_text() -> String:
+	var tap := "tap" if hud.compact else "click"
+	if casting != "":
+		return "%s: %s a spot" % [battle.abilities[casting].name, tap]
+	if planting:
+		return "Plant a tree: %s open grass" % tap
+	if aiming:
+		return "Mortar: %s a spot in range" % tap
+	return "Captain: %s where it should go" % tap
+
+
+func _on_captain() -> void:
+	sending = not sending and battle.is_active() and battle.has_captain()
+	planting = false
+	aiming = false
+	casting = ""
+
+
+## A cell of the picked hive was clicked with a honey color, an essence, or "" to empty it.
+func _on_cell(cell: int, with: String) -> void:
+	if with in battle.essence_kinds():
+		var problem: String = battle.infuse_problem(selected_tree, cell, with)
+		if problem != "":
+			_sfx("no")
+		elif battle.infuse(selected_tree, cell, with):
+			_log("infuse", {"tree": selected_tree, "special": battle.hives[selected_tree].infusions[-1].special})
+			_sfx("infuse")
+		return
+	var old: String = battle.hives[selected_tree].cells[cell]
+	if battle.paint(selected_tree, cell, with):
+		_log("paint", {"tree": selected_tree, "cell": cell, "color": with, "was": old, "combos": _combos_on(selected_tree)})
+		_sfx("paint")
+	else:
+		_sfx("no")
+		if battle.state == "wave" and not bool(data.balance.honeycomb.paint_during_wave):
+			_say("Cells can only change between waves")
+
+
 func _send_captain(p: Vector2) -> void:
 	if battle.send_captain(p):
 		profile.tips["captain"] = true
@@ -2048,17 +1499,26 @@ func _on_challenge(k: int) -> void:
 	_new_battle()
 
 
+func _on_start_button() -> void:
+	if battle.state == "lost":
+		_new_battle()
+	else:
+		_on_start()
+
+
 func _on_start() -> void:
 	if not battle.offer.is_empty():
 		return
 	if battle.keep_going():
-		summary_panel.visible = false
+		hud.summary_panel.visible = false
 		end_logged = false
 		_log("endless")
 		return
 	_save_game()
 	if battle.start_wave():
 		_sfx("wave")
+		wave_size = battle.spawn_queue.size()
+		hud.news_open = false
 		paused = false
 		wave_combos.clear()
 		wave_leaks.clear()
@@ -2073,7 +1533,6 @@ func _on_plant() -> void:
 	casting = ""
 	if planting:
 		selected_tree = -1
-		_say("Click open grass to plant; right-click cancels")
 
 
 func _on_ability(id: String) -> void:
@@ -2089,7 +1548,6 @@ func _on_ability(id: String) -> void:
 	casting = id
 	planting = false
 	aiming = false
-	_say("%s: click a spot; right-click cancels" % battle.abilities[id].name)
 
 
 func _on_colony(id: String) -> void:
@@ -2110,6 +1568,10 @@ func _on_map(id: String) -> void:
 func _on_pause() -> void:
 	if battle.state == "wave":
 		paused = not paused
+
+
+func _next_speed() -> void:
+	_set_speed(SPEEDS[(SPEEDS.find(speed) + 1) % SPEEDS.size()])
 
 
 func _set_speed(s: int) -> void:
@@ -2156,7 +1618,6 @@ func _on_aim() -> void:
 	casting = ""
 	if aiming:
 		planting = false
-		_say("Click a spot in range to shell; right-click cancels")
 
 
 func _on_sell() -> void:
@@ -2165,6 +1626,10 @@ func _on_sell() -> void:
 		if battle.sell(selected_tree):
 			_log("sell", {"tree": selected_tree, "caste": caste})
 			_sfx("sell")
+
+
+func _next_target() -> void:
+	_on_target((Battle.TARGETING.find(battle.hives[selected_tree].targeting) + 1) % Battle.TARGETING.size())
 
 
 func _on_target(idx: int) -> void:
@@ -2252,8 +1717,8 @@ func _show_summary() -> void:
 	t += "\n[b]Got through:[/b] %s" % _count_text(battle.leaked)
 	if not goals_now.is_empty():
 		t += "\n[b]Goals reached:[/b] [color=#ffe066]%s[/color]" % ", ".join(goals_now.map(func(id): return "★ " + data.goals[id].name))
-	lbl_summary.text = t
-	summary_panel.visible = true
+	hud.lbl_summary.text = t
+	hud.summary_panel.visible = true
 
 
 func _count_text(counts: Dictionary) -> String:
@@ -2284,7 +1749,7 @@ func _check_goals() -> void:
 		goals_now.append(id)
 		_log("goal", {"goal": id})
 	if not reached.is_empty():
-		lbl_goal.text = "\n".join(reached.map(func(id): return "★ Goal reached: %s" % data.goals[id].name))
+		hud.lbl_goal.text = "\n".join(reached.map(func(id): return "★ Goal reached: %s" % data.goals[id].name))
 		goal_time = 5.0
 		_sfx("crown")
 	_save_profile()
@@ -2343,7 +1808,8 @@ func _on_continue() -> void:
 	challenge = saved.challenge
 	custom_map = saved.get("custom", {})
 	enabled_mods = saved.get("mods", []).duplicate()
-	_fill_mod_row()
+	hud.fill_mods()
+	hud.close_popups()
 	data = _load_data()
 	_new_battle(saved.battle)
 	_say("Welcome back")
@@ -2372,6 +1838,23 @@ func _on_sound() -> void:
 	cfg.load(settings_path)  # keep the other settings
 	cfg.set_value("sound", "level", sound.level)
 	cfg.save(settings_path)
+
+
+## The phone layout, for touch screens and small ones such as the Steam Deck's.
+func _toggle_compact() -> void:
+	hud.compact = not hud.compact
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path)  # keep the other settings
+	cfg.set_value("screen", "compact", hud.compact)
+	cfg.save(settings_path)
+	hud.new_battle.call_deferred()
+	_fit_view.call_deferred()
+	hud.open_menu.call_deferred()
+
+
+func _quit() -> void:
+	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	get_tree().quit()
 
 
 func _sfx(id: String) -> void:
@@ -2429,6 +1912,7 @@ func _on_playtest(m: Dictionary) -> void:
 	custom_map = m
 	map_id = "custom"
 	_close_help()
+	hud.close_popups()
 	data = _load_data()
 	_new_battle()
 	_say("Playtesting %s" % str(m.get("name", "your map")))
@@ -2459,47 +1943,13 @@ func _load_mods() -> void:
 	if not tool_run and cfg.load(settings_path) == OK:
 		enabled_mods = Array(cfg.get_value("mods", "enabled", []))
 	enabled_mods = enabled_mods.filter(func(id): return mods_found.any(func(m): return m.id == id) and not _mod_blocked(id))
-	if mod_row != null:
-		_fill_mod_row()
+	if hud != null:
+		hud.fill_mods()
 
 
 ## Problems that stop a mod being used (another version only warns).
 func _mod_blocked(id: String) -> bool:
 	return mod_problems.get(id, []).any(func(p): return not p.begins_with("made for version"))
-
-
-func _fill_mod_row() -> void:
-	for c in mod_row.get_children():
-		c.queue_free()
-	for id in mod_map_buttons:
-		mod_map_buttons[id].queue_free()
-	mod_map_buttons = {}
-	mod_row.visible = not mods_found.is_empty() and map_row.visible
-	if mods_found.is_empty():
-		return
-	var lbl := _label(14)
-	lbl.text = "Mods:"
-	mod_row.add_child(lbl)
-	for mod in mods_found:
-		var box := CheckBox.new()
-		box.text = mod.name + (" " + mod.version if mod.version != "" else "")
-		box.focus_mode = Control.FOCUS_NONE
-		box.add_theme_font_size_override("font_size", 13)
-		box.button_pressed = mod.id in enabled_mods
-		box.disabled = _mod_blocked(mod.id)
-		var tip: Array = [mod.desc] if mod.desc != "" else []
-		tip.append_array(mod_problems.get(mod.id, []))
-		box.tooltip_text = "\n".join(tip)
-		box.toggled.connect(_on_mod.bind(mod.id))
-		mod_row.add_child(box)
-		if mod.id in enabled_mods:
-			for map in mod.maps:
-				var b := _button(str(GameData.load_json(mod.maps[map]).get("name", map)), _on_map.bind(map))
-				b.toggle_mode = true
-				b.add_theme_font_size_override("font_size", 13)
-				b.tooltip_text = "A map from %s" % mod.name
-				mod_map_buttons[map] = b
-				map_row.add_child(b)
 
 
 func _on_mod(on: bool, id: String) -> void:
@@ -2514,7 +1964,7 @@ func _on_mod(on: bool, id: String) -> void:
 		cfg.load(settings_path)
 		cfg.set_value("mods", "enabled", enabled_mods)
 		cfg.save(settings_path)
-	_fill_mod_row.call_deferred()
+	hud.fill_mods.call_deferred()
 	data = _load_data()
 	_new_battle()
 	_say("%s %s" % [mods_found.filter(func(m): return m.id == id)[0].name, "on" if on else "off"])
@@ -2532,7 +1982,8 @@ func _show_guide() -> void:
 func _open_overlay(kind: String) -> void:
 	overlay = kind
 	help.closed.connect(_close_help)
-	ui_layer.add_child(help)
+	overlay_shade.visible = true
+	overlay_layer.add_child(help)
 	_log(kind + "_open")
 
 
@@ -2542,6 +1993,7 @@ func _close_help() -> void:
 	if help != null:
 		help.queue_free()
 		help = null
+		overlay_shade.visible = false
 		_log(overlay + "_close")
 
 

@@ -73,7 +73,7 @@ static func _basics(data: Dictionary) -> String:
 	var t := _head("Goal")
 	t += "Stop the insects from reaching your queen. Hold all %d waves, then keep going if you like.\n\n" % int(data.balance.stage_waves)
 	t += _head("Hives")
-	t += "Click a tree, then pick a hive to build. Killing insects and clearing waves earns wax for more hives and upgrades. Pale saplings grow into usable trees.\n\n"
+	t += "Click a tree, pick a hive type at the bottom, then Build. Killing insects and clearing waves earns wax for more hives and upgrades. Pale saplings grow into usable trees.\n\n"
 	t += _head("Honeycomb")
 	t += "Each hive's bees bring pollen from nearby flowers. Select a hive, pick a color and click its cells to fill them (%d pollen each).\n" % int(hc.cell_cost)
 	t += "• The [b]center[/b] cell decides what the hive's attacks do.\n"
@@ -82,10 +82,10 @@ static func _basics(data: Dictionary) -> String:
 	t += "• At level %d a hive grows from 7 cells to 19.\n" % int(hc.full_comb_level)
 	t += "• At level %d a hive can pick one of two [b]masteries[/b], for good.\n\n" % int(data.balance.hive.mastery_level)
 	t += _head("Essence")
-	t += "Insects drop essence. Pick one under Infuse and click a group of %d or more joined same-color cells to give the hive a special power. Essence can also plant new trees.\n" % int(hc.infuse_min_cluster)
+	t += "Insects drop essence. Pick one next to the honey colors and click a group of %d or more joined same-color cells to give the hive a special power. Groups that can take it glow. Essence can also plant new trees.\n" % int(hc.infuse_min_cluster)
 	t += "Specials that touch [b]fuse[/b] and get stronger. Fuse %d in one hive and a Bee God takes it over.\n\n" % int(hc.fusion.god_needs)
 	t += _head("Keys")
-	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R D: abilities\nF: send the Captain    Esc: cancel    M: sound    N: auto waves\nClick an insect: inspect it    G: guide    H: help\nThe game saves at the start of each wave."
+	t += "Space: start wave or pause    1 2 3: speed\nB: build Sting    U: upgrade    S: sell\nT: plant a tree    A: aim    Q W E R D: abilities\nF: send the Captain    Esc: cancel or menu    M: sound    N: auto waves\nClick an insect: inspect it    G: guide    H: help\nThe game saves at the start of each wave."
 	return t
 
 
@@ -114,7 +114,7 @@ static func _honey(data: Dictionary) -> String:
 	t += "\n" + _head("Essence types")
 	t += "[b]Fang[/b]: stronger stings.\n[b]Shell[/b]: pools on the path.\n[b]Wing[/b]: more reach, and hits flyers.\nEach one works differently with each color.\n\n"
 	t += _head("Colony")
-	t += "With no hive selected, the panel on the right sells upgrades for every hive. Before the first wave, it also lets you pick a map, a difficulty and a challenge.\n"
+	t += "The Colony button sells upgrades for every hive. New game in the menu lets you pick a map, a difficulty and a challenge.\n"
 	t += "Every %d waves the queen offers %d gifts. Pick one; it lasts all game.\n\n" % [int(data.balance.gifts.every), int(data.balance.gifts.choices)]
 	t += _head("Special insects")
 	for id in data.traits:
@@ -150,5 +150,5 @@ static func _enemies(data: Dictionary) -> String:
 	t += _head("The Captain")
 	t += "Right-click the map (or F, then click) to send your Bumblebee Captain there. It stings nearby insects and levels up from kills around it.\n\n"
 	t += _head("Weather and champions")
-	t += "Some waves bring weather, or a champion: one tough insect with a gold ring and a reward. Yellow text under the map warns you one wave early."
+	t += "Some waves bring weather, or a champion: one tough insect with a gold ring and a reward. The next wave at the top shows a red mark one wave early; click it to read more."
 	return t

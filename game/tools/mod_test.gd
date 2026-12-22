@@ -114,18 +114,18 @@ func _run() -> void:
 	main.tool_run = true
 	root.add_child(main)
 	await process_frame
-	_check("no mods in tool runs", main.mods_found.is_empty() and not main.mod_row.visible)
+	_check("no mods in tool runs", main.mods_found.is_empty() and not main.hud.mod_row.visible)
 	main.mods_dir = DIR
 	main._load_mods()
 	await process_frame
-	_check("the panel lists them", main.mod_row.get_child_count() == 4)
+	_check("the panel lists them", main.hud.mod_row.get_child_count() == 4)
 	_check("broken ones can't be turned on", main._mod_blocked("broken") and main._mod_blocked("bad_json") and not main._mod_blocked("big_wasps"))
 	var key: String = main._record_key("meadow")
 	main._on_mod(true, "big_wasps")
 	await process_frame
 	_check("turning one on starts a game with it", main.battle.cfg.rules.max_hives == 6 and main.battle.wave == 0)
 	_check("its records are kept apart", main._record_key("meadow") == key + "+mods:big_wasps@1.0")
-	_check("its map gets a button", main.mod_map_buttons.has("big_wasps/arena"))
+	_check("its map gets a button", main.hud.mod_map_buttons.has("big_wasps/arena"))
 	main._on_map("big_wasps/arena")
 	_check("and plays", main.map_id == "big_wasps/arena" and main.battle.nest_routes.size() == 2)
 	main.battle.wave = 3

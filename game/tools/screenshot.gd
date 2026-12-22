@@ -88,6 +88,7 @@ func _process(_delta: float) -> bool:
 				main.selected_tree = i
 		if select_caste == "none":
 			main.selected_tree = -1
+			main.hud.colony_open = true
 		if show_plant:
 			main.planting = true
 			main.plant_hover = Bot.best_plant_spot(b)
