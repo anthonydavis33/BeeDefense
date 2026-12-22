@@ -160,7 +160,7 @@ These reuse code that already exists (zones, roots, spawning, damage over time),
 
 - [x] Delivery as a hive caste chosen at build, or unlocked through levels or essence? *Decided: picked when building.*
 - [x] Ice: a new frost honey color (new flowers), or a stronger purple tier? *Built as a new color, blue.*
-- [ ] How are player abilities unlocked: by wave, by spending essence, or between stages? *Trying: by wave.*
+- [ ] How are player abilities unlocked: by wave, by spending essence, or between stages? *Now: each comes from a kind of hive at level 2, after the first Meadow playtest.*
 - [ ] Do hive-attacking enemies (hornet raider, wax moth) fit the puzzle, or make losing cells feel unfair?
 
 ## Sources

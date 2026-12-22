@@ -71,6 +71,7 @@ void fragment() {
 "
 
 var sheet: Texture2D
+var marks: Dictionary = {}  ## caste -> {drips: [[x, y, width]], leaves: [[x, y]]} from the tree's foot
 var places: Dictionary = {}  ## sprite name -> Rect2
 var material := ShaderMaterial.new()
 
@@ -78,6 +79,7 @@ var material := ShaderMaterial.new()
 func _init() -> void:
 	sheet = _texture("res://art/world.png")
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/world.json"))
+	marks = JSON.parse_string(FileAccess.get_file_as_string("res://art/hive_marks.json"))
 	for name in raw:
 		var a: Array = raw[name]
 		places[name] = Rect2(a[0], a[1], a[2], a[3])
@@ -134,10 +136,10 @@ func draw_log(canvas: CanvasItem, pts: PackedVector2Array) -> void:
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
-## The sprite for a hive: its type's tree, in its honey's color once that cluster is big enough to count.
+## The sprite for a hive: its type's tree, its leaves in its center honey's color.
 func hive_sprite(h: Dictionary) -> String:
 	var colored := "%s_%s" % [h.caste, h.honey.center]
-	return colored if h.honey.center != "" and h.honey.tier >= 2 and has(colored) else str(h.caste)
+	return colored if h.honey.center != "" and has(colored) else str(h.caste)
 
 
 func set_map(battle, map_size: Vector2, unit: float) -> void:

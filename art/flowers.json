@@ -1,0 +1,659 @@
+{
+ "_note": "One species per honey color, and the worker bee. python tools/pixellab/pixellab.py manifest art/flowers.json [--go]",
+ "assets": [
+  {
+   "id": "flower_red_1",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/red_1.png",
+   "body": {
+    "description": "bold bright red poppy flower bush, two big wide round crimson blooms with black hearts, short green leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "flower_red_2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/red_2.png",
+   "body": {
+    "description": "bold bright red poppy flower bush, two big wide round crimson blooms with black hearts, short green leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "flower_red_3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/red_3.png",
+   "body": {
+    "description": "bold bright red poppy flower bush, two big wide round crimson blooms with black hearts, short green leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "flower_red_4",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/red_4.png",
+   "body": {
+    "description": "bold bright red poppy flower bush, two big wide round crimson blooms with black hearts, short green leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 4
+   }
+  },
+  {
+   "id": "flower_amber_1",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/amber_1.png",
+   "body": {
+    "description": "glowing orange-gold sunflower plant, one big round flower with many pointed ray petals and a dark brown seed center, two broad leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "flower_amber_2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/amber_2.png",
+   "body": {
+    "description": "glowing orange-gold sunflower plant, one big round flower with many pointed ray petals and a dark brown seed center, two broad leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "flower_amber_3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/amber_3.png",
+   "body": {
+    "description": "glowing orange-gold sunflower plant, one big round flower with many pointed ray petals and a dark brown seed center, two broad leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "flower_amber_4",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/amber_4.png",
+   "body": {
+    "description": "glowing orange-gold sunflower plant, one big round flower with many pointed ray petals and a dark brown seed center, two broad leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 4
+   }
+  },
+  {
+   "id": "flower_green_1",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_1.png",
+   "body": {
+    "description": "venus flytrap plant, two open lime green jaw traps with pointed teeth and pale pink-green insides, small dark leaves at the base, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "flower_green_2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_2.png",
+   "body": {
+    "description": "venus flytrap plant, two open lime green jaw traps with pointed teeth and pale pink-green insides, small dark leaves at the base, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "flower_green_3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_3.png",
+   "body": {
+    "description": "venus flytrap plant, two open lime green jaw traps with pointed teeth and pale pink-green insides, small dark leaves at the base, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "flower_green_4",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_4.png",
+   "body": {
+    "description": "venus flytrap plant, two open lime green jaw traps with pointed teeth and pale pink-green insides, small dark leaves at the base, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 4
+   }
+  },
+  {
+   "id": "flower_purple_1",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/purple_1.png",
+   "body": {
+    "description": "tall purple foxglove plant, three upright tall spikes covered in violet bell flowers, slim leaves at the base, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "flower_purple_2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/purple_2.png",
+   "body": {
+    "description": "tall purple foxglove plant, three upright tall spikes covered in violet bell flowers, slim leaves at the base, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "flower_purple_3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/purple_3.png",
+   "body": {
+    "description": "tall purple foxglove plant, three upright tall spikes covered in violet bell flowers, slim leaves at the base, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "flower_purple_4",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/purple_4.png",
+   "body": {
+    "description": "tall purple foxglove plant, three upright tall spikes covered in violet bell flowers, slim leaves at the base, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 4
+   }
+  },
+  {
+   "id": "flower_blue_1",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/blue_1.png",
+   "body": {
+    "description": "icy pale blue star-shaped lily, one large six-pointed crystal-like flower with white frosted tips, silver-blue leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "flower_blue_2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/blue_2.png",
+   "body": {
+    "description": "icy pale blue star-shaped lily, one large six-pointed crystal-like flower with white frosted tips, silver-blue leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "flower_blue_3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/blue_3.png",
+   "body": {
+    "description": "icy pale blue star-shaped lily, one large six-pointed crystal-like flower with white frosted tips, silver-blue leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "flower_blue_4",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/blue_4.png",
+   "body": {
+    "description": "icy pale blue star-shaped lily, one large six-pointed crystal-like flower with white frosted tips, silver-blue leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 4
+   }
+  },
+  {
+   "id": "worker_1",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/worker_1.png",
+   "body": {
+    "description": "small cute round honeybee worker with yellow and brown stripes, wings spread, seen from directly above, head pointing to the top of the image, symmetrical, game sprite, plain empty background, cozy pixel art",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "medium detail",
+    "view": "high top-down",
+    "direction": "north",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "worker_2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/worker_2.png",
+   "body": {
+    "description": "small cute round honeybee worker with yellow and brown stripes, wings spread, seen from directly above, head pointing to the top of the image, symmetrical, game sprite, plain empty background, cozy pixel art",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "medium detail",
+    "view": "high top-down",
+    "direction": "north",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "worker_3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/worker_3.png",
+   "body": {
+    "description": "small cute round honeybee worker with yellow and brown stripes, wings spread, seen from directly above, head pointing to the top of the image, symmetrical, game sprite, plain empty background, cozy pixel art",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "medium detail",
+    "view": "high top-down",
+    "direction": "north",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "flower_green_a1",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_a1.png",
+   "body": {
+    "description": "one big round venus flytrap head like an open clam shell, bright yellow-lime green rim with long white teeth, hot pink inside of the mouth, on a short stem with small leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "flower_green_a2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_a2.png",
+   "body": {
+    "description": "one big round venus flytrap head like an open clam shell, bright yellow-lime green rim with long white teeth, hot pink inside of the mouth, on a short stem with small leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "flower_green_a3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_a3.png",
+   "body": {
+    "description": "one big round venus flytrap head like an open clam shell, bright yellow-lime green rim with long white teeth, hot pink inside of the mouth, on a short stem with small leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "flower_green_a4",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_a4.png",
+   "body": {
+    "description": "one big round venus flytrap head like an open clam shell, bright yellow-lime green rim with long white teeth, hot pink inside of the mouth, on a short stem with small leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 4
+   }
+  },
+  {
+   "id": "flower_green_b1",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_b1.png",
+   "body": {
+    "description": "poisonous toxic flower, one large bulbous lime green blossom with glowing yellow-green spots and drooping petals, green poison drops, dark stem with leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 1
+   }
+  },
+  {
+   "id": "flower_green_b2",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_b2.png",
+   "body": {
+    "description": "poisonous toxic flower, one large bulbous lime green blossom with glowing yellow-green spots and drooping petals, green poison drops, dark stem with leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 2
+   }
+  },
+  {
+   "id": "flower_green_b3",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_b3.png",
+   "body": {
+    "description": "poisonous toxic flower, one large bulbous lime green blossom with glowing yellow-green spots and drooping petals, green poison drops, dark stem with leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 3
+   }
+  },
+  {
+   "id": "flower_green_b4",
+   "endpoint": "create-image-pixflux",
+   "out": "art/style/flowers/try/green_b4.png",
+   "body": {
+    "description": "poisonous toxic flower, one large bulbous lime green blossom with glowing yellow-green spots and drooping petals, green poison drops, dark stem with leaves, single plant, plain empty background, cozy lush top-down pixel art, hand-crafted look",
+    "image_size": {
+     "width": 32,
+     "height": 32
+    },
+    "no_background": true,
+    "outline": "selective outline",
+    "shading": "medium shading",
+    "detail": "highly detailed",
+    "view": "high top-down",
+    "color_image": {
+     "file": "art/style/palette.png"
+    },
+    "seed": 4
+   }
+  }
+ ]
+}

@@ -106,7 +106,11 @@ static func next_caste(b, parts: Array) -> String:
 ## The first need of the named waves ahead that too few hives answer, or "".
 static func missing_answer(b, parts: Array) -> String:
 	for n in range(b.wave + 1, b.wave + 1 + READY_AHEAD):
-		for need in b.WaveBuilder.threat(b.cfg.waves, n).get("needs", []):
+		var needs: Array = b.WaveBuilder.threat(b.cfg.waves, n).get("needs", []).duplicate()
+		for rule in b.cfg.waves.get("extra_traits", []):  # a challenge's own
+			if n >= int(rule.from_wave) and not rule.trait in needs:
+				needs.append(rule.trait)
+		for need in needs:
 			if ANSWERS.has(need) and not "no_" + need in parts and b.answers(need) < (1 if n < 20 else 2):
 				return need
 	return ""

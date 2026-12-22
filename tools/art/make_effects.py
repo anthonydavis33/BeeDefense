@@ -53,6 +53,27 @@ def main():
     rows("fx_bee_1", "...kkk... ..kOOOk.. wwkYYYkww wwwkkkwww .wkYYYkw. ..kkkkk.. ..kYOYk.. ...kkk... ....k....", bee)
     rows("fx_bee_2", "...kkk... ..kOOOk.. ..kYYYk.. .wwkkkww. .wkYYYkw. .wkkkkkw. .wkYOYkw. ...kkk... ....k....", bee)
 
+    # A worker seen from the side, wings up and down, facing right; _l faces left. Pollen hangs at its legs.
+    worker = {"k": DARK, "Y": (250, 206, 74), "O": (214, 140, 40), "w": (236, 244, 250), "s": (170, 196, 214), "e": (255, 255, 255)}
+    up = ".....ww...... ....wwsw..k.. ....wsww.k... ....wwwkkk... ..kkkkkYYYk.. .kOkYYkYYeYk. kkYkOYkYYkYk. .kOkYOkOYYk.. ..kkkkkkkk... ....k.k......"
+    down = "............. ..........k... .........k... ......kkkk... ..kkkkkYYYk.. .kOkwwwYYeYk. kkYkwswwYkYk. .kOkwwwOYYk.. ..kkkwwkkk... ....k.k......"
+    for n, text in ((1, up), (2, down)):
+        rows(f"fx_worker_{n}", text, worker)
+        rows(f"fx_worker_l{n}", " ".join(r[::-1] for r in text.split()), worker)
+    rows("fx_pollen", ".kkk. kWWLk kWLMk .kkk.", grey)
+    # Blossoms in the crown (main honey), little flowers at the roots (third)
+    rows("fx_blossom", "..DD.DD.. .DWWDWWD. DWWWWWWWD DWWLMLWWD .DLMMMLD. DWWLMLWWD DWWWWWWWD .DWWDWWD. ..DD.DD..", grey)
+    rows("fx_bloom", ".DDD. DWWWD DWMWD DWWWD .DDD.", grey)
+
+    def drip(x, y, w):  # honey run over a hive w pixels wide: a wavy sheet with a few long strands
+        far = 3 + [1, 4, 5, 2, 3, 6, 4, 1][int(x * 8 / w)] * (1 if w < 9 else 1.3)
+        edge = abs(x + 0.5 - w / 2) > w / 2 - 1
+        if y < 1 and edge or y > far:
+            return None
+        return D if y > far - 1.2 or edge else W if y < 2 or x == int(w * 0.65) else L
+    for w in (7, 11, 15):
+        paint(f"fx_drip_{w}", w, 12, lambda x, y, w=w: drip(x, y, w))
+
     def ball(r, ramp):
         def f(x, y):
             dx, dy = x + 0.5 - r - 1, y + 0.5 - r - 1

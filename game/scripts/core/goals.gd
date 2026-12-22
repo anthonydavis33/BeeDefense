@@ -1,6 +1,6 @@
 ## Goals that are kept between games. Pure functions: main.gd keeps the profile on disk.
 ## profile = {"kills": {enemy type: total}, "done": {goal id: true},
-## "tips": {tip id: true once finished with},
+## "tips": {tip id: true once finished with}, "recipes": {combo key: true once made},
 ## "stats": totals over all games for the records page: numbers, or key -> number}
 extends RefCounted
 
@@ -8,7 +8,7 @@ const GameData = preload("res://scripts/core/game_data.gd")
 
 
 static func new_profile() -> Dictionary:
-	return {"kills": {}, "done": {}, "tips": {}, "stats": {
+	return {"kills": {}, "done": {}, "tips": {}, "recipes": {}, "stats": {
 		"games": 0, "won": 0, "waves": 0, "champions": 0, "gods": 0, "specials": 0, "planted": 0,
 		"built": {}, "honey": {}, "damage": {}}}
 

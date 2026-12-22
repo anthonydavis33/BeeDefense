@@ -117,7 +117,7 @@ static func bosses(wcfg: Dictionary, n: int) -> Array:
 ## trait -> share of `type` that carries it in wave n (later rules replace earlier ones).
 static func trait_shares(wcfg: Dictionary, type: String, n: int) -> Dictionary:
 	var out: Dictionary = {}
-	for rule in wcfg.get("traits", []):
+	for rule in wcfg.get("traits", []) + wcfg.get("extra_traits", []):
 		if rule.type == type and n >= int(rule.from_wave):
 			out[rule.trait] = float(rule.share)
 	return out

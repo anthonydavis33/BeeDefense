@@ -108,13 +108,37 @@ Budget shares are 100% wasps for waves 1–3, then 60/40 wasps to beetles. From 
 
 The simulation is simple: a straight path, stings only, and a bot that buys hives (2, plus 1 more allowed every 3 waves) then the cheapest level. It ignores honey effects, traits, bosses and spikes, so treat the results as a starting point.
 
-**Honey effects to test (not simulated):**
+## Honey: every cell has a job
 
-| Color | Center effect | Cluster of 3 | Cluster of 5 |
+This replaced the first version, where only the center cell mattered and the colors were burn, slow, poison, freeze and a sticky coat. Playtest feedback was that those felt bland and too alike.
+
+| Color | Job | Each cell adds | Flower |
 | --- | --- | --- | --- |
-| Red | Burn: 4 damage/s for 3 s | 1.25x effect | Spreads to one neighbor |
-| Purple | Slow: 30%, capped at 60% total | 1.25x duration | Splashes nearby enemies |
-| Green | Poison: 2 damage/s per stack, 5 stacks | 1.25x effect | Poison spreads on death |
+| Red | Power | 8% damage | Poppy |
+| Amber | Speed | 6% attack speed | Sunflower |
+| Green | Venom | 0.6 damage a second per stack, up to 5 stacks | Flytrap |
+| Purple | Reach | 4% range (and wider help and reveal circles) | Foxglove |
+| Blue | Cold | 5% slow | Star lily |
+
+The first 5 cells of a color count in full and the rest 40%, so mixing pays. Venom and cold don't reach flyers. Numbers are in `honey.json`.
+
+**The center cell changes how the hive behaves.** Joining more of the center's color to it (3 cells, then 5) makes the trick stronger. Four hives have their own set for this trial, and the other ten share a simpler one (`any` in `centers.json`: more damage, faster, stronger venom, farther, freezing).
+
+| Center | Sting | Bomb | Scout | Nurse |
+| --- | --- | --- | --- | --- |
+| Red | Haymaker: every 4th sting is huge | Big one: a wider, harder blast | First blood: extra damage to unhurt insects | Helped hives sting harder |
+| Amber | Flurry: bursts of three | Bomblets: scatters small bombs | Quick kill: reloads sooner after a kill | Helped hives attack even faster |
+| Green | Blister: venom builds up, then pops | Puddle: leaves a toxic patch | Plague: strong venom that spreads on death | Helped hives add venom |
+| Purple | Skewer: goes on to a second insect | Skipper: bounces and bursts again | Long shot: goes through a line | Helped hives reach farther |
+| Blue | Frostbite: freezes after a few stings | Ice patch: a slowing patch | Pin: holds an insect in place | Helped hives slow insects |
+
+**Recipes:** two colors that touch make one of ten named honeys (the border combos). The field guide's recipe book starts blank and fills in as the player makes them.
+
+**Reading a hive on the map:** the center's color tints the leaves and blooms in the crown, the second color runs down the hive and trails behind its shots, and the third flowers at the roots. One large and two small hexagons beside the level show the same, each with its job's symbol, so color isn't the only clue.
+
+**Crafting feedback:** honey pours into the cell, each color has its own note, and a new center fires a test shot between waves.
+
+**Worker bees** fly out empty and come back carrying pollen in the flower's color. Picking a hive fades the other hives' bees, which shows whose they are without color-coding them.
 
 ## Specials (greybox)
 
@@ -151,7 +175,7 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | Green | Blight Mother | Rots 10 enemies and strips their armor |
 | Blue | Winter Queen | Freezes 8 enemies |
 
-**Frost honey (blue flowers):** stings chill, and 4 chills freeze an enemy for 1.5 s; it then can't be chilled for 2.5 s. Specials: Shatter (Fang; hits frozen enemies for double), Frost Pool (Shell) and Blizzard (Wing; chills everything in range).
+**Frost honey (blue flowers):** a blue center freezes an enemy after a few stings; it then can't be chilled for 2.5 s. Specials: Shatter (Fang; hits frozen enemies for double), Frost Pool (Shell) and Blizzard (Wing; chills everything in range).
 
 **New border combos:** Blast (red and green: area damage), Gust (blue and purple: pushes enemies back), Crack (blue and red: breaks armor and shields) and Scent (blue and green: reveals hidden and burrowed enemies).
 
@@ -171,7 +195,7 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | 19 | Some wasps are Toxin-proof | Other colors, plain stings |
 | 20 | **Boss: Hornet Queen** (1,800 health, flies, drops Hornet Raiders) | Stings, Wing or fused specials, Ground |
 
-**Player abilities:** free, unlocked by wave, with cooldowns that only run during waves. Caltrops (wave 2) hit the next 12 ground enemies to cross them, Smoke (wave 5) turns up to 15 enemies around for 2.5 s, and Swarm Strike (wave 8) deals 60 damage to up to 12 enemies.
+**Player abilities:** free, with cooldowns that only run during waves. Each comes from a kind of hive once one is at level 2, and goes when the last one is sold: Burst gives Caltrops, Fanning Smoke, Swarm Swarm Strike, Nurse Guard Bees and Waxworks Lure. Caltrops hit the next 12 ground enemies to cross them, Smoke turns up to 15 enemies around for 2.5 s, and Swarm Strike deals 60 damage to up to 12 enemies.
 
 **Colony upgrades:** the late-game use for wax. Every level costs more than the last. In the simulator they take a plain honey build from wave 20 to 25, and the strongest build from 30 to 34.
 
@@ -190,7 +214,7 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | Static | Its charge jumps to up to 4 more insects, 25% weaker each time | Tight groups |
 | Focus | Stays on one insect; each sting in a row hurts more, up to 5 times as much | Bosses and tanks |
 
-**Guard Bees (fourth ability, key R, from wave 11):** they block the path until they tire. Each insect they hold tires them by the lives it would cost, so a crowd or a boss gets through quickly. Flyers pass over.
+**Guard Bees (fourth ability, key R, from a Nurse):** they block the path until they tire. Each insect they hold tires them by the lives it would cost, so a crowd or a boss gets through quickly. Flyers pass over.
 
 **The Bumblebee Captain:** one big bee the player sends around the map (right-click, or F and a click). It stings nearby insects and levels up from kills around it, up to level 9. It gives players something to do during a wave: plug a leak, chase a Grasshopper, or sit where it earns the most experience.
 
@@ -198,11 +222,11 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 
 **Difficulty:**
 
-| Level | Wave size | Lives |
+| Level | Waves | Lives |
 | --- | --- | --- |
 | Easy | 75% | 30 |
-| Normal | 100% | 20 |
-| Hard | 130% | 12 |
+| Medium | 100% | 20 |
+| Hard | 100% at first, growing 2% faster each wave; insects 2% tougher each wave after 15; hives cost 10% more | 10 |
 
 **Endless mode:** after winning, players can keep going for as long as their hives hold. The game remembers the best wave on each map.
 
@@ -221,7 +245,7 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | --- | --- | --- |
 | Mosquito | Flies. Drains worker bees it passes: the pollen they carry is lost and it heals | Wing specials, the Ground combo; any sting before it reaches the flowers |
 | Flatworm | Splits in two when killed, and each half splits again | Splash, pools, Static |
-| Spider | Webs a hive, halving its attack speed for 5 seconds. The hive is then safe for 4 | Red honey in the center burns webs off; kill it from far away |
+| Spider | Webs a hive, halving its attack speed for 5 seconds. The hive is then safe for 4 | Red honey in the center tears webs off; kill it from far away |
 | Bullfrog (boss, wave 10) | Leaps 3 units ahead every 5 seconds, in place of the Honey Badger | Any slow or hold stops the leaps |
 
 **Garden creatures:** Centipedes, Jewel Beetles and Bull Ants replace the Meadow's Herder Ants, Cicadas, Grasshoppers and Hornet Raiders.
@@ -240,17 +264,19 @@ All numbers are in `game/data`. Built before the first playtest results, so expe
 | Challenge | Rule |
 | --- | --- |
 | Small colony | You can only have 4 hives. |
-| Old ways | Only Sting hives, and waves grow faster. |
+| Old ways | Only Sting, Scout and Bomb hives, and waves grow faster. |
 | On their own | No Captain, no abilities and no royal gifts, and waves grow faster. |
 | Lean flowers | Workers bring a quarter of the usual pollen, and waves grow faster. |
 | Stormy season | Weather on every wave, and waves grow faster. |
 | Giants | Insects have twice the health, but there are 20% fewer. Bosses stay the same. |
 | Parade of champions | A champion on every wave from wave 3, bosses' waves too, with 3 times the health. Waves grow faster. |
+| Moonless night | From wave 6, one insect in three is hidden, whatever kind it is. Waves grow faster. |
+| Iron season | From wave 8, every beetle is an Ironclad, and half the wasps are too. |
 | Clouds | Insects have half the health, but there are twice as many. Bosses stay the same. |
 
 In the simulator, a two-color build with essence falls on about wave 23–25 in these, against 29 without, and most of the strongest builds still win.
 
-**Amber honey (orange-brown flowers):** stings leave a sticky coat for 4 seconds. The insect is 15% slower, stings hurt it 15% more, and the coat rubs off on one insect next to it (4 with a center cluster of five). It doesn't stack and doesn't reach flyers. About half of each map's trees can gather it.
+**Amber honey (sunflowers):** the Speed color. Its specials still use a sticky coat: the insect is slower and stings hurt it more. About half of each map's trees can gather it.
 
 | Amber with | Name | What it does |
 | --- | --- | --- |
@@ -318,8 +344,8 @@ In the simulator, masteries take a two-color honey build from wave 20 to about 2
 
 | Weather | Effect |
 | --- | --- |
-| Rain | Insects are 10% slower, but workers bring 40% less pollen and red honey burns 30% weaker |
-| Heatwave | Red honey burns 40% hotter and poison is 20% stronger, but insects are 8% faster |
+| Rain | Insects are 10% slower, but workers bring 40% less pollen and red cells add 30% less power |
+| Heatwave | Red cells add 40% more power and venom is 20% stronger, but insects are 8% faster |
 | Strong wind | Flyers are 30% slower, but workers bring 25% less pollen |
 | Cold snap | Insects are 8% slower and slows and freezes last 40% longer, but hives attack 10% slower |
 | Fog | Insects are 12% slower, but hives reach 12% less far |
@@ -332,7 +358,7 @@ In the simulator, masteries take a two-color honey build from wave 20 to about 2
 | Fanning | Hits up to 6 insects in a short cone and blows flyers down for 1.2 seconds | Flyers, because honey and pools then reach them |
 | Waxworks | Makes 25 wax a wave, plus 12 per level. Its own sting is weak, and you can have 2 | Nothing: it trades an early hive for wax later |
 
-**Lure (fifth ability, key D, from wave 14):** pulls up to 15 walking insects to one spot and holds them there for 4 seconds, bunched up for bombs and pools. Bosses and flyers ignore it.
+**Lure (fifth ability, key D, from a Waxworks):** pulls up to 15 walking insects to one spot and holds them there for 4 seconds, bunched up for bombs and pools. Bosses and flyers ignore it.
 
 **Maps:** players pick one on the map screen.
 
@@ -394,7 +420,7 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 - [ ] How much pollen does each hex cost, and how fast do workers deliver it? *Greybox: 15 pollen a cell. One worker per flower, each carrying 5 pollen per trip at 1.5 units/s with 1 s gathering, which works out to about 1–2 pollen/s per flower. Hives forage from the 3 nearest flowers within 4.5 units, and only while a wave runs.*
 - [ ] Can hexes be rearranged during a paused wave, or only between waves? *Greybox: any time, including while paused (`honeycomb.paint_during_wave`). Clearing a cell refunds nothing.*
 - [x] Do essences come from every kill, or as drops you collect? *Decided: every kill, balanced by escalating infusion costs, which are easier to tune than random drops.*
-- [ ] Are player abilities best unlocked by wave? *Greybox: yes, and free to use.*
+- [ ] Are player abilities best unlocked by wave? *No: the first Meadow playtest found them too early for free. They now come from hives.*
 - [x] What should wax buy late in a stage? *Built: colony upgrades. Playtests should check that they feel worth buying.*
 - [ ] Does the Captain add fun, or is it one more thing to watch? Should it have its own upgrades?
 - [ ] Are some royal gifts always picked, or never?
@@ -404,6 +430,8 @@ Open questions (provisional greybox answers are in `game/data`; playtests should
 - [ ] Does the Martyr make players think about pollen?
 - [ ] Do the tips help new players, or do they turn them off?
 - [ ] Are five honey colors too many to learn in one game?
+- [ ] Do the center behaviors make the four trial hives fun to craft? If so, which of the other ten should get their own next?
+- [ ] Can players name a hive's main, second and third color from the map alone?
 - [ ] Is pollen too plentiful? In the simulator, cutting it to a quarter barely changed how far builds get.
 - [ ] Do players change anything for the weather, or just read past it?
 - [ ] Should some insects spoil honeycomb cells (the Wax Moth idea), or would that feel unfair?

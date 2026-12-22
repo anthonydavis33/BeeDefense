@@ -26,7 +26,7 @@ Note the wave when each of these first happens:
 | Makes a combo, and whether they noticed | | |
 | Infuses a special | | |
 | Builds a hive type other than Sting | | |
-| Uses an ability (the first unlocks on wave 2) | | |
+| Uses an ability (a Burst, Fanning, Swarm, Nurse or Waxworks hive at level 2 gives one) | | |
 | Finds the Colony button and buys an upgrade | | |
 | Moves the Captain during a wave | | |
 | Says why they picked a gift | | |

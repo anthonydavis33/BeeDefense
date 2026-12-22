@@ -1,32 +1,8 @@
 {
-  "red": {
-    "name": "Red", "color": "#d9452b", "effect": "burn",
-    "dps": 4, "duration": 3.0,
-    "tier2_scales": "dps",
-    "tier3": "spread", "spread_radius": 1.2
-  },
-  "purple": {
-    "name": "Purple", "color": "#8a4fd1", "effect": "slow",
-    "slow": 0.3, "slow_cap": 0.6, "duration": 2.0,
-    "tier2_scales": "duration",
-    "tier3": "splash", "splash_radius": 1.2
-  },
-  "green": {
-    "name": "Green", "color": "#4fb54a", "effect": "poison",
-    "dps_per_stack": 2, "max_stacks": 5, "duration": 4.0,
-    "tier2_scales": "dps",
-    "tier3": "spread_on_death", "spread_radius": 1.5
-  },
-  "blue": {
-    "name": "Blue", "color": "#58c4f0", "effect": "freeze",
-    "stacks": 4, "duration": 1.5, "immune": 2.5,
-    "tier2_scales": "duration",
-    "tier3": "chill_splash", "splash_radius": 1.0, "splash_max": 3
-  },
-  "amber": {
-    "name": "Amber", "color": "#b0620c", "effect": "coat",
-    "slow": 0.15, "vuln": 0.15, "duration": 4.0, "spread_radius": 0.8, "spread_max": 1,
-    "tier2_scales": "duration",
-    "tier3": "sticky", "tier3_spread_max": 4
-  }
+  "_note": "Each honey color has a job, and every cell of it adds `per_cell` of the job's stat: damage, rate and reach as a share of the hive's own, venom as poison per second per stack, slow as a share of speed. Cells past `balance.honeycomb.full_cells` add only `rest_share` of that. `boost` is the gift and weather stat that makes a color stronger. What a color does in the center cell is in centers.json. `resists` names the effects a Jewel Beetle wearing this color shrugs off.",
+  "red":    { "name": "Red",    "color": "#d9452b", "job": "Power", "stat": "damage", "per_cell": 0.08,  "boost": "burn",   "does": "harder stings", "flower": "Poppy", "resists": ["burn"] },
+  "amber":  { "name": "Amber",  "color": "#e08a14", "job": "Speed", "stat": "rate",   "per_cell": 0.06, "boost": "coat",   "does": "faster stings", "flower": "Sunflower", "resists": ["coat"] },
+  "green":  { "name": "Green",  "color": "#4fb54a", "job": "Venom", "stat": "venom",  "per_cell": 0.6,  "boost": "poison", "does": "venom that builds up", "flower": "Flytrap", "max_stacks": 5, "duration": 4.0, "resists": ["poison"] },
+  "purple": { "name": "Purple", "color": "#8a4fd1", "job": "Reach", "stat": "reach",  "per_cell": 0.04, "boost": "far",    "does": "longer reach", "flower": "Foxglove", "resists": [] },
+  "blue":   { "name": "Blue",   "color": "#58c4f0", "job": "Cold",  "stat": "slow",   "per_cell": 0.05, "boost": "cold",   "does": "slows insects", "flower": "Star lily", "duration": 2.0, "slow_cap": 0.6, "resists": ["freeze", "slow"] }
 }

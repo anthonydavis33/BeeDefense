@@ -46,23 +46,22 @@ static func _hives(data: Dictionary, costs: Dictionary) -> String:
 	for id in costs:
 		var c: Dictionary = data.castes[id]
 		t += "[b]%s[/b] (%d wax): %s\n" % [c.name, costs[id], c.desc]
-	t += "\n" + head("Your abilities")
+	t += "\n" + head("Abilities, from some hives")
 	for id in data.abilities:
 		if str(id).begins_with("_"):
 			continue
 		var a: Dictionary = data.abilities[id]
-		t += "[b]%s: %s[/b] (from wave %d) %s.\n" % [a.key, a.name, int(a.unlock_wave), a.short]
+		var from: String = "%s at level %d" % [data.castes[a.caste].name, int(a.level)] if a.has("caste") else "always"
+		t += "[b]%s: %s[/b] (%s) %s.\n" % [a.key, a.name, from, a.short]
 	return t
 
 
 static func _honey(data: Dictionary) -> String:
 	var t := head("Honey colors")
-	var does := {"burn": "burns over time and ignores armor", "slow": "slows insects down",
-		"poison": "poison that stacks up with every hit", "freeze": "chills; enough hits freeze an insect solid",
-		"coat": "a sticky coat; insects are slower and stings hurt them more"}
+	t += "Every cell adds its color's job. The color in the center also changes how the hive attacks, in its own way for Sting, Bomb, Scout and Nurse hives.\n"
 	for id in data.honey:
 		var h: Dictionary = data.honey[id]
-		t += "[color=%s][b]%s[/b][/color]: %s.\n" % ["#" + Color(h.color).lightened(0.3).to_html(false), h.name, does[h.effect]]
+		t += "[color=%s][b]%s: %s[/b][/color], %s.\n" % ["#" + Color(h.color).lightened(0.3).to_html(false), h.name, h.job, h.does]
 	t += "\n" + head("Essence types")
 	t += "[b]Fang[/b]: stronger stings.\n[b]Shell[/b]: pools on the path.\n[b]Wing[/b]: more reach, and hits flyers.\nEach one works differently with each color.\n\n"
 	t += head("Colony")

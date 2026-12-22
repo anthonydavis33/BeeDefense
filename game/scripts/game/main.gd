@@ -212,8 +212,8 @@ func _process(delta: float) -> void:
 				var col: Color = COL_STING if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				var caste: String = ev.get("caste", "sting")
 				var ft: float = float(ev.get("flight", AttackArt.SECONDS.get(caste, 0.2)))
-				flashes.append({"from": ev.from, "to": _from_px(insects.last_spot(ev.target.id, _to_px(ev.to))) if ev.has("target") else ev.to, "t": ft, "max_t": ft,
-					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0)),
+				flashes.append({"from": ev.from, "to": _from_px(insects.last_spot(ev.target.id, _to_px(ev.to))) if ev.has("target") and not ev.get("line", false) else ev.to, "t": ft, "max_t": ft,
+					"color": col, "trail": Color(battle.honey_types[ev.honeys[1]].color) if ev.get("honeys", []).size() > 1 else col, "caste": caste, "splash": float(ev.get("splash", 0.0)),
 					"jumps": ev.get("jumps", []), "cone": float(ev.get("cone", 0.0)), "reach": float(ev.get("reach", 0.0)), "power": float(ev.get("power", 1.0))})
 			"wave_cleared":
 				_say("Wave %d cleared  +%d wax" % [ev.wave, ev.bonus])
@@ -232,6 +232,8 @@ func _process(delta: float) -> void:
 			"kill":
 				profile.kills[ev.type] = profile.kills.get(ev.type, 0) + 1
 				_pop("poof", ev.pos, clampf(float(battle.enemy_types[ev.type].radius) * 4.0, 0.8, 2.5), 0.3, Color(0.95, 0.9, 0.8))
+			"center":
+				_pop("burst", ev.pos, float(ev.radius), 0.4, Color(battle.honey_types[ev.color].color).lightened(0.2))
 			"shell_broken":
 				_pop("burst", ev.pos, 0.5, 0.35, Color("#c9d3de"))
 			"champion_down":
@@ -390,7 +392,7 @@ func _redraw(changed: bool) -> void:
 		var trees := [selected_tree, battle.wave, battle.state, battle.map_version, battle.trees.size()]
 		for i in battle.hives:
 			var h: Dictionary = battle.hives[i]
-			trees.append([i, h.level, h.caste, h.honey.center, h.honey.tier, h.mastery, h.god, h.stun_t > 0.0, h.web_t > 0.0,
+			trees.append([i, h.level, h.caste, h.honey.center, h.honey.tier, h.honey.ranks, h.mastery, h.god, h.stun_t > 0.0, h.web_t > 0.0,
 				h.infusions.map(func(inf): return inf.special)])
 		_redraw_if_new("trees", trees)
 	layers.live.queue_redraw()
@@ -693,15 +695,22 @@ func _draw_effects() -> void:
 		if caste.has("reveal_radius"):
 			var rc: Color = Insects.STATUS_COLORS["reveal"]
 			rc.a = 0.8 if i == selected_tree else 0.35
-			_draw_area(_to_px(battle.trees[i]), float(caste.reveal_radius) * unit, Color.TRANSPARENT, rc)
-		if caste.has("boost_radius") and i == selected_tree:
-			_draw_area(_to_px(battle.trees[i]), float(caste.boost_radius) * unit, Color.TRANSPARENT, Color(1, 0.8, 0.9, 0.8))
+			_draw_area(_to_px(battle.trees[i]), battle.circle_of(i, "reveal_radius") * unit, Color.TRANSPARENT, rc)
+		if i == selected_tree:
+			_draw_boost(i, caste)
 		for inf in battle.hives[i].infusions:
 			if battle.specials[inf.special].kind == "aura":
 				var col := _special_color(inf.special)
 				col.a = 0.12
 				_draw_area(_to_px(battle.trees[i]), battle.hive_range() * unit, col, Color.TRANSPARENT)
 				attacks.aura(ink, inf.special.get_slice("_", 0), _to_px(battle.trees[i]), battle.hive_range() * unit, Rect2(ORIGIN, _map_px()), Color(col, 1.0))
+
+	# The same rings for the type about to be built on the picked tree
+	if selected_tree >= 0 and not battle.hives.has(selected_tree):
+		var plan: Dictionary = battle.castes[hud.pick]
+		if plan.has("reveal_radius"):
+			_draw_area(_to_px(battle.trees[selected_tree]), float(plan.reveal_radius) * unit, Color.TRANSPARENT, Color(Insects.STATUS_COLORS["reveal"], 0.8))
+		_draw_boost(selected_tree, plan)
 
 	for t in battle.traps:
 		var c := _to_px(t.pos)
@@ -753,6 +762,70 @@ func _draw_trees() -> void:
 			world.draw(ink, "tree", foot)
 
 
+## The recipe with the longest border in a hive, or "". Its specks drift around the tree.
+func _main_recipe(h: Dictionary) -> String:
+	var best := ""
+	for key in h.honey.borders:
+		if battle.combos.has(key) and (best == "" or h.honey.borders[key] > h.honey.borders[best]):
+			best = key
+	return best
+
+
+## A hive's bees: out to a flower with nothing, around it for a moment, and back with its pollen.
+## While a hive is picked, the other hives' bees fade, so its own stand out.
+func _draw_workers(i: int, now: float) -> void:
+	var h: Dictionary = battle.hives[i]
+	var alpha := 0.3 if selected_tree >= 0 and selected_tree != i and battle.hives.has(selected_tree) else 1.0
+	var home := _to_px(battle.trees[i]) + Vector2(0, -14)
+	for k in h.links.size():
+		var link: Dictionary = h.links[k]
+		var f: Dictionary = battle.flowers[link.flower]
+		var away := _to_px(f.pos) + Vector2(0, -8)
+		var travel: float = link.dist / float(data.balance.forage.worker_speed)
+		var gather := float(data.balance.forage.gather_seconds)
+		var t: float = link.t
+		var back := t >= travel + gather
+		var part := clampf((t - travel - gather) / travel if back else t / travel, 0.0, 1.0)
+		var at := away.lerp(home, part) if back else home.lerp(away, part)
+		# Out along one side and home along the other, bobbing
+		at += (away - home).normalized().orthogonal() * sin(PI * part) * (9.0 if back else -9.0)
+		at.y += sin(now * 7.0 + i * 1.7 + k * 2.3) * 2.0
+		var right := (home.x > away.x) == back
+		if t >= travel and not back:
+			at += Vector2(sin(now * 5.0 + k) * 4.0, 0)
+			right = cos(now * 5.0 + k) > 0.0
+		if back:
+			world.draw_turned(ink, "fx_pollen", at + Vector2(-2 if right else 2, 6), Vector2.UP, 1.0, Color(Color(battle.honey_types[f.color].color).lightened(0.2), alpha))
+		world.draw_turned(ink, "fx_worker_%s%d" % ["" if right else "l", 1 + int(now * 16.0 + k) % 2], at, Vector2.UP, 1.0, Color(1, 1, 1, alpha))
+
+
+## A hive's honeys, by rank: the center's tints the leaves and blooms in the crown, the second runs
+## down the hive, and the third flowers at the roots. The little comb beside its level shows the same.
+func _draw_honeys(foot: Vector2, h: Dictionary) -> void:
+	var ranks: Array = h.honey.ranks
+	var col := func(n: int) -> Color: return Color(battle.honey_types[ranks[n]].color)
+	var marks: Dictionary = world.marks.get(h.caste, world.marks.sting)
+	if h.honey.center != "":
+		for n in [2, 4, 6][h.honey.tier - 1]:
+			world.draw_turned(ink, "fx_blossom", foot + Vector2(marks.leaves[n][0], marks.leaves[n][1]), Vector2.UP, 1.0, col.call(0).lightened(0.25))
+	if ranks.size() > 1:
+		for d in marks.drips:
+			world.draw_turned(ink, "fx_drip_%d" % d[2], foot + Vector2(d[0], d[1] + 4), Vector2.UP, 1.0, col.call(1).lightened(0.1))
+	if ranks.size() > 2:
+		for n in 5:
+			world.draw_turned(ink, "fx_bloom", foot + Vector2([-20, -13, -5, 12, 19][n], [-5, -1, 1, 0, -4][n]), Vector2.UP, 1.0, col.call(2).lightened(0.2))
+
+
+## One large and two small cells, by rank, each with its job's symbol.
+func _draw_comb(at: Vector2, h: Dictionary) -> void:
+	var ranks: Array = h.honey.ranks
+	for n in range(mini(3, ranks.size()) - 1, -1, -1):
+		# Without a center there's no main honey yet, so all are small
+		var r := 8.0 if n == 0 and h.honey.center != "" else 5.5
+		var spot: Vector2 = at + [Vector2.ZERO, Vector2(-11, -5), Vector2(-11, 5)][n]
+		ink.draw_texture_rect(Look.honey_icon(battle.honey_types[ranks[n]]), Rect2(spot - Vector2(r, r), Vector2(r, r) * 2.0), false)
+
+
 ## A ring lying on the ground around a tree's foot.
 func _draw_ring(c: Vector2, col: Color) -> void:
 	var pts := PackedVector2Array()
@@ -765,15 +838,16 @@ func _draw_ring(c: Vector2, col: Color) -> void:
 ## Everything that moves, drawn every frame.
 func _draw_live() -> void:
 	var item := ink.get_canvas_item()
-	for i in battle.hives:
-		for k in battle.hives[i].links.size():
-			insects.draw_mark(item, insects.marks.worker, _to_px(battle.worker_position(i, k)))
 	var now := Time.get_ticks_msec() / 1000.0
-	var speck := func(at: Vector2, col: Color): insects.draw_mark(item, insects.marks.flake, at, col)
 	for i in battle.hives:
-		for key in battle.hives[i].honey.borders:
-			if battle.combos.has(key):
-				ComboArt.drift(str(battle.combos[key].kind), _to_px(battle.trees[i]), now, i, Color(battle.combos[key].color), speck)
+		var recipe := _main_recipe(battle.hives[i])
+		if recipe != "":
+			var kind: String = battle.combos[recipe].kind
+			var speck: Array = ComboArt.SPECKS.get(kind, ["fx_spark", 1.0])
+			ComboArt.drift(kind, _to_px(battle.trees[i]), now, i, Color(battle.combos[recipe].color), func(at: Vector2, col: Color):
+				world.draw_turned(ink, speck[0], at, Vector2.UP, speck[1], col))
+	for i in battle.hives:
+		_draw_workers(i, now)
 	if data.map.has("hex"):
 		_draw_map_hover()
 
@@ -1024,7 +1098,7 @@ func _draw_extras(v: Insects.View) -> void:
 		ink.draw_arc(p, float(et.rallies.radius) * unit, 0, TAU, 32, Color(1, 0.35, 0.2, 0.5), 2.0)
 	elif et.has("adapts") and e.resist != "":
 		for id in battle.honey_types:
-			if battle.honey_types[id].effect == e.resist:  # a gem in the color it now shrugs off
+			if e.resist in battle.honey_types[id].get("resists", []):  # a gem in the color it now shrugs off
 				var c := p + Vector2(0, r * 0.2)
 				ink.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6), c + Vector2(5, 0), c + Vector2(0, 6), c + Vector2(-5, 0)]),
 					Color(battle.honey_types[id].color))
@@ -1121,6 +1195,26 @@ func _draw_area(c: Vector2, r: float, fill: Color, edge: Color) -> void:
 			ink.draw_polyline(line, edge, 1.5)
 
 
+func _boost_radius(i: int, caste: Dictionary) -> float:
+	return battle.circle_of(i, "boost_radius") if battle.hives.has(i) else float(caste.boost_radius)
+
+
+## The hives a support hive of this type on tree i would help.
+func boosted_from(i: int, caste: Dictionary) -> Array:
+	return battle.hives.keys().filter(func(j): return j != i and not battle.caste_of(j).has("boost_radius") \
+		and battle.trees[i].distance_to(battle.trees[j]) <= _boost_radius(i, caste))
+
+
+## How far a support hive on tree i helps, and a ring under each hive it would help.
+func _draw_boost(i: int, caste: Dictionary) -> void:
+	if not caste.has("boost_radius"):
+		return
+	var col := Color(1, 0.8, 0.9, 0.8)
+	_draw_area(_to_px(battle.trees[i]), _boost_radius(i, caste) * unit, Color.TRANSPARENT, col)
+	for j in boosted_from(i, caste):
+		_draw_ring(_to_px(battle.trees[j]) + Vector2(0, World.FOOT - 4), col)
+
+
 func _draw_range(i: int) -> void:
 	var c := _to_px(battle.trees[i])
 	var range_u := range_of(i)
@@ -1153,6 +1247,7 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 		world.draw(ink, "tree", foot)
 		ink.draw_circle(crown, unit * 0.25, COL_HIVE_EDGE)
 		ink.draw_circle(crown, unit * 0.2, COL_HIVE)
+	_draw_honeys(foot, h)
 	if h.mastery >= 0:
 		# A gold star, on the left or right by which mastery it is
 		var star := c + Vector2(unit * (-0.55 if h.mastery == 0 else 0.55), unit * 0.4)
@@ -1179,10 +1274,7 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 		ink.draw_rect(Rect2(pips + Vector2(left - 5.0, -4.0), Vector2(battle.max_level() * 7.0 + 3.0, 8.0)), Color(0, 0, 0, 0.45))
 	for k in int(h.level):
 		ink.draw_circle(pips + Vector2(left + k * 7.0, 0), 2.5, Color.WHITE)
-	if h.honey.center != "":
-		var gem := pips + Vector2(left - 10.0, 0)
-		ink.draw_circle(gem, 5.5, Color(0, 0, 0, 0.75))
-		ink.draw_circle(gem, 4.0, Color(battle.honey_types[h.honey.center].color))
+	_draw_comb(pips + Vector2(left - 13.0, 0), h)
 	# Infused specials: essence initial in the special's honey color, above the hive
 	var x: float = -(h.infusions.size() - 1) * 7.0
 	for inf in h.infusions:
@@ -1356,6 +1448,9 @@ func _describe_hive(i: int) -> String:
 		t += " A Lookout gives it more reach."
 	if h.cells.size() < Honeycomb.FULL_CELLS:
 		t += " At level %d its honeycomb grows to %d cells." % [int(data.balance.honeycomb.full_comb_level), Honeycomb.FULL_CELLS]
+	var gives: String = battle.ability_from(h.caste)
+	if gives != "":
+		t += " %s you %s." % ["It gives" if h.level >= int(battle.abilities[gives].level) else "At level %d it gives" % int(battle.abilities[gives].level), battle.abilities[gives].name]
 	if h.mastery < 0 and h.level < int(data.balance.hive.mastery_level):
 		t += " At level %d it can pick a mastery." % int(data.balance.hive.mastery_level)
 	return t + "\n\n" + battle.describe_attack(i) + "\n\nBrings pollen from: " + _forage_text(i)
@@ -1576,11 +1671,59 @@ func _on_cell(cell: int, with: String) -> void:
 		_log("paint", {"tree": selected_tree, "cell": cell, "color": with, "was": old, "combos": _combos_on(selected_tree)})
 		if with != "" and with != old:
 			_count("honey", 1, with)
-		_sfx("paint")
+		var ranks: Array = battle.hives[selected_tree].honey.ranks
+		if with != "":
+			# Each honey has its own note, so filling a comb plays a tune
+			var place: int = data.honey.keys().find(with)
+			sound_pitch(0.8 * [1.0, 1.122, 1.26, 1.498, 1.682][place % 5])
+			hud.pour(selected_tree, cell)
+			if cell == 0 or ranks.size() == 1:
+				_test_shot(selected_tree)
+			_learn_recipes(selected_tree)
+		else:
+			_sfx("paint")
 	else:
 		_sfx("no")
 		if battle.state == "wave" and not bool(data.balance.honeycomb.paint_during_wave):
 			_say("Cells can only change between waves")
+
+
+func sound_pitch(pitch: float) -> void:
+	if sound != null:
+		sound.play("honey", pitch)
+
+
+## Shows off a hive's new attack on the nearest bit of path, between waves. Looks only.
+func _test_shot(i: int) -> void:
+	if battle.state == "wave":
+		return
+	var h: Dictionary = battle.hives[i]
+	var near: Dictionary = battle.path.nearest(battle.trees[i])
+	var to: Vector2 = h.get("aim", battle.path.position_at(near.dist, near.lane))
+	var main_col := COL_STING if h.honey.center == "" else Color(battle.honey_types[h.honey.center].color)
+	var c: Dictionary = h.data
+	flashes.append({"from": battle.trees[i], "to": to, "t": 0.6, "max_t": 0.6, "color": main_col,
+		"trail": Color(battle.honey_types[h.honey.ranks[1]].color) if h.honey.ranks.size() > 1 else main_col, "caste": "sting" if h.caste == "mortar" else h.caste,
+		"splash": minf(battle.hive_range(i), 3.0) if h.caste == "burst" else float(c.get("splash_radius", 0.0)), "jumps": [],
+		"cone": float(c.get("cone_degrees", 0.0)), "reach": battle.hive_range(i), "power": 1.0})
+
+
+func knows_recipe(key: String) -> bool:
+	return profile.recipes.has(key)
+
+
+## Two honeys touching for the first time go in the recipe book.
+func _learn_recipes(i: int) -> void:
+	for key in _combos_on(i):
+		if knows_recipe(key):
+			continue
+		profile.recipes[key] = true
+		_save_profile()
+		_log("recipe", {"recipe": key})
+		_say("New recipe, %s honey: %s" % [battle.combos[key].name, battle.combos[key].desc])
+		message_time = 6.0
+		_pop("shine", battle.trees[i], 1.2, 0.8, Color(battle.combos[key].color))
+		_sfx("level")
 
 
 func summon_text() -> String:
@@ -1712,7 +1855,11 @@ func _on_build(caste: String = "sting") -> void:
 func _on_upgrade() -> void:
 	if selected_tree < 0 or not battle.hives.has(selected_tree):
 		return
+	var had: Array = battle.abilities.keys().filter(battle.is_ability_unlocked)
 	if battle.upgrade(selected_tree):
+		for id in battle.abilities:
+			if battle.is_ability_unlocked(id) and not id in had and bool(battle.cfg.rules.abilities):
+				_say("New ability: %s (%s)" % [battle.abilities[id].name, battle.abilities[id].key])
 		_log("upgrade", {"tree": selected_tree, "level": battle.hives[selected_tree].level})
 		if battle.can_summon() and battle.hives[selected_tree].level == int(battle.captain_type.summon.level):
 			_say("The Bumblebee Captain is ready to join you!")

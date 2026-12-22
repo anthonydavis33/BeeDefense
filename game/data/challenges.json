@@ -7,5 +7,13 @@
   "storms": { "name": "Stormy season", "desc": "Weather on every wave, and waves grow faster.", "set": { "balance.weather.chance": 1.0, "balance.weather.from_wave": 1, "balance.weather.never_on": 100000 }, "mult": { "balance.waves.growth": 1.04 } },
   "giants": { "name": "Giants",        "desc": "Insects have twice the health, but there are 20% fewer. Bosses stay the same.", "set": { "balance.rules.enemy_health": 2.0 }, "mult": { "balance.waves.budget_base": 0.8 } },
   "parade": { "name": "Parade of champions", "desc": "A champion on every wave from wave 3, bosses' waves too, with 3 times the health. Waves grow faster.", "set": { "balance.champions.chance": 1.0, "balance.champions.from_wave": 3, "balance.champions.never_on": 100000 }, "mult": { "balance.champions.health": 3.0, "balance.waves.growth": 1.03 } },
+  "night":  { "name": "Moonless night", "desc": "From wave 6, one insect in three is hidden, whatever kind it is. Waves grow faster.", "set": { "balance.waves.extra_traits": [
+              { "trait": "stealth", "type": "wasp", "from_wave": 6, "share": 0.34 }, { "trait": "stealth", "type": "beetle", "from_wave": 6, "share": 0.34 },
+              { "trait": "stealth", "type": "moth", "from_wave": 6, "share": 0.34 }, { "trait": "stealth", "type": "hopper", "from_wave": 6, "share": 0.34 },
+              { "trait": "stealth", "type": "shellback", "from_wave": 6, "share": 0.34 }, { "trait": "stealth", "type": "mantis", "from_wave": 6, "share": 0.34 },
+              { "trait": "stealth", "type": "raider", "from_wave": 6, "share": 0.34 }, { "trait": "stealth", "type": "cicada", "from_wave": 6, "share": 0.34 } ] }, "mult": { "balance.waves.growth": 1.02 } },
+  "iron":   { "name": "Iron season",   "desc": "From wave 8, every beetle is an Ironclad, and half the wasps are too.", "set": { "balance.waves.extra_traits": [
+              { "trait": "ironclad", "type": "beetle", "from_wave": 8, "share": 1.0 }, { "trait": "ironclad", "type": "wasp", "from_wave": 8, "share": 0.5 },
+              { "trait": "ironclad", "type": "rhino", "from_wave": 8, "share": 1.0 } ] } },
   "clouds": { "name": "Clouds",        "desc": "Insects have half the health, but there are twice as many. Bosses stay the same.", "set": { "balance.rules.enemy_health": 0.5 }, "mult": { "balance.waves.budget_base": 2.0 } }
 }

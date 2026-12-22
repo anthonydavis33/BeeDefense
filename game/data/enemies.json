@@ -26,9 +26,9 @@
 
   "_carrier_note": "hide comes off every sting and nothing strips it; hide_rest is the share of burn, poison, pool and blast damage that gets through. cargo comes out when it dies; a wave's calendar entry can give another cargo. shell_hits replaces the Ironclad trait's shell.",
   "carrier":   { "name": "Carrier Beetle", "health": 600, "speed": 0.55, "cost": 60, "wax": 40, "lives": 8, "essence": "Shell", "essence_count": 4, "color": "#5b4a7a", "radius": 0.46, "cc": 0.6,
-                 "hint": "its thick hide shrugs off weak stings, and it bursts into a crowd. Focus, Martyr and Scout hives hurt it most", "hide": 24, "hide_rest": 0.35, "cargo_spacing": 0.25,
+                 "hint": "its thick hide shrugs off weak stings, and it bursts into a crowd. Focus, Martyr and Scout hives hurt it most", "hide": 18, "hide_rest": 0.35, "cargo_spacing": 0.25,
                  "cargo": [{ "type": "beetle", "count": 2 }, { "type": "wasp", "count": 8 }] },
-  "goliath":   { "name": "Goliath Beetle", "boss": true, "health": 4000, "speed": 0.5, "cost": 0, "wax": 300, "lives": 20, "essence": "Shell", "essence_count": 30, "color": "#7a4a2a", "radius": 0.7, "cc": 0.3, "hide": 10, "hide_rest": 0.5, "shell_hits": 20,
+  "goliath":   { "name": "Goliath Beetle", "boss": true, "health": 4000, "speed": 0.5, "cost": 0, "wax": 300, "lives": 20, "essence": "Shell", "essence_count": 30, "color": "#7a4a2a", "radius": 0.7, "cc": 0.3, "hide": 8, "hide_rest": 0.5, "shell_hits": 20,
                  "hint": "the last boss: break its iron shell, wear it down, and be ready for the Carriers inside" , "cargo": [{ "type": "carrier", "count": 2 }] },
 
   "_orchard_note": "gnat, slug, rhino and bombardier only appear in the Orchard (see waves.mix in map_orchard.json).",
@@ -50,7 +50,7 @@
                 "hatches": { "type": "wormbit", "count": 2, "spacing": 0.3, "verb": "splits into" } },
   "wormbit":  { "name": "Worm Bit", "health": 12, "speed": 1.6, "cost": 0, "wax": 1, "lives": 1, "essence": "", "color": "#ecb9a8", "radius": 0.14 },
   "spider":   { "name": "Spider", "health": 65, "speed": 1.1, "cost": 7, "wax": 11, "lives": 2, "essence": "Fang", "color": "#4b4453", "radius": 0.3,
-                "hint": "webs a nearby hive, halving its attack speed for 5 seconds; hives with red honey in the center burn webs off", "webs": { "range": 2.8, "seconds": 5.0, "rate": 0.5, "guard": 4.0, "every": 5.0, "first": 1.0 } },
+                "hint": "webs a nearby hive, halving its attack speed for 5 seconds; hives with red honey in the center tear webs off", "webs": { "range": 2.8, "seconds": 5.0, "rate": 0.5, "guard": 4.0, "every": 5.0, "first": 1.0 } },
   "bullfrog": { "name": "Bullfrog", "boss": true, "health": 1300, "speed": 0.6, "cost": 0, "wax": 100, "lives": 10, "essence": "Shell", "essence_count": 15, "color": "#4f8f3a", "radius": 0.6, "cc": 0.35,
                 "hint": "a huge boss that leaps ahead unless it's slowed or held", "leaps": { "distance": 3.0, "every": 5.0 } },
 

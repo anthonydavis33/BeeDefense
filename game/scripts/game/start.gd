@@ -234,7 +234,7 @@ func _maps(box: VBoxContainer, compact: bool) -> void:
 			rebuild(), Vector2(76, 44))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(id == m.difficulty)
-		b.tooltip_text = "%d lives, %d%% of the normal wave size" % [int(level.lives), roundi(float(level.budget_mult) * 100)]
+		b.tooltip_text = "%s %d lives" % [level.get("desc", ""), int(level.lives)]
 		difficulty_buttons[id] = b
 		row.add_child(b)
 	_gap(row)
@@ -251,7 +251,7 @@ func _maps(box: VBoxContainer, compact: bool) -> void:
 		m._on_challenge(k)
 		rebuild())
 	row.add_child(opt_challenge)
-	var about := _words(box, m.data.challenges[m.challenge].desc if m.challenge != "" else "", 13 if compact else 15, Look.FAINT, 100)
+	var about := _words(box, m.data.challenges[m.challenge].desc if m.challenge != "" else "%s %d lives." % [m.data.difficulty[m.difficulty].get("desc", ""), int(m.data.difficulty[m.difficulty].lives)], 13 if compact else 15, Look.FAINT, 100)
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_gap(box)
 

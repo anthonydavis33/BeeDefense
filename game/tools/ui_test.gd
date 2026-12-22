@@ -199,6 +199,13 @@ func _process(_delta: float) -> bool:
 		32:
 			_click_control(main.hud.master_buttons[1])
 			_check("a click picks a mastery", b.hives[tree].mastery == 1)
+			_check("no ability without its hive", not main.hud.ability_buttons.caltrops.visible)
+			var spare: int = range(b.trees.size()).filter(func(t): return b.can_build(t, "burst"))[0]
+			b.build_hive(spare, "burst")
+			main._select_tree(spare) if main.has_method("_select_tree") else main.set("selected_tree", spare)
+			main._on_upgrade()
+			main._on_upgrade()
+			_check("a level 2 Burst gives caltrops, and says so", "Caltrops" in main.message)
 			_key(KEY_Q)
 			_check("Q picks caltrops", main.casting == "caltrops")
 			_click(main.to_screen(Vector2(5, 3)))
@@ -260,6 +267,11 @@ func _process(_delta: float) -> bool:
 			b.spawn_queue.clear()
 			main._load_records()
 			_check("and saved", int(main.records.get("meadow", 0)) == 1)
+			b.wax = 5000
+			var nursery: int = range(b.trees.size()).filter(func(t): return b.can_build(t, "nurse"))[0]
+			b.build_hive(nursery, "nurse")
+			b.upgrade(nursery)
+			b.upgrade(nursery)
 			_key(KEY_R)
 			_check("R picks Guard Bees during a game", main.casting == "guards" and main.battle == b)
 			_click(main.to_screen(b.path.position_at(8.0)))
@@ -382,7 +394,7 @@ func _check_log() -> void:
 				seen[d.event] = []
 			seen[d.event].append(d)
 	var want := {"session_start": 1, "game_start": 10, "gift": 1, "captain": 2, "colony": 1, "help_open": 3, "help_close": 3, "guide_open": 1, "guide_close": 1, "build": 5, "aim": 1,
-		"paint": 7, "infuse": 1, "upgrade": 1, "mastery": 1, "ability": 2, "inspect": 1, "tips_off": 1, "auto": 2, "wave_start": 3, "wave_end": 4, "game_end": 3, "endless": 1,
+		"paint": 7, "infuse": 1, "upgrade": 3, "mastery": 1, "ability": 2, "inspect": 1, "tips_off": 1, "auto": 2, "wave_start": 3, "wave_end": 4, "game_end": 3, "endless": 1,
 		"editor_open": 2, "editor_close": 2, "playtest": 1}
 	for k in want:
 		var n: int = seen.get(k, []).size()

@@ -34,15 +34,43 @@ const ICONS := {
 	"star": '<path fill="#ffe066" stroke="#1c120a" stroke-width="1" d="m10 1.500 2.600 5.500 6 .8-4.400 4.200 1.100 6-5.300-2.900L4.700 18l1.100-6L1.400 7.800l6-.8z"/>',
 }
 
+## A symbol for each honey job (its `stat` in honey.json), so colors aren't the only way to tell them apart
+const JOBS := {
+	"damage": '<path fill="#fff" d="m10 1.500 1.900 4.800 4.300-2.500-2.500 4.300 4.800 1.900-4.800 1.900 2.500 4.300-4.300-2.500L10 18.500l-1.900-4.800-4.300 2.500 2.500-4.300L1.500 10l4.800-1.900-2.500-4.300 4.300 2.500z"/>',
+	"rate": '<path fill="#fff" d="M11.500 3 5 11h4l-1 6 7-9h-4.500z"/>',
+	"venom": '<path fill="#fff" d="M10 3c3 4 4.500 6.500 4.500 9a4.500 4.500 0 0 1-9 0C5.500 9.500 7 7 10 3z"/>',
+	"reach": '<path fill="#fff" d="m10 2.500 3 4h-2v2.500h2.500V7l4 3-4 3v-2H11v2.500h2l-3 4-3-4h2V11H6.500v2l-4-3 4-3v2H9V6.500H7z"/>',
+	"slow": '<path fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round" d="M10 3v14M4 6.500l12 7M16 6.500l-12 7M8 4l2 2 2-2M8 16l2-2 2 2"/>',
+}
+
 static var _icons: Dictionary = {}
+
+
+## A honey cell: a hexagon in the honey's color with its job's symbol.
+static func honey_icon(kind: Dictionary) -> Texture2D:
+	var id := "honey_%s_%s" % [kind.color, kind.get("stat", "")]
+	if not _icons.has(id):
+		_icons[id] = _render('<path fill="%s" stroke="#1c120a" stroke-width="1.600" d="m10 1 7.800 4.500v9L10 19l-7.800-4.500v-9z"/><g transform="translate(2.200 2.200) scale(.78)">%s</g>' \
+			% [kind.color, JOBS.get(kind.get("stat", ""), "")])
+	return _icons[id]
+
+
+static func job_icon(stat: String) -> Texture2D:
+	if not _icons.has("job_" + stat):
+		_icons["job_" + stat] = _render(JOBS.get(stat, ""))
+	return _icons["job_" + stat]
+
+
+static func _render(drawing: String) -> Texture2D:
+	var img := Image.new()
+	img.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">%s</svg>' % drawing, ICON_PX / 20.0)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 static func icon(name: String) -> Texture2D:
 	if not _icons.has(name):
-		var img := Image.new()
-		img.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">%s</svg>' % ICONS[name], ICON_PX / 20.0)
-		img.generate_mipmaps()
-		_icons[name] = ImageTexture.create_from_image(img)
+		_icons[name] = _render(ICONS[name])
 	return _icons[name]
 
 

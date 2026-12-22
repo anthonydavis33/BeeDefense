@@ -10,16 +10,28 @@ const MAX_POPS := 60
 
 var world  ## world.gd: the sprites
 var ink: CanvasItem
+var trail := Color.WHITE  ## the second honey's color, for what a shot leaves behind it
 
 
 func shot(canvas: CanvasItem, f: Dictionary, a: Vector2, b: Vector2, jumps: Array, unit: float) -> void:
 	ink = canvas
 	var k := 1.0 - clampf(f.t / f.max_t, 0.0, 1.0)
 	var col: Color = f.color
+	trail = f.get("trail", col)
+	var big := clampf(sqrt(float(f.get("power", 1.0))), 1.0, 2.0)  # a Haymaker or First blood looks heavier
 	var way := (b - a).normalized() if a.distance_to(b) > 0.5 else Vector2.UP
 	match str(f.caste):
 		"bomb":
 			_lob("fx_glob", a, b, minf(k * 2.2, 1.0), 30.0, col)
+			for n in 3:  # its second honey drips off it
+				var past := k * 2.2 - 0.12 * (n + 1)
+				if past > 0.0 and past < 1.0:
+					_at("fx_drop", _arc(a, b, past, 30.0), 1.0, trail.lightened(0.2))
+			for j in jumps:
+				if k > 0.4 and k < 0.75:
+					_at("fx_glob", _arc(b, j, (k - 0.4) / 0.35, 16.0), 0.6, col)
+				elif k >= 0.75:
+					_burst(j, 14.0, (k - 0.75) / 0.25, col)
 			if k > 0.45:
 				_burst(b, f.splash * unit * 1.25, (k - 0.45) / 0.55, col)
 		"mortar":
@@ -30,8 +42,8 @@ func shot(canvas: CanvasItem, f: Dictionary, a: Vector2, b: Vector2, jumps: Arra
 					_at("fx_puff_%d" % (n + 2), _arc(a, b, past, unit * 2.2), 0.45, Color(1, 1, 1, 0.55 - n * 0.13))
 		"scout":
 			var tip := a.lerp(b, minf(k * 1.8, 1.0))
-			ink.draw_line(a.lerp(b, maxf(0.0, k * 1.8 - 0.7)), tip, Color(col.lightened(0.5), 0.55 * (1.0 - k)), 2.0)
-			_fly("fx_stinger", a, b, k, 1.4, col, 0.55)
+			ink.draw_line(a.lerp(b, maxf(0.0, k * 1.8 - 0.7)), tip, Color(trail.lightened(0.4), 0.55 * (1.0 - k)), 2.0)
+			_fly("fx_stinger", a, b, k, 1.4 * big, col, 0.55)
 		"swarm":
 			for n in 3:
 				var at := clampf(k * 1.5 - n * 0.16, 0.0, 1.0)
@@ -85,7 +97,7 @@ func shot(canvas: CanvasItem, f: Dictionary, a: Vector2, b: Vector2, jumps: Arra
 		"raid":
 			_fly("fx_stinger", a, b, k, 1.6, col, 0.7)
 		_:
-			_fly("fx_stinger", a, b, k, 1.0, col, 0.6)
+			_fly("fx_stinger", a, b, k, big, col, 0.6)
 			for j in jumps:
 				_fly("fx_stinger", b, j, k, 0.8, col, 0.6)
 
@@ -95,7 +107,7 @@ func _fly(sprite: String, a: Vector2, b: Vector2, k: float, size: float, col: Co
 	if k < lands:
 		var at := a.lerp(b, k / lands)
 		var way := (b - a).normalized() if a != b else Vector2.UP
-		ink.draw_line(a.lerp(b, maxf(0.0, k / lands - 0.35)), at, Color(col, 0.4), 2.0)
+		ink.draw_line(a.lerp(b, maxf(0.0, k / lands - 0.35)), at, Color(trail, 0.6), 2.0)
 		world.draw_turned(ink, sprite, at, way, size, col.lightened(0.3))
 	else:
 		_hit(b, (k - lands) / (1.0 - lands), col, size)

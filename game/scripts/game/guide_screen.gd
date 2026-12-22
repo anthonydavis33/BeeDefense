@@ -11,11 +11,32 @@ func setup(main_node, data: Dictionary, profile: Dictionary) -> void:
 	start(main_node, "Field guide")
 	var met: int = data.enemies.keys().filter(func(t): return profile.kills.has(t)).size()
 	add_entries("Insects %d/%d" % [met, data.enemies.size()], _insects(data, profile))
+	var combos: Array = data.combos.keys().filter(func(k): return not str(k).begins_with("_"))
+	add_entries("Recipes %d/%d" % [combos.filter(func(k): return profile.recipes.has(k)).size(), combos.size()], _recipes(data, profile, combos))
 	add_entries("Goals %d/%d" % [profile.done.size(), data.goals.size()], data.goals.keys().map(func(id): return [
 		data.goals[id].name, data.goals[id].desc, _star.bind(profile.done.has(id)), not profile.done.has(id)]))
 	add_entries("Champions", data.champions.keys().map(func(id): return [
 		data.champions[id].name, str(data.champions[id].desc) + ".", _ring.bind(Color(data.champions[id].color)), false]))
 	finish()
+
+
+## The ten honeys two touching colors make. Ones not made yet don't say which colors they need.
+func _recipes(data: Dictionary, profile: Dictionary, combos: Array) -> Array:
+	return combos.map(func(key):
+		var known: bool = profile.recipes.has(key)
+		var pair: Array = str(key).split("+")
+		var text := "Two colors that touch in a honeycomb. Which ones?"
+		if known:
+			var does: String = data.combos[key].desc
+			text = "%s and %s. %s." % [data.honey[pair[0]].name, str(data.honey[pair[1]].name).to_lower(), does.left(1).to_upper() + does.substr(1)]
+		return [data.combos[key].name + " honey" if known else "???", text, func(canvas: Control, room: Rect2):
+			var s := room.size.x * 0.6
+			for n in 2:
+				var at := room.position + Vector2(n * (room.size.x - s), (room.size.y - s) * 0.5 + (n - 0.5) * s * 0.25)
+				if known:
+					canvas.draw_texture_rect(Look.honey_icon(data.honey[pair[n]]), Rect2(at, Vector2(s, s)), false)
+				else:
+					canvas.draw_texture_rect(Look.icon("wax"), Rect2(at, Vector2(s, s)), false, Color(0, 0, 0, 0.45)), not known])
 
 
 func _star(canvas: Control, room: Rect2, reached: bool) -> void:

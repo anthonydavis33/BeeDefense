@@ -2,13 +2,13 @@
 
     python tools/art/pack_world.py
 
-World: each hive type's tree and its honey colors (art/style/hives/tree), the bare tree, a sapling, flowers
-in every honey color, a rock, and everything in art/style/map/done (the Captain, queen's hive, obstacles...)
+hive_marks.json says where blossoms and dripping honey go on each hive's tree.
+World: each hive type's tree and its honey colors (art/style/hives/tree), the bare tree, a sapling, a flower
+species for every honey color (art/style/flowers), a rock, and everything in art/style/map/done (the Captain, queen's hive, obstacles...)
 and art/style/effects (from make_effects.py). The json gives each sprite's [x, y, width, height].
 Ground: 16 px squares side by side: grass, clover, clover with yellow flowers, clover with a white flower,
 dirt. game/scripts/game/world.gd lays them out. Run it again after changing a sprite.
 """
-import colorsys
 import json
 from pathlib import Path
 
@@ -19,28 +19,16 @@ import hive_trees
 ROOT = Path(__file__).resolve().parents[2]
 STYLE = ROOT / "art/style"
 OUT = ROOT / "game/art"
-# hue, saturation times, value times
-PETALS = {"red": None, "purple": (0.75, 0.85, 1.0), "green": (0.24, 0.95, 1.1), "blue": (0.56, 0.9, 1.15), "amber": (0.105, 1.05, 1.2)}
+# Where honey runs over each type's hive: [x, y, width] from the middle of the tree's foot
+HIVES = {"sting": [[0, -36, 11]], "bomb": [[-13, -23, 7]], "scout": [[0, -52, 7]], "mortar": [[1, -43, 15]], "swarm": [[-14, -18, 7], [9, -18, 7]],
+         "burst": [[-3, -40, 15]], "lance": [[-1, -49, 11]], "static": [[-11, -20, 7]], "focus": [[-3, -38, 15]], "nurse": [[8, -23, 11]],
+         "fan": [[-13, -27, 7]], "waxworks": [[0, -36, 15]], "martyr": [[0, -42, 11]], "lookout": [[-1, -42, 11]]}
+BLOSSOMS = 6
+COLORS = ["red", "purple", "green", "blue", "amber"]
 
 
 def load(path):
     return Image.open(STYLE / path).convert("RGBA")
-
-
-def flower(color):
-    im = load("test/flower_red.png")
-    if PETALS[color] is None:
-        return im
-    hue, more_s, more_v = PETALS[color]
-    px = im.load()
-    for y in range(im.height):
-        for x in range(im.width):
-            r, g, b, a = px[x, y]
-            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-            if a and (h < 0.06 or h > 0.9) and s > 0.3:
-                c = colorsys.hsv_to_rgb(hue, min(1, s * more_s), min(1, v * more_v))
-                px[x, y] = tuple(round(k * 255) for k in c) + (a,)
-    return im
 
 
 def sapling(tree):
@@ -62,6 +50,20 @@ def sapling(tree):
     return out
 
 
+def leaf_spots(kind):
+    """Spots for blossoms, far apart: only leaves differ between a tree and its honey color."""
+    plain, red = load(f"hives/tree/{kind}.png"), load(f"hives/tree/{kind}_red.png")
+    a, b, (w, h) = plain.load(), red.load(), plain.size
+    leaf = {(x, y) for y in range(h) for x in range(w) if a[x, y] != b[x, y]}
+    inside = sorted(p for p in leaf if sum((p[0] + i, p[1] + j) in leaf for i in range(-3, 4) for j in range(-3, 4)) > 30) or sorted(leaf)
+    taken = [(w // 2 + x, h + y + 5) for x, y, _ in HIVES[kind]]
+    spots = []
+    while len(spots) < BLOSSOMS:
+        far = max(inside, key=lambda p: (min((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 for q in taken + spots), p))
+        spots.append(far)
+    return [[x - w // 2, y - h] for x, y in spots]
+
+
 def ground():
     sheet = Image.new("RGB", (80, 16))
     grass, clover = load("test2/ground_grass_7.png"), load("test2/ground_grass_13.png")
@@ -80,8 +82,8 @@ def ground():
 def main():
     tree = hive_trees.with_shadow(hive_trees.without_ground(load("test/tree.png"), 14))
     sprites = {"tree": tree, "sapling": sapling(tree), "rock": load("test/rock.png")}
-    for color in PETALS:
-        sprites[f"flower_{color}"] = flower(color)
+    for color in COLORS:
+        sprites[f"flower_{color}"] = load(f"flowers/{color}.png")
     for f in sorted((STYLE / "hives/tree").glob("*.png")):
         sprites[f.stem] = Image.open(f).convert("RGBA")
     for f in sorted((STYLE / "map/done").glob("*.png")) + sorted((STYLE / "effects").glob("*.png")):
@@ -97,6 +99,8 @@ def main():
         sheet.paste(im, places[name][:2])
     sheet.save(OUT / "world.png", optimize=True)
     (OUT / "world.json").write_text("{\n" + ",\n".join(f'  "{n}": {p}' for n, p in sorted(places.items())) + "\n}\n", newline="\n")
+    marks = {k: {"drips": HIVES[k], "leaves": leaf_spots(k)} for k in HIVES}
+    (OUT / "hive_marks.json").write_text("{\n" + ",\n".join(f'  "{k}": {json.dumps(m)}' for k, m in marks.items()) + "\n}\n", newline="\n")
     ground()
     for name in ("world", "ground"):
         (OUT / f"{name}.png.import").write_text('[remap]\n\nimporter="keep"\n', newline="\n")

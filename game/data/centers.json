@@ -1,0 +1,38 @@
+{
+  "_note": "What the honey in the center cell does to a hive: caste -> color -> {name, desc, and `mult`, `add` or `set` on the caste's own numbers}. A list of three gives the value with 1, 3 and 5 joined center cells (balance.honeycomb.cluster_tiers). `any` is for hives without their own. In desc, {key} shows a number and {key%} a percentage.",
+  "any": {
+    "red":    { "name": "Heavy",    "desc": "Stings do {damage_mult%} more damage", "mult": { "damage_mult": [1.2, 1.35, 1.5] } },
+    "amber":  { "name": "Quick",    "desc": "Attacks {rate_mult%} faster", "mult": { "rate_mult": [1.15, 1.25, 1.4] } },
+    "green":  { "name": "Toxic",    "desc": "Venom is {venom_mult}x as strong. With 5 joined cells it also spreads when an insect dies", "set": { "venom_mult": [1.5, 2.0, 2.5], "venom_spread": [0, 0, 1.5] } },
+    "purple": { "name": "Far",      "desc": "Reaches {range%} farther", "mult": { "range": [1.1, 1.17, 1.25] } },
+    "blue":   { "name": "Freezing", "desc": "{chill_stacks} stings freeze an insect for {chill_seconds} s", "set": { "chill_stacks": [5, 4, 4], "chill_seconds": [1.0, 1.2, 1.6] } }
+  },
+  "sting": {
+    "red":    { "name": "Haymaker",   "desc": "Every 4th sting is a huge one: {heavy}x damage", "set": { "heavy_every": 4, "heavy": [2.5, 3.2, 4.0] } },
+    "amber":  { "name": "Flurry",     "desc": "Stings in bursts of three, {rate_mult%} faster overall", "set": { "flurry": 3 }, "mult": { "rate_mult": [1.2, 1.35, 1.5] } },
+    "green":  { "name": "Blister",    "desc": "Venom builds up, then pops for {pop}x a sting on up to {pop_max} insects", "set": { "pop": [2.5, 3.5, 4.5], "pop_max": [3, 4, 5], "pop_radius": 1.2 } },
+    "purple": { "name": "Skewer",     "desc": "Stings carry on to another insect for {carry%} of the damage", "set": { "carry": [0.5, 0.7, 0.9], "carry_radius": 1.6 } },
+    "blue":   { "name": "Frostbite",  "desc": "{chill_stacks} stings freeze an insect for {chill_seconds} s", "set": { "chill_stacks": [5, 4, 3], "chill_seconds": [1.2, 1.4, 1.6] } }
+  },
+  "bomb": {
+    "red":    { "name": "Big one",    "desc": "One giant blast: {splash_radius%} wider, and it hits much harder around the middle", "mult": { "splash_radius": [1.3, 1.45, 1.6], "splash_mult": [1.6, 2.0, 2.5] }, "add": { "splash_max": [0, 1, 2] } },
+    "amber":  { "name": "Bomblets",   "desc": "Scatters {bomblets} small bombs that do {bomblet_mult%} damage each", "set": { "bomblets": [2, 3, 4], "bomblet_mult": [0.3, 0.35, 0.4], "bomblet_radius": 1.9 } },
+    "green":  { "name": "Puddle",     "desc": "Leaves a toxic puddle every {puddle_every} s", "set": { "puddle": "poison", "puddle_every": [5.0, 4.0, 3.0], "puddle_power": [2.0, 3.0, 4.0] } },
+    "purple": { "name": "Skipper",    "desc": "The bomb bounces on and bursts again for {bounce%} damage", "set": { "bounce": [0.4, 0.55, 0.7], "bounce_radius": 2.6 } },
+    "blue":   { "name": "Ice patch",  "desc": "Leaves a patch of ice every {puddle_every} s that slows by {puddle_power%}", "set": { "puddle": "slow", "puddle_every": [5.0, 4.0, 3.0], "puddle_power": [0.3, 0.4, 0.5] } }
+  },
+  "scout": {
+    "red":    { "name": "First blood", "desc": "{unhurt}x damage to insects nothing has hurt yet", "set": { "unhurt": [2.0, 2.5, 3.0] } },
+    "amber":  { "name": "Quick kill",  "desc": "After a kill it reloads in {reload%} of the time", "set": { "reload": [0.5, 0.4, 0.3] } },
+    "green":  { "name": "Plague",      "desc": "Venom is {venom_mult}x as strong, and spreads when the insect dies", "set": { "venom_mult": [3.0, 4.0, 5.0], "venom_spread": 2.0 } },
+    "purple": { "name": "Long shot",   "desc": "Goes on through up to {line_max} more insects in line", "set": { "line_max": [2, 3, 4], "line_width": 0.4 } },
+    "blue":   { "name": "Pin",         "desc": "Pins a walking insect in place for {pin} s", "set": { "pin": [0.8, 1.2, 1.6], "pin_immune": 2.5 } }
+  },
+  "nurse": {
+    "red":    { "name": "Strong jelly", "desc": "Hives it helps also sting {boost_damage%} harder", "set": { "boost_damage": [1.12, 1.18, 1.25] } },
+    "amber":  { "name": "Sweet jelly",  "desc": "Hives it helps attack {boost_rate%} faster", "set": { "boost_rate": [1.5, 1.58, 1.68] } },
+    "green":  { "name": "Bitter jelly", "desc": "Hives it helps also add venom to their stings", "set": { "boost_venom": [0.8, 1.4, 2.0] } },
+    "purple": { "name": "Clear jelly",  "desc": "Hives it helps also reach {boost_range%} farther", "set": { "boost_range": [1.08, 1.12, 1.17] } },
+    "blue":   { "name": "Cold jelly",   "desc": "Hives it helps also slow insects by {boost_slow%}", "set": { "boost_slow": [0.12, 0.17, 0.22] } }
+  }
+}

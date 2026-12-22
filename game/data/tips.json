@@ -4,10 +4,10 @@
   "tips": [
     { "id": "build",   "text": "Click a tree, pick a hive type at the bottom, then Build. Sting is a good first one." },
     { "id": "start",   "text": "Press Start (or Space) for the first wave. You can keep building while it runs." },
-    { "id": "honey",   "text": "Your bees have brought pollen. Click a hive, pick a color at the bottom and fill the center cell." },
-    { "id": "ability", "text": "Click the caltrops button (Q), then the path, to drop some. Abilities are free, so use them every wave." },
+    { "id": "honey",   "text": "Your bees have brought pollen. Click a hive, pick a color at the bottom and fill the center cell: it changes how the hive attacks." },
+    { "id": "ability", "text": "One of your hives gave you an ability. Click its round button at the bottom left, then the map. It is free, so use it every wave." },
     { "id": "upgrade", "text": "You have wax to spare. Click a hive, then Upgrade, or build another." },
-    { "id": "cluster", "text": "Fill cells next to the center with the same color to make the hive's attack stronger." },
+    { "id": "cluster", "text": "Every cell adds its color's job. Join more of the center's color to it and the hive's own trick gets stronger." },
     { "id": "infuse",  "text": "You can afford an infusion. Click a hive, pick an essence next to the colors, then click a glowing group of cells." },
     { "id": "captain", "text": "The Bumblebee Captain is ready to join you. Click its button (F), then the map, to say where it should go." },
     { "id": "mastery", "text": "A hive can pick a mastery. Click it, then the gold star." }

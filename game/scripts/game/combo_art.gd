@@ -70,6 +70,11 @@ static func _rays(ink: CanvasItem, at: Vector2, from: float, to: float, n: int, 
 		ink.draw_line(at + way * from, at + way * to, col, width)
 
 
+## The sprite each combo's specks are drawn with, and its size
+const SPECKS := {"root": ["fx_mound", 0.35], "ground": ["fx_drop", 1.0], "blast": ["fx_flame_1", 1.0], "ignite": ["fx_flame_2", 1.0],
+	"push": ["fx_gust_1", 0.4], "crack": ["fx_spark", 1.0], "reveal": ["fx_bubble_1", 1.0], "glaze": ["fx_ice", 1.0], "bounty": ["fx_pollen", 1.0], "hush": ["fx_puff_1", 0.3]}
+
+
 ## A few specks around a tree with the combo, moving the way the combo does. `dot` draws one: (at, color).
 static func drift(kind: String, at: Vector2, now: float, seed: int, col: Color, dot: Callable) -> void:
 	for n in 3:

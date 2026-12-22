@@ -26,7 +26,7 @@ func _initialize() -> void:
 			"_test_masteries", "_test_mastery_effects", "_test_weather", "_test_fan_and_waxworks", "_test_lure",
 			"_test_tunnels", "_test_garden_creatures", "_test_challenges", "_test_damage",
 			"_test_champions", "_test_martyr_and_lookout", "_test_goals",
-			"_test_amber", "_test_tips"]:
+			"_test_jobs", "_test_centers", "_test_amber", "_test_tips"]:
 		call(test)
 	print("FEATURE OK" if failures == 0 else "FEATURE FAIL: %d" % failures)
 	quit(0 if failures == 0 else 1)
@@ -160,6 +160,7 @@ func _test_freeze() -> void:
 	e["cc"] = 1.0
 	_run(b, 2.2)
 	_check("stings freeze", e.freeze_t > 0.0)
+	e["freeze_t"] = 1.0  # it may be about to thaw
 	var at: float = e.dist
 	b.step(DT)
 	_check("frozen means still", e.dist == at)
@@ -324,10 +325,28 @@ func _test_castes() -> void:
 	_check("nurse speeds up neighbors", is_equal_approx(b.hive_rate(0), rate * float(b.castes.nurse.boost_rate)))
 
 
+## Every ability without the hives, so they don't sting what a test looks at.
+func _able(b):
+	for id in b.abilities:
+		b.abilities[id].erase("caste")
+	return b
+
+
 func _test_abilities() -> void:
 	var b = Battle.new(GameData.load_all())
 	_check("locked at first", not b.use_ability("caltrops", Vector2(5, 3)))
 	b = _battle()
+	for id in b.abilities:
+		var a: Dictionary = b.abilities[id]
+		_check("%s needs its hive" % id, not b.is_ability_unlocked(id) and b.ability_from(a.caste) == id)
+		b.build_hive(0, a.caste)
+		b.upgrade(0)
+		_check("%s needs the level" % id, not b.is_ability_unlocked(id))
+		b.upgrade(0)
+		_check("%s comes from its hive" % id, b.is_ability_unlocked(id))
+		b.sell(0)
+		_check("%s goes with it" % id, not b.is_ability_unlocked(id))
+	b = _able(_battle())
 	_check("caltrops need the path", not b.use_ability("caltrops", Vector2(5, 6)))
 	_check("caltrops drop", b.use_ability("caltrops", Vector2(5, 3.2)))
 	_check("caltrops cool down", not b.use_ability("caltrops", Vector2(6, 3)))
@@ -360,7 +379,7 @@ func _test_colony() -> void:
 	_check("stingers add damage", b.hive_damage(0) > before.damage)
 	_check("foragers carry more", b.pollen_per_trip() > before.forage)
 	_check("jelly adds lives", b.lives > lives)
-	b.use_ability("caltrops", b.path.position_at(5.0))
+	_able(b).use_ability("caltrops", b.path.position_at(5.0))
 	_check("drills shorten cooldowns", b.ability_cd.caltrops < float(b.abilities.caltrops.cooldown))
 	for k in 20:
 		b.buy_colony("brood")
@@ -659,7 +678,7 @@ func _test_chain_and_focus() -> void:
 
 
 func _test_guards() -> void:
-	var b = _battle()
+	var b = _able(_battle())
 	_check("guards stand on the path", b.use_ability("guards", b.path.position_at(10.0)))
 	var wasp := _add(b, "wasp", 9.5)
 	var flyer := _add(b, "moth", 9.5, ["flying"])
@@ -785,11 +804,17 @@ func _test_gifts() -> void:
 	_hive(b, 0, "sting", [])
 	b.wax = 100000
 	b.build_hive(0, "sting")
+	# What one cell of a color adds, without changing the hive
+	var cells := func(color: String, stat: String) -> float:
+		b.hives[0].jobs = {stat: [1.0, b.honey_types[color].boost]}
+		var out: float = b.job(0, stat)
+		b.hives[0].jobs = {}
+		return out
 	var stats := func(): return {
 		"rate": b.hive_rate(0), "damage": b.hive_damage(0), "forage": b.pollen_per_trip(), "range": b.hive_range(0),
 		"hive_cost": b.hive_cost(), "cell_cost": b.cell_cost(), "infuse_cost": b.infuse_cost("Fang"),
-		"burn": b._effect_strength(b.honey_types.red, 1).dps, "poison": b._effect_strength(b.honey_types.green, 1).dps,
-		"cold": b._effect_strength(b.honey_types.blue, 1).duration, "captain": b.captain_damage(),
+		"burn": cells.call(R, "damage"), "poison": cells.call(G, "venom"),
+		"cold": cells.call(B, "slow"), "coat": cells.call("amber", "rate"), "captain": b.captain_damage(),
 		"lives": b.lives, "essence": b.essence.Fang, "kill_wax": b.colony_mult("kill_wax"), "cooldown": b.colony_mult("cooldown")}
 	for id in b.gift_types:
 		if id == first:
@@ -810,7 +835,7 @@ func _test_difficulty() -> void:
 	for id in ["easy", "normal", "hard"]:
 		var b = Battle.new(GameData.load_all("meadow", id))
 		lives[id] = b.lives
-		budget[id] = b.cfg.waves.budget_base
+		budget[id] = b.WaveBuilder.budget(b.cfg.waves, 20) * b.WaveBuilder.health(b.cfg.waves, 20)
 	_check("harder means fewer lives", lives.easy > lives.normal and lives.normal > lives.hard)
 	_check("harder means bigger waves", budget.easy < budget.normal and budget.normal < budget.hard)
 
@@ -842,7 +867,7 @@ func _test_trails() -> void:
 	var on_second: Array = b.enemies.filter(func(e): return e.lane == 1)
 	_check("they walk it", not on_second.is_empty() and on_second.all(func(e): return path.position_at(e.dist, 1) == e.pos))
 
-	b = _battle(19, "pond")
+	b = _able(_battle(19, "pond"))
 	_check("guards stand on the second trail", b.use_ability("guards", path.position_at(8.0, 1)) and b.guards[0].lane == 1)
 	var there := _add(b, "wasp", 7.5, [], 1)
 	var elsewhere := _add(b, "wasp", 7.5, [], 0)
@@ -1057,7 +1082,7 @@ func _test_fan_and_waxworks() -> void:
 	for k in 10:
 		crowd.append(_add(b, "beetle", at))
 	b.step(DT)
-	_check("the fan blows flyers down and burns them", flyer.grounded_t > 0.0 and flyer.burn_t > 0.0)
+	_check("the fan blows flyers down", flyer.grounded_t > 0.0)
 	_check("it has a cap", crowd.filter(func(e): return e.hp < e.max_hp).size() == 5)
 
 	b = _battle(18)
@@ -1081,7 +1106,7 @@ func _test_fan_and_waxworks() -> void:
 
 
 func _test_lure() -> void:
-	var b = _battle()
+	var b = _able(_battle())
 	var ahead := _add(b, "beetle", 11.5)
 	var behind := _add(b, "beetle", 8.5)
 	var boss := _add(b, "badger", 10.0)
@@ -1092,7 +1117,7 @@ func _test_lure() -> void:
 	_check("bosses and flyers walk on", boss.dist > 10.5 and flyer.dist > 10.5)
 	_run(b, 1.0)
 	_check("then lets go", ahead.dist > 10.0 and b.lures.is_empty())
-	b = _battle()
+	b = _able(_battle())
 	for k in 30:
 		_add(b, "wasp", 10.0)
 	b.use_ability("lure", b.path.position_at(10.0))
@@ -1110,6 +1135,7 @@ func _test_tunnels() -> void:
 	_check("not even by a Scout", b._pick_target(inside.pos, "first", 1.0, true, true) == null)
 	Effects.reveal(inside, 5.0, true)
 	_check("or by revealing it", Effects.is_under(inside))
+	_able(b)
 	_check("nothing can be dropped in there", b.ability_problem("caltrops", inside.pos) != "" and b.ability_problem("caltrops", b.path.position_at(5.0)) == "")
 	b._place(inside, float(b.path.tunnels[0][1]) + 0.1)
 	_check("it can be reached once it's out", not Effects.is_under(inside))
@@ -1184,10 +1210,14 @@ func _test_challenges() -> void:
 	_check("On their own has no Captain", not b.send_captain(Vector2(5, 5)))
 	b.wave = 4
 	b.start_wave()
-	_check("or abilities", not b.use_ability("caltrops", b.path.position_at(5.0)))
+	_check("or abilities", not _able(b).use_ability("caltrops", b.path.position_at(5.0)))
 	b.spawn_queue.clear()
 	b.step(DT)
 	_check("or gifts", b.state == "build" and b.offer.is_empty())
+	b = _challenge("night")
+	_check("Moonless night hides insects of every kind", b.wave_trait_counts(9).keys().filter(func(k): return k.begins_with("stealth ")).size() >= 3)
+	b = _challenge("iron")
+	_check("Iron season has only Ironclad beetles", b.wave_trait_counts(9)["ironclad beetle"] == b.wave_counts(9)["beetle"])
 	b = _challenge("storms")
 	_check("Stormy season always has weather", range(1, 41).all(func(n): return b.weather_for(n) != ""))
 	b = _challenge("lean")
@@ -1335,26 +1365,141 @@ func _test_goals() -> void:
 	_check("kills count over all games", "guide" in got and "kills" in got)
 
 
-func _test_amber() -> void:
+## Every cell adds its color's job, whatever the center is.
+func _test_jobs() -> void:
 	var b = _battle()
+	var h := _hive(b, 0, "sting", [])
+	var was := {"damage": b.hive_damage(0), "rate": b.hive_rate(0), "range": b.hive_range(0)}
+	b.paint(0, 1, R)
+	b.paint(0, 2, "amber")
+	b.paint(0, 3, P)
+	_check("red adds power", is_equal_approx(b.hive_damage(0), was.damage * (1.0 + b.honey_types.red.per_cell)))
+	_check("amber adds speed", is_equal_approx(b.hive_rate(0), was.rate * (1.0 + b.honey_types.amber.per_cell)))
+	_check("purple adds reach", is_equal_approx(b.hive_range(0), was.range * (1.0 + b.honey_types.purple.per_cell)))
+	b.paint(0, 4, G)
+	b.paint(0, 5, B)
 	var e := _add(b, "beetle", 5.0)
-	var next := _add(b, "beetle", 5.3)
-	var third := _add(b, "beetle", 5.5)
 	var moth := _add(b, "moth", 5.0, ["flying"])
-	var h: Dictionary = _hive(b, 0, "sting", ["amber"])
 	b._apply_honey(0, e)
-	_check("amber coats the insect and one neighbor", e.coat_t > 0.0 and next.coat_t > 0.0 and third.coat_t <= 0.0)
 	b._apply_honey(0, moth)
-	_check("but not flyers", moth.coat_t <= 0.0)
-	_check("stings hurt it more", is_equal_approx(Effects.deal(e, 10.0, true), 11.5))
-	_check("nothing else does", is_equal_approx(Effects.deal(e, 10.0, false), 10.0))
+	_check("green adds venom", e.poison_t > 0.0)
 	Effects.tick(e, DT, 0.6, {})
-	_check("and it is slower", is_equal_approx(e.slow, 0.15))
-	for k in range(1, 5):
-		b.paint(0, k, "amber")
-	b._apply_honey(0, e)
-	_check("five cells rub off on more", h.honey.tier == 3 and third.coat_t > 0.0)
+	_check("blue slows", is_equal_approx(e.slow, b.honey_types.blue.per_cell))
+	_check("neither reaches flyers", moth.poison_t <= 0.0 and moth.slows.is_empty())
+	_check("an empty center has no main honey", h.honey.center == "" and h.honey.ranks.size() == 5)
+	b.paint(0, 0, G)
+	b.paint(0, 6, R)
+	_check("the center's color ranks first, then the most cells", h.honey.ranks.slice(0, 2) == [G, R])
+	var full := int(b.cfg.honeycomb.full_cells)
+	for k in 7:
+		b.paint(0, k, R)
+	_check("cells past the first few add less", is_equal_approx(b.job(0, "damage"),
+		b.honey_types.red.per_cell * (full + (7 - full) * float(b.cfg.honeycomb.rest_share))))
 
+
+## What the center does, for each of the four hives with their own and for the rest.
+func _test_centers() -> void:
+	var b = _battle()
+	for caste in b.castes:
+		for color in b.honey_types:
+			for tier in [1, 2, 3]:
+				var text: String = b.describe_center(caste, color, tier)
+				_check("%s %s %d is described" % [caste, color, tier], text != "" and not "{" in text)
+	var hive := func(caste: String, color: String):
+		var made = _battle()
+		_hive(made, 0, caste, [color])
+		return made
+	b = hive.call("sting", R)
+	var h: Dictionary = b.hives[0]
+	var e := _add(b, "badger", 5.0)
+	var power := []
+	for n in range(1, 9):
+		h["shots"] = n
+		power.append(b._center_power(0, e))
+	_check("a Haymaker is every 4th sting", power == [1.0, 1.0, 1.0, 2.5, 1.0, 1.0, 1.0, 2.5])
+	b = hive.call("sting", "amber")
+	h = b.hives[0]
+	var wait := 0.0
+	for n in range(1, 4):
+		h["shots"] = n
+		wait += b._reload(0, _add(b, "badger", 5.0))
+	_check("a Flurry takes as long as three stings", is_equal_approx(wait, 3.0 / b.hive_rate(0)))
+	b = hive.call("sting", G)
+	e = _add(b, "badger", 5.0)
+	e["poison_stacks"] = 5
+	b._center_after(0, e)
+	_check("a Blister pops and starts over", e.hp < e.max_hp and e.poison_stacks == 0)
+	b = hive.call("sting", P)
+	e = _add(b, "badger", 5.0)
+	var next := _add(b, "badger", 5.5)
+	_check("a Skewer goes on to one more", b._center_after(0, e).size() == 1 and next.hp < next.max_hp)
+	next["hp"] = next.max_hp
+	next["stealth"] = true
+	next["reveal_t"] = 0.0
+	b._center_after(0, e)
+	_check("but not to a hidden one", next.hp == next.max_hp)
+	for color in ["amber", P]:
+		b = hive.call("bomb", color)
+		e = _add(b, "badger", 5.0)
+		next = _add(b, "badger", 6.4)
+		b._center_after(0, e)
+		_check("%s bombs hit more insects" % color, next.hp < next.max_hp)
+	for color in [G, B]:
+		b = hive.call("bomb", color)
+		e = _add(b, "badger", 5.0)
+		b._center_after(0, e)
+		b._center_after(0, e)
+		_check("%s bombs leave one puddle at a time" % color, b.zones.size() == 1)
+		for n in 10:
+			b.step(DT)
+		_check("which works", e.poison_t > 0.0 if color == G else e.slow > 0.2)
+	b = hive.call("scout", R)
+	e = _add(b, "badger", 5.0)
+	var fresh: float = b._center_power(0, e)
+	e["hp"] = e.max_hp - 1.0
+	_check("First blood is for unhurt insects", fresh == 2.0 and b._center_power(0, e) == 1.0)
+	b = hive.call("scout", "amber")
+	var slow: float = b._reload(0, e)
+	e["hp"] = 0.0
+	_check("a Quick kill reloads sooner", is_equal_approx(b._reload(0, e), slow * 0.5))
+	b = hive.call("scout", G)
+	e = _add(b, "badger", 5.0)
+	b._apply_honey(0, e)
+	_check("Plague spreads", e.poison_spread)
+	b = hive.call("scout", B)
+	e = _add(b, "badger", 5.0)
+	e["cc"] = 1.0
+	b._center_after(0, e)
+	_check("a Pin holds", e.root_t > 0.0)
+	e["root_t"] = 0.0
+	b._center_after(0, e)
+	_check("but not again at once", e.root_t <= 0.0)
+	b = _battle()
+	b.build_hive(0, "sting")
+	var spot := -1
+	for t in range(1, b.trees.size()):
+		if b.is_tree_ready(t) and (spot < 0 or b.trees[t].distance_to(b.trees[0]) < b.trees[spot].distance_to(b.trees[0])):
+			spot = t
+	_hive(b, spot, "nurse", [])
+	var plain := [b.hive_damage(0), b.hive_rate(0), b.hive_range(0)]
+	b.paint(spot, 0, R)
+	_check("red Nurse: power", b.hive_damage(0) > plain[0])
+	b.paint(spot, 0, "amber")
+	_check("amber Nurse: more speed", b.hive_rate(0) > plain[1])
+	b.paint(spot, 0, P)
+	_check("purple Nurse: reach", b.hive_range(0) > plain[2])
+	b.paint(spot, 0, G)
+	_check("green Nurse: venom", b.nurse_boost(0, "boost_venom") > 0.0)
+	b.paint(spot, 0, B)
+	_check("blue Nurse: cold", b.nurse_boost(0, "boost_slow") > 0.0)
+	b.paint(spot, 0, "")
+	_check("and nothing once it's emptied", [b.hive_damage(0), b.hive_rate(0), b.hive_range(0)] == plain)
+
+
+func _test_amber() -> void:
+	var b
+	var e: Dictionary
+	var next: Dictionary
 	b = _battle()
 	e = _add(b, "beetle", 5.0)
 	_hive(b, 0, "sting", ["amber", "amber", "amber"])

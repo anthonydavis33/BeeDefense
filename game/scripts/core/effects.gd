@@ -16,7 +16,7 @@ static func new_status() -> Dictionary:
 		"vuln": 0.0, "vuln_t": 0.0,
 		"root_t": 0.0, "grounded_t": 0.0, "reveal_t": 0.0,
 		"chill": 0, "chill_t": 0.0, "freeze_t": 0.0, "thaw_t": 0.0,
-		"crack_t": 0.0, "turn_t": 0.0,
+		"crack_t": 0.0, "turn_t": 0.0, "pin_t": 0.0,
 		"haste": 0.0, "haste_t": 0.0,
 		"resist": "", "regen": 0.0, "cc": 1.0,
 		"shield": 0.0, "shield_max": 0.0, "shield_rate": 0.0, "shield_delay": 0.0, "unhurt_t": 0.0,
@@ -67,6 +67,14 @@ static func root(e: Dictionary, duration: float) -> bool:
 	if not reaches(e, false):
 		return false
 	e["root_t"] = maxf(e.root_t, duration * e.cc)
+	return true
+
+
+## Pin: a root that can't be repeated for `immune` seconds after, or it would hold one forever.
+static func pin(e: Dictionary, duration: float, immune: float) -> bool:
+	if e.pin_t > 0.0 or not root(e, duration):
+		return false
+	e["pin_t"] = duration + immune
 	return true
 
 
@@ -269,6 +277,8 @@ static func tick(e: Dictionary, dt: float, slow_cap: float, dealt: Dictionary) -
 		e.thaw_t -= dt
 	if e.crack_t > 0.0:
 		e.crack_t -= dt
+	if e.pin_t > 0.0:
+		e.pin_t -= dt
 	if e.turn_t > 0.0:
 		e.turn_t -= dt
 	if e.surface_t > 0.0:

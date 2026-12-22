@@ -77,7 +77,8 @@ static func all_clusters(cells: Array) -> Array:
 	return out
 
 
-## {center, cluster, tier, filled}: the center's color sets the attack, and the size of
+## {center, cluster, tier, filled, counts, ranks}: `ranks` lists the colors, the center's first and
+## then by how many cells they fill. The center's color sets the attack, and the size of
 ## the center's same-color cluster sets the tier (1 = base, then one per threshold reached).
 static func analyze(cells: Array, tiers: Array) -> Dictionary:
 	var center: String = cells[0]
@@ -88,10 +89,14 @@ static func analyze(cells: Array, tiers: Array) -> Dictionary:
 			if cluster >= int(t):
 				tier += 1
 	var filled := 0
+	var counts := {}
 	for c in cells:
 		if c != "":
 			filled += 1
-	return {"center": center, "cluster": cluster, "tier": tier, "filled": filled, "borders": borders(cells)}
+			counts[c] = counts.get(c, 0) + 1
+	var ranks: Array = counts.keys()
+	ranks.sort_custom(func(a, b): return a == center or b != center and (counts[a] > counts[b] or counts[a] == counts[b] and a < b))
+	return {"center": center, "cluster": cluster, "tier": tier, "filled": filled, "counts": counts, "ranks": ranks, "borders": borders(cells)}
 
 
 ## Shared edges between two different honey colors: {"purple+red": 2}, colors sorted.

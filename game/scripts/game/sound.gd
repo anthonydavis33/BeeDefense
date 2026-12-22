@@ -20,6 +20,7 @@ const SOUNDS := {
 	"upgrade": {"notes": [[0.0, 392, 392, 0.08, 0.35], [0.07, 523, 523, 0.08, 0.35], [0.14, 659, 659, 0.16, 0.35]], "gap": 0.0},
 	"sell":    {"notes": [[0.0, 392, 392, 0.09, 0.35], [0.08, 262, 262, 0.14, 0.35]], "gap": 0.0},
 	"paint":   {"notes": [[0.0, 520, 580, 0.06, 0.3]], "gap": 0.03},
+	"honey":   {"notes": [[0.0, 520, 540, 0.22, 0.32], [0.0, 1040, 1060, 0.1, 0.1]], "gap": 0.0},
 	"infuse":  {"notes": [[0.0, 440, 880, 0.3, 0.3], [0.1, 660, 1320, 0.3, 0.2]], "gap": 0.0},
 	"no":      {"notes": [[0.0, 180, 160, 0.12, 0.35]], "gap": 0.1},
 	"wave":    {"notes": [[0.0, 196, 196, 0.2, 0.4], [0.18, 294, 294, 0.35, 0.4]], "gap": 0.0},
@@ -48,7 +49,7 @@ func _ready() -> void:
 		_players.append(p)
 
 
-func play(id: String) -> void:
+func play(id: String, pitch := 1.0) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if level == LEVELS.size() - 1 or now - float(_last.get(id, -10.0)) < float(SOUNDS[id].gap):
 		return
@@ -58,7 +59,7 @@ func play(id: String) -> void:
 	p.stream = _streams[id]
 	p.volume_db = LEVELS[level][1]
 	# Repeated battle sounds vary a little, so they don't sound like a machine
-	p.pitch_scale = randf_range(0.92, 1.08) if float(SOUNDS[id].gap) > 0.0 else 1.0
+	p.pitch_scale = randf_range(0.92, 1.08) if float(SOUNDS[id].gap) > 0.0 else pitch
 	p.play()
 
 

@@ -103,7 +103,7 @@ func _test_rules() -> void:
 	_check("then anything hurts it", e.hp == e.max_hp - 10.0)
 	b._spawn({"type": "carrier", "traits": [], "cargo": [{"type": "beetle", "count": 3, "traits": ["ironclad"]}]}, 6.0)
 	e = b.enemies[-1]
-	b._sting(0, e, 25.0)
+	b._sting(0, e, 19.0)
 	_check("a Carrier's hide shrugs off weak stings", is_equal_approx(e.hp, e.max_hp - 1.0))
 	var shell: int = b.essence.Shell
 	e["hp"] = 0.0

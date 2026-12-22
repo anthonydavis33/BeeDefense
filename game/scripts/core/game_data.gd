@@ -6,7 +6,7 @@ const DATA_DIR := "res://data/"
 
 
 ## Data files a mod may add to or replace entries in, by putting a file of the same name in its folder.
-const MOD_FILES := ["enemies", "traits", "honey", "specials", "combos", "gods", "castes", "masteries",
+const MOD_FILES := ["enemies", "traits", "honey", "centers", "specials", "combos", "gods", "castes", "masteries",
 	"gifts", "champions", "weather", "abilities", "colony", "challenges"]
 const MAPS := {"meadow": "map.json", "orchard": "map_orchard.json", "pond": "map_pond.json", "garden": "map_garden.json", "thicket": "map_thicket.json"}
 
@@ -32,7 +32,8 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 		"balance": load_json(DATA_DIR + "balance.json"),
 		"enemies": load_json(DATA_DIR + "enemies.json"),
 		"map": HexMap.compile(custom.duplicate(true) if not custom.is_empty() else load_json(map_path(map, mods))),
-		"honey": load_json(DATA_DIR + "honey.json"),
+		"honey": _without_notes(load_json(DATA_DIR + "honey.json")),
+		"centers": _without_notes(load_json(DATA_DIR + "centers.json")),
 		"specials": load_json(DATA_DIR + "specials.json"),
 		"traits": load_json(DATA_DIR + "traits.json"),
 		"combos": load_json(DATA_DIR + "combos.json"),
@@ -72,18 +73,23 @@ static func load_all(map: String = "meadow", difficulty: String = "normal", chal
 	var level: Dictionary = data.difficulty[difficulty]
 	data.balance.waves.budget_base *= float(level.budget_mult)
 	data.balance.start.lives = int(level.lives)
+	_twist(data, level)
 	for mod in mods:
 		for path in mod.get("set", {}):
 			_change(data, path, func(_old): return mod.set[path])
 		for path in mod.get("mult", {}):
 			_change(data, path, func(old): return old * float(mod.mult[path]))
 	if challenge != "":
-		var twist: Dictionary = data.challenges[challenge]
-		for path in twist.get("set", {}):
-			_change(data, path, func(_old): return twist.set[path])
-		for path in twist.get("mult", {}):
-			_change(data, path, func(old): return old * float(twist.mult[path]))
+		_twist(data, data.challenges[challenge])
 	return data
+
+
+## Apply the `set` and `mult` of a difficulty or a challenge.
+static func _twist(data: Dictionary, twist: Dictionary) -> void:
+	for path in twist.get("set", {}):
+		_change(data, path, func(_old): return twist.set[path])
+	for path in twist.get("mult", {}):
+		_change(data, path, func(old): return old * float(twist.mult[path]))
 
 
 ## A map's trails as [{points, from_wave}]. Older map files give `path`, and maybe `path2`

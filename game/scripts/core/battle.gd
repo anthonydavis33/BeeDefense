@@ -14,6 +14,7 @@ const TARGETING: Array[String] = ["first", "last", "strongest", "closest"]
 var cfg: Dictionary
 var enemy_types: Dictionary
 var honey_types: Dictionary
+var centers: Dictionary = {}  ## caste (or "any") -> color -> what it does in the center cell
 var specials: Dictionary = {}  ## "<color>_<Essence>" -> special data
 var trait_types: Dictionary
 var combos: Dictionary = {}  ## "colorA+colorB" (sorted) -> border combo data
@@ -112,6 +113,7 @@ func _init(data: Dictionary) -> void:
 	cfg.waves.budget_base = float(cfg.waves.budget_base) * float(data.map.get("budget_mult", 1.0))
 	enemy_types = data.enemies
 	honey_types = data.honey
+	centers = data.get("centers", {})
 	trait_types = data.get("traits", {})
 	for k in data.get("specials", {}):
 		if not str(k).begins_with("_"):
@@ -262,7 +264,7 @@ func hive_cost(caste: String = "sting") -> int:
 ## Range of hive `i`'s caste, or the base sting range (used for tree coverage and auras).
 func hive_range(i: int = -1) -> float:
 	if i >= 0 and hives.has(i):
-		return float(caste_of(i).range) * colony_mult("range") * nurse_boost(i, "boost_range")
+		return float(caste_of(i).range) * reach_mult(i) * colony_mult("range") * nurse_boost(i, "boost_range")
 	return float(cfg.hive.range) * colony_mult("range")
 
 
@@ -271,7 +273,7 @@ func _clear_range() -> float:
 	return float(cfg.hive.range) * owned_mult("range")
 
 
-## The numbers of hive i's caste, with its mastery applied.
+## The numbers of hive i's caste, with its mastery and center honey applied.
 func caste_of(i: int) -> Dictionary:
 	return hives[i].data
 
@@ -558,18 +560,88 @@ func sell_value(i: int) -> int:
 
 func hive_damage(i: int) -> float:
 	var h: Dictionary = hives[i]
-	var cell_mult := 1.0 + float(cfg.honeycomb.power_per_cell) * int(h.honey.filled)
-	return float(cfg.hive.damage) * float(h.data.damage_mult) * cell_mult * colony_mult("damage") * nurse_boost(i, "boost_damage")
+	return float(cfg.hive.damage) * float(h.data.damage_mult) * (1.0 + job(i, "damage")) * colony_mult("damage") * nurse_boost(i, "boost_damage")
 
 
 ## Stings per second. Levels raise the rate, not the damage: late waves are limited by
 ## how many enemies a hive can sting, and extra damage per sting is mostly overkill.
 func hive_rate(i: int) -> float:
-	return float(cfg.hive.attacks_per_second) * float(caste_of(i).rate_mult) \
+	return float(cfg.hive.attacks_per_second) * float(caste_of(i).rate_mult) * (1.0 + job(i, "rate")) \
 		* pow(float(cfg.hive.level_rate_mult), hives[i].level) * nurse_boost(i) * web_mult(i) * colony_mult("rate")
 
 
-## Rate multiplier while a Spider's web is on hive i. Red honey in the center burns webs off.
+## What all cells of hive i add to one stat: damage, rate, reach, venom or slow (honey.json).
+func job(i: int, stat: String) -> float:
+	var j: Array = hives[i].jobs.get(stat, [])
+	return 0.0 if j.is_empty() else j[0] * colony_mult(j[1])
+
+
+## Reach honey also widens the circle a hive reveals or helps in.
+func reach_mult(i: int) -> float:
+	return 1.0 + job(i, "reach")
+
+
+## The radius of hive i's circle, `key` being boost_radius or reveal_radius.
+func circle_of(i: int, key: String) -> float:
+	return float(caste_of(i)[key]) * reach_mult(i)
+
+
+## What color `color` does in the center of a hive of this caste.
+func center_type(caste: String, color: String) -> Dictionary:
+	return centers.get(caste, {}).get(color, centers.get("any", {}).get(color, {}))
+
+
+## The center's behavior in words, with the numbers for `tier`.
+func describe_center(caste: String, color: String, tier: int) -> String:
+	var c := center_type(caste, color)
+	if c.is_empty():
+		return ""
+	var text: String = c.desc
+	for how in ["mult", "add", "set"]:
+		for key in c.get(how, {}):
+			var v: Variant = c[how][key]
+			v = v[mini(tier, v.size()) - 1] if v is Array else v
+			if v is String:
+				continue
+			# A multiplier reads as how much more: 1.2 is 20%
+			var share: float = absf(float(v) - 1.0) if how == "mult" or key.begins_with("boost_") and float(v) >= 1.0 else float(v)
+			text = text.replace("{%s%%}" % key, "%d%%" % roundi(share * 100.0)).replace("{%s}" % key, String.num(float(v), 1).trim_suffix(".0"))
+	return text
+
+
+## Work out what the honey does to hive i: `jobs` from every cell, and `data` from the caste's
+## numbers with the center's changes. Call it whenever its cells or `base` change.
+func _brew(i: int) -> void:
+	var h: Dictionary = hives[i]
+	h["honey"] = Honeycomb.analyze(h.cells, cfg.honeycomb.cluster_tiers)
+	h["jobs"] = {}
+	var full := int(cfg.honeycomb.full_cells)
+	for color in h.honey.counts:
+		var ht: Dictionary = honey_types[color]
+		if not ht.has("stat"):
+			continue
+		var n: int = h.honey.counts[color]
+		var worth := minf(n, full) + maxi(0, n - full) * float(cfg.honeycomb.rest_share)
+		h.jobs[ht.stat] = [worth * float(ht.per_cell), str(ht.get("boost", ""))]
+	var d: Dictionary = h.base.duplicate()
+	var c := center_type(h.caste, h.honey.center)
+	for how in ["mult", "add", "set"]:
+		for key in c.get(how, {}):
+			var v: Variant = c[how][key]
+			if v is Array:
+				v = v[mini(h.honey.tier, v.size()) - 1]
+			match how:
+				"mult":
+					d[key] = float(d[key]) * float(v)
+				"add":
+					d[key] = float(d[key]) + float(v)
+				_:
+					# A center never takes away what a mastery gave
+					d[key] = maxf(float(d[key]), float(v)) if key.begins_with("boost_") and d.has(key) else v
+	h["data"] = d
+
+
+## Rate multiplier while a Spider's web is on hive i. Red honey in the center tears webs off.
 func web_mult(i: int) -> float:
 	var h: Dictionary = hives[i]
 	return h.web_rate if h.web_t > 0.0 and h.honey.center != "red" else 1.0
@@ -613,18 +685,33 @@ func can_buy_colony(id: String) -> bool:
 ## Rate multiplier from Nurse hives near hive i, or another boost (Lookouts give range). Only
 ## the strongest counts, and hives that boost others get no boosts themselves.
 func nurse_boost(i: int, key: String = "boost_rate") -> float:
-	var best := 1.0
+	var best := 1.0 if not key in ["boost_venom", "boost_slow"] else 0.0  # these two are added, not multiplied
 	if caste_of(i).has("boost_radius"):
 		return best
 	for j in hives:
 		var c: Dictionary = caste_of(j)
-		if c.has("boost_radius") and hives[j].stun_t <= 0.0 and trees[i].distance_to(trees[j]) <= float(c.boost_radius):
-			best = maxf(best, float(c.get(key, 1.0)))
+		if c.has("boost_radius") and hives[j].stun_t <= 0.0 and c.has(key) \
+				and trees[i].distance_to(trees[j]) <= circle_of(j, "boost_radius"):
+			best = maxf(best, float(c[key]))
 	return best
 
 
 func is_ability_unlocked(id: String) -> bool:
-	return _upcoming_wave() >= int(abilities[id].unlock_wave)
+	var a: Dictionary = abilities[id]
+	if not a.has("caste"):
+		return true
+	for i in hives:
+		if hives[i].caste == a.caste and hives[i].level >= int(a.level):
+			return true
+	return false
+
+
+## The ability a kind of hive gives, or "".
+func ability_from(caste: String) -> String:
+	for id in abilities:
+		if abilities[id].get("caste", "") == caste and bool(cfg.rules.abilities):
+			return id
+	return ""
 
 
 ## Why ability `id` can't be used at `p`, or "".
@@ -635,7 +722,7 @@ func ability_problem(id: String, p: Vector2) -> String:
 	if not bool(cfg.rules.abilities):
 		return "This challenge has no abilities"
 	if not is_ability_unlocked(id):
-		return "%s unlocks on wave %d" % [a.name, int(a.unlock_wave)]
+		return "%s needs a %s hive at level %d" % [a.name, castes[a.caste].name, int(a.level)]
 	if ability_cd[id] > 0.0:
 		return "%s is ready in %d s of wave time" % [a.name, ceili(ability_cd[id])]
 	if a.kind in ["trap", "guard", "lure"]:
@@ -798,28 +885,11 @@ func describe_attack(i: int) -> String:
 	var c0: Dictionary = caste_of(i)
 	var text_caste := "%s hive: %s" % [c0.name, c0.desc]
 	if hz.center == "":
-		parts.append("Plain sting (fill the center cell to choose an attack)")
+		parts.append("Fill the center cell to change how this hive attacks")
 	else:
-		var ht: Dictionary = honey_types[hz.center]
-		var e := _effect_strength(ht, hz.tier)
-		match ht.effect:
-			"burn":
-				parts.append("Burn %.1f/s for %.1f s" % [e.dps, e.duration])
-			"slow":
-				parts.append("Slow %d%% for %.1f s (all slows cap at %d%%)" % [roundi(e.slow * 100), e.duration, roundi(slow_cap * 100)])
-			"poison":
-				parts.append("Poison %.1f/s per stack, up to %d stacks, %.0f s" % [e.dps, int(ht.max_stacks), e.duration])
-			"freeze":
-				parts.append("Chill: %d stings freeze for %.1f s" % [int(ht.stacks), e.duration])
-			"coat":
-				parts.append("Sticky coat for %.1f s: %d%% slower, stings hurt %d%% more, rubs off on %d nearby" % [e.duration, roundi(e.slow * 100), roundi(e.vuln * 100),
-					int(ht.tier3_spread_max if hz.tier >= 3 else ht.spread_max)])
-		if hz.tier >= 3 and ht.effect != "coat":
-			parts.append({"chill_splash": "chills nearby enemies", "spread": "spreads to a neighbor", "splash": "splashes nearby enemies",
-				"spread_on_death": "spreads on death"}.get(str(ht.tier3), str(ht.tier3)))
-		parts.append("center cluster %d" % hz.cluster)
-	if hz.filled > 0:
-		parts.append("%d cells +%d%% sting" % [hz.filled, roundi(float(cfg.honeycomb.power_per_cell) * hz.filled * 100)])
+		parts.append("%s center, %s: %s" % [honey_types[hz.center].name, center_type(h.caste, hz.center).get("name", ""), describe_center(h.caste, hz.center, hz.tier)])
+	for color in hz.ranks:
+		parts.append(describe_job(i, color))
 	if h.mastery >= 0:
 		var m: Dictionary = masteries[h.caste][h.mastery]
 		text_caste += "\nMastery, %s: %s" % [m.name, m.desc]
@@ -827,7 +897,7 @@ func describe_attack(i: int) -> String:
 		text_caste += "\nMakes %d wax for each wave cleared" % wax_income(i)
 	if c0.has("pollen_cost"):
 		text_caste += "\nUses %.1f pollen/s while stinging" % (float(c0.pollen_cost) * hive_rate(i))
-	var text := text_caste + "\n" + ", ".join(parts)
+	var text := text_caste + "\n" + "\n".join(parts)
 	for inf in h.infusions:
 		text += "\n" + describe_special(inf.special, inf.data)
 		if inf.links > 0:
@@ -839,6 +909,15 @@ func describe_attack(i: int) -> String:
 			var c: Dictionary = combos[key]
 			text += "\n%s (%s border x%d): %s, every %.1f s" % [c.name, key, hz.borders[key], c.desc, combo_cooldown(key, hz.borders[key])]
 	return text
+
+
+## What the cells of one color add to hive i, such as "Power +30% (3 cells)".
+func describe_job(i: int, color: String) -> String:
+	var ht: Dictionary = honey_types[color]
+	var n: int = hives[i].honey.counts[color]
+	var add := job(i, str(ht.stat))
+	var text: String = "%.1f a second per stack" % (add * float(caste_of(i).get("venom_mult", 1.0))) if ht.stat == "venom" else "%s%d%%" % ["" if ht.stat == "slow" else "+", roundi(add * 100)]
+	return "%s %s (%d %s)" % [ht.job, text, n, "cell" if n == 1 else "cells"]
 
 
 func combo_cooldown(key: String, edges: int) -> float:
@@ -863,7 +942,11 @@ func build_hive(i: int, caste: String = "sting") -> bool:
 		"tree": i,
 		"level": 0,
 		"caste": caste,
-		"data": castes[caste].duplicate(),  # the caste's numbers, changed by a mastery
+		"base": castes[caste].duplicate(),  # the caste's numbers, changed by a mastery
+		"data": castes[caste].duplicate(),  # `base` with the center honey's changes
+		"jobs": {},  # stat -> [what the cells add, the gift stat that boosts it]
+		"shots": 0,  # stings so far, for centers that count them
+		"puddle_cd": 0.0,
 		"mastery": -1,  # which of the caste's two masteries it picked
 		"spent": hive_cost(caste),
 		"cooldown": 0.0,
@@ -920,8 +1003,9 @@ func master(i: int, k: int) -> bool:
 	h["spent"] += mastery_cost()
 	h["mastery"] = k
 	for key in m.get("mult", {}):
-		h.data[key] = float(h.data[key]) * float(m.mult[key])
-	h.data.merge(m.get("set", {}), true)
+		h.base[key] = float(h.base[key]) * float(m.mult[key])
+	h.base.merge(m.get("set", {}), true)
+	_brew(i)
 	return true
 
 
@@ -976,7 +1060,7 @@ func paint(i: int, cell: int, color: String) -> bool:
 		for c in Honeycomb.cluster_cells(h.cells, inf.cells[0]):
 			if infusion_at(i, c) < 0:
 				inf.cells.append(c)
-	h["honey"] = Honeycomb.analyze(h.cells, cfg.honeycomb.cluster_tiers)
+	_brew(i)
 	_fuse(i)
 	return true
 
@@ -1545,6 +1629,7 @@ func step(dt: float) -> void:
 		var caste: Dictionary = h.data
 		h["guard_t"] = maxf(0.0, h.guard_t - dt)
 		h["web_t"] = maxf(0.0, h.web_t - dt)
+		h["puddle_cd"] = maxf(0.0, h.puddle_cd - dt)
 		if h.stun_t > 0.0:
 			h["stun_t"] -= dt
 			h["cooldown"] = maxf(0.0, h.cooldown)
@@ -1566,7 +1651,9 @@ func step(dt: float) -> void:
 			Effects.surface(target, 0.5)  # only a Scout can pick an underground one; it digs it up
 			if caste.has("grounds"):
 				Effects.ground(target, float(caste.grounds))
-			_sting(i, target, hive_damage(i) * _ramp_up(i, target) * _spend_pollen(i))
+			h["shots"] += 1
+			var power := _center_power(i, target)
+			_sting(i, target, hive_damage(i) * _ramp_up(i, target) * _spend_pollen(i) * power)
 			_apply_honey(i, target)
 			_apply_specials(i, target)
 			_apply_combos(i, target)
@@ -1582,11 +1669,15 @@ func step(dt: float) -> void:
 			var tip: Vector2 = target.pos
 			if caste.has("pierce"):
 				tip = trees[i] + (target.pos - trees[i]).normalized() * hive_range(i)
-				_pierce(i, tip, target)
+				_pierce(i, tip, target, int(caste.pierce), float(caste.pierce_width))
 			var jumps := _chain(i, target) if caste.has("chain") else []
-			h["cooldown"] += 1.0 / hive_rate(i)
+			jumps.append_array(_center_after(i, target))
+			if caste.has("line_max"):
+				tip = trees[i] + (target.pos - trees[i]).normalized() * map_size.length()
+				_pierce(i, tip, target, int(caste.line_max), float(caste.line_width))
+			h["cooldown"] += _reload(i, target)
 			events.append({"kind": "sting", "from": trees[i], "to": tip, "color": h.honey.center,
-				"caste": h.caste, "splash": splash, "jumps": jumps, "power": ramp_mult(i), "cone": float(caste.get("cone_degrees", 0.0)), "reach": hive_range(i),
+				"caste": h.caste, "splash": splash, "jumps": jumps, "power": ramp_mult(i) * power, "honeys": h.honey.ranks, "line": caste.has("line_max"), "cone": float(caste.get("cone_degrees", 0.0)), "reach": hive_range(i),
 				"target": {"type": target.type, "id": target.id, "dist": target.dist, "lane": target.lane}})
 			_remove_dead()  # so no other sting this step lands on a corpse
 
@@ -1688,7 +1779,7 @@ func _fan(i: int, target: Dictionary) -> void:
 ## Splash around `center`: up to splash_max ground enemies (other than `skip`) take
 ## splash_mult damage and the hive's honey, but not its specials. The cap keeps splash
 ## from scaling with crowd size, since waves grow by adding enemies. Returns those hit.
-func _burst(i: int, center: Vector2, radius: float, skip) -> Array:
+func _burst(i: int, center: Vector2, radius: float, skip, share := 1.0) -> Array:
 	var caste: Dictionary = caste_of(i)
 	var hit: Array = []
 	for e in enemies:
@@ -1697,22 +1788,98 @@ func _burst(i: int, center: Vector2, radius: float, skip) -> Array:
 		if (skip != null and is_same(e, skip)) or e.hp <= 0.0 or not Effects.reaches(e, bool(caste.air)):
 			continue
 		if e.pos.distance_to(center) <= radius:
-			_sting(i, e, hive_damage(i) * float(caste.get("splash_mult", 1.0)))
+			_sting(i, e, hive_damage(i) * float(caste.get("splash_mult", 1.0)) * share)
 			_apply_honey(i, e)
 			hit.append(e)
 	return hit
 
 
+## The damage multiplier the center honey gives this sting: a Haymaker, or First blood.
+func _center_power(i: int, target: Dictionary) -> float:
+	var c := caste_of(i)
+	var out := 1.0
+	if c.has("heavy_every") and hives[i].shots % int(c.heavy_every) == 0:
+		out *= float(c.heavy)
+	if c.has("unhurt") and target.hp >= target.max_hp:
+		out *= float(c.unhurt)
+	return out
+
+
+## What the center honey does once a sting has landed. Returns the other spots it hit, for drawing.
+func _center_after(i: int, target: Dictionary) -> Array:
+	var c := caste_of(i)
+	var at: Vector2 = target.pos
+	var out: Array = []
+	if c.has("pop") and target.poison_stacks >= int(honey_types.green.max_stacks):
+		target["poison_stacks"] = 0
+		target["poison_t"] = 0.0
+		for e in [target] + _others_near(at, float(c.pop_radius), int(c.pop_max) - 1, target, false):
+			_hurt(e, hive_damage(i) * float(c.pop), false, i)
+		events.append({"kind": "center", "center": "pop", "pos": at, "radius": float(c.pop_radius), "color": hives[i].honey.center})
+	if c.has("carry"):
+		for e in _others_near(at, float(c.carry_radius), 1, target, bool(c.air)):
+			_sting(i, e, hive_damage(i) * float(c.carry))
+			_apply_honey(i, e)
+			out.append(e.pos)
+	if c.has("bomblets"):
+		for e in _others_near(at, float(c.bomblet_radius), int(c.bomblets), target, bool(c.air)):
+			_sting(i, e, hive_damage(i) * float(c.bomblet_mult))
+			_apply_honey(i, e)
+			out.append(e.pos)
+	if c.has("bounce"):
+		for e in _others_near(at, float(c.bounce_radius), 1, target, bool(c.air), float(c.splash_radius)):
+			_sting(i, e, hive_damage(i) * float(c.bounce))
+			_apply_honey(i, e)
+			_burst(i, e.pos, float(c.splash_radius), e, float(c.bounce))
+			out.append(e.pos)
+	if c.has("pin"):
+		Effects.pin(target, float(c.pin), float(c.pin_immune))
+	if c.has("puddle") and hives[i].puddle_cd <= 0.0:
+		hives[i]["puddle_cd"] = float(c.puddle_every)
+		var pool: Dictionary = specials["green_Shell" if c.puddle == "poison" else "blue_Shell"].duplicate()
+		pool.erase("reveal_seconds")
+		pool["effect"] = c.puddle
+		pool["dps_per_stack"] = float(c.puddle_power)
+		pool["slow"] = float(c.puddle_power)
+		_add_zone("green_Shell" if c.puddle == "poison" else "blue_Shell", i, pool, target)
+	return out
+
+
+## Up to `most` enemies nearest `p` that hives can see, without `skip`, at least `from` away.
+func _others_near(p: Vector2, radius: float, most: int, skip: Dictionary, air: bool, from := 0.0) -> Array:
+	var found: Array = []
+	for e in enemies:
+		if e.hp <= 0.0 or is_same(e, skip) or not Effects.reaches(e, air) or Effects.is_hidden(e):
+			continue
+		var d: float = p.distance_to(e.pos)
+		if d <= radius and d >= from:
+			found.append([d, e.id, e])
+	found.sort_custom(func(a, b): return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
+	return found.slice(0, most).map(func(f): return f[2])
+
+
+## Seconds until hive i's next sting. A Flurry squeezes stings together and then rests, for the
+## same number overall, and Quick kill reloads sooner after a kill.
+func _reload(i: int, target: Dictionary) -> float:
+	var c := caste_of(i)
+	var t := 1.0 / hive_rate(i)
+	if c.has("flurry"):
+		var n := int(c.flurry)
+		return t * (n - 0.25 * (n - 1)) if hives[i].shots % n == 0 else t * 0.25
+	if c.has("reload") and target.hp <= 0.0:
+		return t * float(c.reload)
+	return t
+
+
 ## A Lance's sting carries on past its target, hitting a few more enemies along the line.
-func _pierce(i: int, tip: Vector2, skip: Dictionary) -> void:
+func _pierce(i: int, tip: Vector2, skip: Dictionary, left: int, wide: float) -> void:
 	var caste: Dictionary = caste_of(i)
-	var left := int(caste.pierce)
 	for e in enemies:
 		if left <= 0:
 			return
 		if is_same(e, skip) or e.hp <= 0.0 or not Effects.reaches(e, bool(caste.air)):
 			continue
-		if e.pos.distance_to(Geometry2D.get_closest_point_to_segment(e.pos, trees[i], tip)) <= float(caste.pierce_width):
+		if e.pos.distance_to(Geometry2D.get_closest_point_to_segment(e.pos, trees[i], tip)) <= wide:
 			_sting(i, e, hive_damage(i))
 			_apply_honey(i, e)
 			left -= 1
@@ -2027,7 +2194,7 @@ func _auras() -> void:
 		var caste: Dictionary = caste_of(i)
 		if caste.has("reveal_radius"):
 			for e in enemies:
-				if (e.stealth or e.burrows) and e.pos.distance_to(trees[i]) <= float(caste.reveal_radius):
+				if (e.stealth or e.burrows) and e.pos.distance_to(trees[i]) <= circle_of(i, "reveal_radius"):
 					Effects.reveal(e, float(caste.reveal_seconds), true)
 		for inf in hives[i].infusions:
 			var s: Dictionary = inf.data
@@ -2152,64 +2319,22 @@ func _remove_dead() -> void:
 			_unload(e)
 
 
-## Effect numbers after the cluster tier: tier 2+ multiplies dps or duration.
-func _effect_strength(ht: Dictionary, tier: int) -> Dictionary:
-	var mult := float(cfg.honeycomb.cluster_mult) if tier >= 2 else 1.0
-	var scales := str(ht.get("tier2_scales", "dps"))
-	var dps := float(ht.get("dps", ht.get("dps_per_stack", 0.0)))
-	var duration := float(ht.duration)
-	var sticky := colony_mult("coat") if ht.effect == "coat" else 1.0
-	if ht.effect in ["slow", "freeze"]:
-		duration *= colony_mult("cold")
-	else:
-		dps *= colony_mult(str(ht.effect))
-	return {
-		"dps": dps * (mult if scales == "dps" else 1.0),
-		"duration": duration * (mult if scales == "duration" else 1.0),
-		"slow": float(ht.get("slow", 0.0)) * sticky,
-		"vuln": float(ht.get("vuln", 0.0)) * sticky,
-	}
-
-
-## The center honey's effect. Honey effects do not reach Flying enemies.
+## Venom and cold from every cell and from a Nurse nearby, and the center's freezing. None of
+## them reach Flying enemies.
 func _apply_honey(i: int, target: Dictionary) -> void:
-	var hz: Dictionary = hives[i].honey
-	if hz.center == "":
-		return
-	var ht: Dictionary = honey_types[hz.center]
-	var e := _effect_strength(ht, hz.tier)
-	var air := bool(ht.get("air", false))
-	var special: bool = hz.tier >= 3
-	match ht.effect:
-		"burn":
-			Effects.burn(target, e.dps, e.duration, air, i)
-			if special:
-				var n = _nearest_enemy(target.pos, float(ht.spread_radius), target)
-				if n != null:
-					Effects.burn(n, e.dps, e.duration, air, i)
-		"slow":
-			Effects.slow(target, "hive%d" % i, e.slow, e.duration, air)
-			if special:
-				for other in enemies:
-					if not is_same(other, target) and other.pos.distance_to(target.pos) <= float(ht.splash_radius):
-						Effects.slow(other, "hive%d" % i, e.slow, e.duration, air)
-		"poison":
-			if Effects.poison(target, e.dps, int(ht.max_stacks), e.duration, air, i) and special:
-				target["poison_spread"] = true
-				target["poison_spread_radius"] = float(ht.spread_radius)
-		"freeze":
-			Effects.chill(target, int(ht.stacks), e.duration, float(ht.immune), air)
-			if special:
-				for other in _within(target.pos, float(ht.splash_radius), int(ht.splash_max) + 1):
-					if not is_same(other, target):
-						Effects.chill(other, int(ht.stacks), e.duration, float(ht.immune), air)
-		"coat":
-			Effects.coat(target, e.slow, e.vuln, e.duration, air)
-			var left := int(ht.tier3_spread_max if special else ht.spread_max)
-			for other in enemies:
-				if left > 0 and other.coat_t <= 0.0 and not is_same(other, target) and other.pos.distance_to(target.pos) <= float(ht.spread_radius) \
-						and Effects.coat(other, e.slow, e.vuln, e.duration, air):
-					left -= 1
+	var h: Dictionary = hives[i]
+	var c: Dictionary = h.data
+	var venom: float = job(i, "venom") * float(c.get("venom_mult", 1.0)) + nurse_boost(i, "boost_venom")
+	if venom > 0.0:
+		var g: Dictionary = honey_types.green
+		if Effects.poison(target, venom, int(g.max_stacks), float(g.duration), false, i) and float(c.get("venom_spread", 0.0)) > 0.0:
+			target["poison_spread"] = true
+			target["poison_spread_radius"] = float(c.venom_spread)
+	var slow: float = job(i, "slow") + nurse_boost(i, "boost_slow")
+	if slow > 0.0:
+		Effects.slow(target, "hive%d" % i, slow, float(honey_types.blue.duration), false)
+	if c.has("chill_stacks"):
+		Effects.chill(target, int(c.chill_stacks), float(c.chill_seconds) * colony_mult("cold"), 2.5, false)
 
 
 ## Border combos that trigger on a sting, each on its own cooldown.
@@ -2303,19 +2428,24 @@ func _apply_specials(i: int, target: Dictionary) -> void:
 			"pool", "drift":
 				if inf.cooldown <= 0.0:
 					inf["cooldown"] = float(s.cooldown)
-					_next_zone += 1
-					zones.append({
-						"id": _next_zone,
-						"special": inf.special,
-						"hive": i,
-						"data": s,
-						"dist": target.dist,
-						"lane": target.lane,
-						"half": float(s.half_length),
-						"t": float(s.zone_seconds),
-						"tick": 0.0,
-						"velocity": -float(s.get("drift_speed", 0.0)),
-					})
+					_add_zone(inf.special, i, s, target)
+
+
+## A pool or cloud on the path where `target` is.
+func _add_zone(special: String, i: int, s: Dictionary, target: Dictionary) -> void:
+	_next_zone += 1
+	zones.append({
+		"id": _next_zone,
+		"special": special,
+		"hive": i,
+		"data": s,
+		"dist": target.dist,
+		"lane": target.lane,
+		"half": float(s.half_length),
+		"t": float(s.zone_seconds),
+		"tick": 0.0,
+		"velocity": -float(s.get("drift_speed", 0.0)),
+	})
 
 
 func _nearest_enemy(pos: Vector2, radius: float, exclude):

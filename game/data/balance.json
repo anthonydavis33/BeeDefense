@@ -18,9 +18,10 @@
   "honeycomb": {
     "cell_cost": 15,
     "paint_during_wave": true,
-    "power_per_cell": 0.05,
+    "_cells_note": "Every cell adds its color's job (honey.json). Past full_cells filled cells of one color, each adds only rest_share of it.",
+    "full_cells": 5,
+    "rest_share": 0.4,
     "cluster_tiers": [3, 5],
-    "cluster_mult": 1.25,
     "infuse_min_cluster": 3,
     "_infuse_note": "Each infusion of an essence costs infuse_cost x infuse_cost_growth^(infusions of that essence made so far).",
     "infuse_cost": { "Fang": 40, "Shell": 20, "Wing": 30 },
@@ -101,6 +102,10 @@
       { "wave": 10, "repeat": 20, "type": "badger", "traits": ["armored"] },
       { "wave": 20, "repeat": 20, "type": "hornet_queen", "traits": ["flying"] }
     ],
+    "_health_note": "Ordinary insects get mult times tougher each wave after from_wave. Hard raises mult.",
+    "health": { "from_wave": 15, "mult": 1.0 },
+    "_extra_traits_note": "The same kind of rules on top of a map's own, for challenges.",
+    "extra_traits": [],
     "_traits_note": "Each rule gives `share` of that enemy type the trait from `from_wave`; a later rule for the same trait and type replaces an earlier one.",
     "traits": [
       { "trait": "armored", "type": "beetle", "from_wave": 8,  "share": 0.5 },

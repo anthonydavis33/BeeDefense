@@ -3,7 +3,7 @@
 extends SceneTree
 
 const Bot = preload("res://scripts/core/bot.gd")
-const STATES := ["home", "maps", "records", "settings", "start", "wave", "build", "hive", "infuse", "paint", "full", "info", "mastery", "act", "colony", "news", "threats", "menu", "gift", "low", "help", "guide", "goals"]
+const STATES := ["home", "maps", "records", "settings", "start", "wave", "build", "hive", "infuse", "paint", "full", "info", "mastery", "act", "colony", "news", "threats", "menu", "gift", "low", "help", "guide", "goals", "recipes", "shot"]
 
 var main: Node
 var out := "."
@@ -60,7 +60,7 @@ func _set_up(state: String) -> void:
 			main.start.open(state)
 		"wave":
 			while b.wave < 13:
-				Bot.act(b, "split+auto+plant+ready")
+				Bot.act(b, "split+auto+plant+nurse+ready")
 				b.start_wave()
 				var limit := 12000 if b.wave < 13 else 260
 				while b.state == "wave" and limit > 0:
@@ -68,6 +68,11 @@ func _set_up(state: String) -> void:
 					limit -= 1
 				if not b.offer.is_empty():
 					b.take_gift(b.offer[0])
+			b.wax += 1000  # a Nurse for the ability button
+			var spot: int = range(b.trees.size()).filter(func(t): return b.can_build(t, "nurse"))[0]
+			b.build_hive(spot, "nurse")
+			b.upgrade(spot)
+			b.upgrade(spot)
 			main.wave_size = 100
 			b.events.clear()
 			main._say("Wave 12 cleared  +60 wax")
@@ -75,7 +80,7 @@ func _set_up(state: String) -> void:
 			for i in b.trees.size():
 				if not b.hives.has(i) and b.is_tree_ready(i):
 					main.selected_tree = i
-			hud.pick = "lance"
+			hud.pick = "nurse"
 		"hive", "info":
 			main.selected_tree = _hive(func(h): return h.cells.size() == 7)
 			hud.card_page = "info" if state == "info" else "comb"
@@ -124,11 +129,29 @@ func _set_up(state: String) -> void:
 				if b.trees[i].y > b.trees[best].y and b.is_tree_ready(i):
 					best = i
 			main.selected_tree = best
-		"guide", "goals":
+		"guide", "goals", "recipes":
 			main.profile.done = {"win": true, "god": true}
 			main._show_guide()
 			if state == "goals":
+				main.help.show_page(main.help.tabs.keys()[2])
+			elif state == "recipes":
+				main.profile.recipes = {"green+red": true, "amber+blue": true, "purple+red": true}
+				main.help.queue_free()
+				main.help = null
+				main._show_guide()
 				main.help.show_page(main.help.tabs.keys()[1])
+		"shot":  # a cell just filled: honey pouring in and a test shot
+			b.state = "build"
+			main.selected_tree = _hive(func(h): return h.cells.size() == 7)
+			hud.card_page = "comb"
+			b.hives[main.selected_tree].infusions.clear()
+			for color in ["amber", "purple", "red"]:
+				b.hives[main.selected_tree].pollen[color] = 5000.0
+			b.paint(main.selected_tree, 0, "")
+			for k in [2, 3]:
+				main._on_cell(k, "amber")
+			main._on_cell(4, "purple")
+			main._on_cell(0, "red")
 		"help":
 			main._show_help()
 	main.ui_dirty = true

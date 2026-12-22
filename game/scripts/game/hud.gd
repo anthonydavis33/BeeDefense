@@ -19,7 +19,6 @@ const BOTTOM := 68.0
 const NOTCH := 48.0  ## a phone's camera and round corners
 ## Pictures for the abilities, by kind
 const ABILITY_ART := {"trap": "caltrops", "smoke": "fx_puff_2", "strike": "fx_bee_1", "guard": "guard_bee", "lure": "flower_purple"}
-const EFFECT_WORDS := {"burn": "Burn", "slow": "Slow", "poison": "Poison", "freeze": "Freeze", "coat": "Sticky"}
 ## The order hive types are offered in; ones not listed (from mods) come last
 const CASTE_GROUPS := [["sting", "scout", "focus", "martyr"], ["bomb", "mortar", "swarm", "burst", "lance", "static", "fan"], ["nurse", "lookout", "waxworks"]]
 
@@ -51,6 +50,11 @@ var btn_start: Button
 
 var wanted: Array = []  ## castes that answer a threat close by which nothing answers yet
 var build_buttons: Dictionary = {}  ## caste -> its tile
+const POUR_SECONDS := 0.45
+var poured_tree := -1
+var poured_cell := -1
+var pour_t := 0.0  ## seconds of pouring left
+
 var pick := "sting"  ## the hive type about to be built
 var build_card: PanelContainer
 var lbl_build: Label
@@ -289,16 +293,20 @@ func _build_bottom() -> void:
 	for id in m.data.honey:
 		var b := _button("", _set_brush.bind(id))
 		b.toggle_mode = true
-		b.tooltip_text = "Paint cells %s. The number is this hive's pollen" % str(m.data.honey[id].name).to_lower()
+		b.tooltip_text = "%s, %s: %s. The number is this hive's pollen" % [m.data.honey[id].name, m.data.honey[id].job, m.data.honey[id].does]
 		b.custom_minimum_size = Vector2(size_px, size_px)
 		var col := Color(m.data.honey[id].color)
 		for state in ["normal", "hover", "pressed", "hover_pressed"]:
 			var on: bool = "pressed" in state
-			b.add_theme_stylebox_override(state, Look.box(col.lightened(0.1) if state != "normal" else col, Look.CREAM if on else Look.EDGE, 9, 2, 2, 3 if on else 2))
+			var face := Look.box(col.lightened(0.1) if state != "normal" else col, Look.CREAM if on else Look.EDGE, 9, 2, 2, 3 if on else 2)
+			face.content_margin_top = size_px * 0.4  # room for its job's symbol
+			b.add_theme_stylebox_override(state, face)
 		for name in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 			b.add_theme_color_override(name, Color.WHITE)
 		b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 		b.add_theme_constant_override("outline_size", 5)
+		b.draw.connect(func():  # its job, in the corner
+			b.draw_texture_rect(Look.job_icon(m.data.honey[id].get("stat", "")), Rect2(size_px * 0.29, 3, size_px * 0.42, size_px * 0.42), false))
 		brush_buttons[id] = b
 		strips.hive.add_child(b)
 	var clear := _icon_button("erase", _set_brush.bind(""), "Empty a cell (or right-click it)", "Dark")
@@ -790,10 +798,6 @@ func _draw_captain(b: Button) -> void:
 func _draw_ability(b: Button, id: String) -> void:
 	var a: Dictionary = m.battle.abilities[id]
 	var mid := b.size * 0.5
-	if not m.battle.is_ability_unlocked(id):
-		_text(b, "wave", mid - Vector2(0, 7), 10, Look.FAINT)
-		_text(b, str(int(a.unlock_wave)), mid + Vector2(0, 6), 14, Look.FAINT)
-		return
 	var wait: float = m.battle.ability_cd[id]
 	var dim := Color.WHITE if wait <= 0.0 else Color(0.45, 0.45, 0.45)
 	_sprite(b, ABILITY_ART.get(a.kind, ""), Rect2(8, 8, b.size.x - 16, b.size.y - 16), 3.0, dim)
@@ -908,17 +912,19 @@ func affected(tree: int, cell: int, with: String) -> Dictionary:
 	after[cell] = with
 	var joined := Honeycomb.cluster_cells(after, cell)
 	var honey := Honeycomb.analyze(after, b.cfg.honeycomb.cluster_tiers)
-	var word: String = EFFECT_WORDS.get(b.honey_types[with].effect, b.honey_types[with].name)
-	var text := "%d pollen" % b.cell_cost()
+	var kind: Dictionary = b.honey_types[with]
+	var text := "%s: %s" % [kind.job, kind.does]
 	if honey.center != h.honey.center:
-		text = "Attack becomes %s" % word
+		text = "%s: %s" % [b.center_type(h.caste, with).get("name", ""), b.describe_center(h.caste, with, honey.tier)]
 	elif 0 in joined and honey.tier > h.honey.tier:
-		text = "Stronger %s: %d joined" % [word, joined.size()]
+		text = "Stronger: %s" % b.describe_center(h.caste, with, honey.tier)
 	elif joined.any(func(c): return b.infusion_at(tree, c) >= 0):
 		var k: int = joined.filter(func(c): return b.infusion_at(tree, c) >= 0)[0]
 		text = "%s spreads here" % b.specials[h.infusions[b.infusion_at(tree, k)].special].name
-	elif joined.size() > 1:
-		text = "Joins %d %s cells" % [joined.size() - 1, str(b.honey_types[with].name).to_lower()]
+	else:
+		for key in honey.borders:  # a pair of colors that didn't touch before
+			if not h.honey.borders.has(key) and b.combos.has(key):
+				text = "%s honey: %s" % [b.combos[key].name, b.combos[key].desc] if m.knows_recipe(key) else "A new recipe?"
 	return {"cells": joined, "text": text, "ok": true, "breaks": false}
 
 
@@ -966,7 +972,12 @@ func _draw_honeycomb() -> void:
 		hex_ctl.draw_colored_polygon(_hex_points(c, hex_r - 0.5), Look.GOLD if cell == 0 else Look.EDGE)
 		hex_ctl.draw_colored_polygon(_hex_points(c, hex_r - (3.0 if cell == 0 else 2.0)), fill)
 		if color != "":
+			if cell == poured_cell and tree == poured_tree and pour_t > 0.0:
+				_draw_pour(c, fill)
 			hex_ctl.draw_colored_polygon(_hex_points(c - Vector2(0, hex_r * 0.1), hex_r * 0.6), Color(1, 1, 1, 0.13))
+			var s := hex_r * (1.15 if cell == 0 else 0.95)
+			if b.infusion_at(tree, cell) < 0:
+				hex_ctl.draw_texture_rect(Look.job_icon(b.honey_types[color].get("stat", "")), Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, Color(1, 1, 1, 0.85))
 	for inf in h.infusions:
 		_outline(inf.cells, Color(1, 1, 1, 0.85), 2.0)
 		var kind: String = inf.special.get_slice("_", 1)
@@ -1010,9 +1021,33 @@ func _draw_honeycomb() -> void:
 		_outline(what.cells, col, 3.5)
 
 
+## Honey runs into the cell just filled.
+func pour(tree: int, cell: int) -> void:
+	poured_tree = tree
+	poured_cell = cell
+	pour_t = POUR_SECONDS
+
+
+## The part of a cell the honey hasn't reached yet, with a wavy top and a glow as it fills up.
+func _draw_pour(c: Vector2, col: Color) -> void:
+	var k := 1.0 - pour_t / POUR_SECONDS
+	var top := c.y + hex_r * (1.0 - 2.0 * k)
+	var empty := PackedVector2Array([Vector2(c.x - hex_r, c.y - hex_r - 2.0), Vector2(c.x + hex_r, c.y - hex_r - 2.0)])
+	for n in 9:
+		var x := c.x + hex_r * (1.0 - n / 4.0)
+		empty.append(Vector2(x, top + sin(n * 1.7 + k * 14.0) * 2.5 * (1.0 - k)))
+	for piece in Geometry2D.intersect_polygons(_hex_points(c, hex_r - 2.0), empty):
+		hex_ctl.draw_colored_polygon(piece, Look.DEEP)
+	hex_ctl.draw_line(Vector2(c.x, c.y - hex_r), Vector2(c.x, top), Color(col.lightened(0.3), 1.0 - k), 5.0 * (1.0 - k) + 1.0)
+	hex_ctl.draw_colored_polygon(_hex_points(c, hex_r - 2.0), Color(1, 1, 1, 0.35 * sin(PI * k)))
+
+
 ## The glow is animated, so while there is one the honeycomb is drawn 20 times a second.
 func pulse(delta: float) -> void:
 	beat_t -= delta
+	if pour_t > 0.0:
+		pour_t = maxf(0.0, pour_t - delta)
+		hex_ctl.queue_redraw()
 	if beat_t <= 0.0 and hive_card.visible and hex_ctl.visible and (hover_cell >= 0 or brush in m.battle.essence_kinds()):
 		beat_t = 0.05
 		hex_ctl.queue_redraw()
@@ -1172,8 +1207,8 @@ func _refresh_main() -> void:
 	btn_captain.queue_redraw()
 	for id in ability_buttons:
 		var btn: Button = ability_buttons[id]
-		btn.visible = bool(b.cfg.rules.abilities)
-		btn.disabled = not b.is_active() or not b.is_ability_unlocked(id) or b.ability_cd[id] > 0.0
+		btn.visible = bool(b.cfg.rules.abilities) and b.is_ability_unlocked(id)
+		btn.disabled = not b.is_active() or b.ability_cd[id] > 0.0
 		btn.set_pressed_no_signal(false)
 		btn.queue_redraw()
 	btn_editor.visible = not m.custom_map.is_empty()
@@ -1201,6 +1236,12 @@ func _refresh_build() -> void:
 		build_buttons[caste].queue_redraw()
 	lbl_build.text = b.castes[pick].name
 	lbl_build_text.text = b.castes[pick].desc
+	if b.castes[pick].has("boost_radius"):
+		var n: int = m.boosted_from(m.selected_tree, b.castes[pick]).size()
+		lbl_build_text.text += "\nHelps %d %s from here." % [n, "hive" if n == 1 else "hives"]
+	var gives: String = b.ability_from(pick)
+	if gives != "":
+		lbl_build_text.text += "\nAt level %d: %s, %s." % [int(b.abilities[gives].level), b.abilities[gives].name, b.abilities[gives].short]
 	btn_build.text = str(b.hive_cost(pick)) if compact else "Build  %d" % b.hive_cost(pick)
 	if compact:
 		btn_build.text = "Build %d" % b.hive_cost(pick)
@@ -1296,8 +1337,8 @@ func _effects_text(i: int) -> String:
 	if _is_starved(i):
 		return "Out of pollen: weak stings"
 	if h.honey.center == "":
-		return "Fill the center cell to choose an attack"
-	var parts: Array = [EFFECT_WORDS.get(b.honey_types[h.honey.center].effect, "")]
+		return "Fill the center to change how it attacks"
+	var parts: Array = [b.center_type(h.caste, h.honey.center).get("name", "")]
 	for inf in h.infusions:
 		parts.append(b.specials[inf.special].name)
 	for key in h.honey.borders:

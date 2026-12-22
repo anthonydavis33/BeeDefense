@@ -140,7 +140,7 @@ var sheet_image: Image
 var sheet: Texture2D
 var strips: Dictionary = {}  ## name -> Strip
 var kinds: Dictionary = {}  ## enemy type -> Kind
-var marks: Dictionary = {}  ## name -> Rect2 on the sheet: "white", a status, a trait, "worker"
+var marks: Dictionary = {}  ## name -> Rect2 on the sheet: "white", a status, a trait
 var rings: Dictionary = {}  ## [radius, width] -> Rect2
 var marks_for: Array = []  ## what the marks were made for
 var tracks: Dictionary = {}  ## lane -> Track
@@ -320,7 +320,6 @@ func _make_marks() -> void:
 	for status in STATUS_COLORS:
 		var col: Color = STATUS_COLORS[status]
 		todo.append([status, 9, func(p: Vector2): return _over(Color(col, _disc(p, 2.5)), Color(0, 0, 0, 0.7 * _disc(p, 3.5)))])
-	todo.append(["worker", 8, func(p: Vector2): return _over(Color(0, 0, 0, _disc(p, 1.2)), Color(1.0, 0.85, 0.29, _disc(p, 3.0)))])
 	todo.append(["flake", 8, func(p: Vector2): return Color(1, 1, 1, _disc(p, 2.5))])
 	for tr in ["regrowing", "fireproof", "toxinproof"]:
 		if battle.trait_types.has(tr):

@@ -2,7 +2,7 @@
 ## and optionally data files (enemies.json, specials.json... see GameData.MOD_FILES) whose entries
 ## are added to or replace the game's, plus maps in a maps/ folder. Mods can't add code.
 ##
-## mod.json: {"name": "Big wasps", "version": "1.0", "game": "0.11", "desc": "...",
+## mod.json: {"name": "Big wasps", "version": "1.0", "game": "0.12", "desc": "...",
 ##            "set": {"balance.rules.max_hives": 6}, "mult": {"enemies.wasp.health": 2.0}}
 extends RefCounted
 
@@ -118,6 +118,10 @@ static func check_data(data: Dictionary) -> Array:
 		for ess in ESSENCES:
 			if not data.specials.has("%s_%s" % [c, ess]):
 				out.append("Honey %s needs a special for %s (specials.json %s_%s)" % [c, ess, c, ess])
+		if not data.honey[c].has_all(["job", "stat", "per_cell"]):
+			out.append("Honey %s needs job, stat and per_cell" % c)
+		if not data.centers.any.has(c):
+			out.append("Honey %s needs a center behavior (centers.json any.%s)" % [c, c])
 		if not data.gods.has(c):
 			out.append("Honey %s needs a Bee God (gods.json %s)" % [c, c])
 		for other in colors:

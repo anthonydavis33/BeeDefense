@@ -24,11 +24,11 @@ A data mod is a folder in `user://mods` with a `mod.json`. It changes the game's
 ```
 
 - `set` and `mult` take dotted paths into the game's data, like `challenges.json`: the first part is the file (`balance`, `enemies`, `honey`, `castes`...), then the keys inside it.
-- A file named like one of the game's data files (`enemies.json`, `traits.json`, `honey.json`, `specials.json`, `combos.json`, `gods.json`, `castes.json`, `masteries.json`, `gifts.json`, `champions.json`, `weather.json`, `abilities.json`, `colony.json`, `challenges.json`) adds its entries to that file, or replaces an entry with the same key.
+- A file named like one of the game's data files (`enemies.json`, `traits.json`, `honey.json`, `centers.json`, `specials.json`, `combos.json`, `gods.json`, `castes.json`, `masteries.json`, `gifts.json`, `champions.json`, `weather.json`, `abilities.json`, `colony.json`, `challenges.json`) adds its entries to that file, or replaces an entry with the same key.
 - Maps in a `maps/` folder show up as extra map buttons while the mod is on.
 - `game` is the version the mod was made for. Another version only warns.
 
-Turn mods on at the bottom of the map screen. A mod with problems can't be turned on; its checkbox tooltip says what's wrong, for example an insect in a wave mix that doesn't exist, a value it changes that isn't there, or a honey color without its three specials, a god and a combo with every other color. Games with mods keep their own records and don't count toward goals.
+Turn mods on at the bottom of the map screen. A mod with problems can't be turned on; its checkbox tooltip says what's wrong, for example an insect in a wave mix that doesn't exist, a value it changes that isn't there, or a honey color without a job (`job`, `stat`, `per_cell`), a center behavior (`any` in `centers.json`), its three specials, a god and a combo with every other color. Games with mods keep their own records and don't count toward goals.
 
 New insects need `name`, `health`, `speed`, `cost`, `wax`, `lives`, `color` and `radius`. To put one in the waves, replace `balance.waves.mix` with `set`, or give a map its own `waves.mix`. New behavior (a new trait or honey effect) needs code, which mods can't add yet.
 
