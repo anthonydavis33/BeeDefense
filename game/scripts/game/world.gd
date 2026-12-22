@@ -112,6 +112,28 @@ func draw_turned(canvas: CanvasItem, name: String, at: Vector2, way: Vector2, sc
 	canvas.draw_set_transform(Vector2.ZERO)
 
 
+## The Garden's tunnels: bark repeated along the points, with a cut end at each side.
+func draw_log(canvas: CanvasItem, pts: PackedVector2Array) -> void:
+	var bark: Rect2 = places.fx_tunnel
+	for k in pts.size() - 1:
+		var length := pts[k].distance_to(pts[k + 1])
+		canvas.draw_set_transform(pts[k].round(), (pts[k + 1] - pts[k]).angle())
+		canvas.draw_rect(Rect2(0, bark.size.y * 0.5 - 3.0, length, 7.0), Color(0.07, 0.13, 0.09, 0.4))
+		var x := 0.0
+		while x < length:
+			var part := minf(bark.size.x, length - x)
+			canvas.draw_texture_rect_region(sheet, Rect2(x, -bark.size.y * 0.5, part, bark.size.y), Rect2(bark.position, Vector2(part, bark.size.y)))
+			x += part
+	var end: Rect2 = places.fx_tunnel_end
+	for k in 2:
+		var at := pts[0] if k == 0 else pts[-1]
+		var into := pts[1] - pts[0] if k == 0 else pts[-2] - pts[-1]
+		# The far end is mirrored rather than turned, so the light stays on top
+		canvas.draw_set_transform(at.round(), into.angle(), Vector2(1, 1 if absf(into.angle()) < PI * 0.6 else -1))
+		canvas.draw_texture_rect_region(sheet, Rect2(Vector2(-11, -end.size.y * 0.5), end.size), end)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+
 ## The sprite for a hive: its type's tree, in its honey's color once that cluster is big enough to count.
 func hive_sprite(h: Dictionary) -> String:
 	var colored := "%s_%s" % [h.caste, h.honey.center]

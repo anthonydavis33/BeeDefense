@@ -13,6 +13,7 @@ const MapEditor = preload("res://scripts/game/map_editor.gd")
 const Mods = preload("res://scripts/core/mods.gd")
 const Share = preload("res://scripts/core/share.gd")
 const World = preload("res://scripts/game/world.gd")
+const AttackArt = preload("res://scripts/game/attack_art.gd")
 const ComboArt = preload("res://scripts/game/combo_art.gd")
 const Insects = preload("res://scripts/game/insects.gd")
 const Tips = preload("res://scripts/game/tips.gd")
@@ -24,14 +25,12 @@ const FIXED_DT := 0.05
 const ORIGIN := Vector2(40, 100)
 const SPEEDS: Array[int] = [1, 2, 3]
 
-const COL_PATH_EDGE := Color("#9c7f4b")
 const COL_WAX_BALL := Color("#e8b04a")
-const COL_TRUNK := Color("#6b4a2b")
 const COL_HIVE := Color("#f2b632")
 const COL_HIVE_EDGE := Color("#8a5a12")
 const COL_RANGE := Color(1, 1, 0.6, 0.12)
 const COL_RANGE_EDGE := Color(1, 1, 0.6, 0.6)
-const COL_STING := Color(1, 0.95, 0.4)
+const COL_STING := Color("#ffd95a")
 const COL_GOD := Color("#ffe066")
 
 var data: Dictionary
@@ -45,6 +44,7 @@ var hover_tree := -1
 var selected_enemy := -1  ## id of the insect being inspected
 var picked_event := ""  ## a map event clicked once; a second click on it pays
 var flashes: Array = []
+var pops: Array = []  ## short effects in one spot (attack_art.gd)
 var message := ""
 var message_time := 0.0
 
@@ -162,6 +162,7 @@ var end_logged := false
 var hex_cache: Dictionary = {}  ## hex tile shapes in pixels for the current map
 var insects := Insects.new()  ## draws the enemies
 var world := World.new()  ## draws the ground, trees and flowers
+var attacks := AttackArt.new()  ## draws shots, pools and bursts
 var ground_layer: Node2D  ## the ground's shader
 var map_layer: Node2D  ## obstacles, gates, switches and burrows
 var layers: Dictionary = {}  ## the rest of the map, bottom to top: ground, effects, trees, live
@@ -213,6 +214,7 @@ func _new_battle(from: Dictionary = {}) -> void:
 	paused = false
 	accum = 0.0
 	flashes.clear()
+	pops.clear()
 	beams.clear()
 	planting = false
 	aiming = false
@@ -246,7 +248,7 @@ func _process(delta: float) -> void:
 			"sting":
 				var col: Color = COL_STING if ev.color == "" else Color(battle.honey_types[ev.color].color)
 				var caste: String = ev.get("caste", "sting")
-				var ft: float = float(ev.get("flight", 0.3 if caste == "bomb" else (0.25 if caste == "fan" else 0.12)))
+				var ft: float = float(ev.get("flight", AttackArt.SECONDS.get(caste, 0.2)))
 				flashes.append({"from": ev.from, "to": _from_px(insects.last_spot(ev.target.id, _to_px(ev.to))) if ev.has("target") else ev.to, "t": ft, "max_t": ft,
 					"color": col, "caste": caste, "splash": float(ev.get("splash", 0.0)),
 					"jumps": ev.get("jumps", []), "cone": float(ev.get("cone", 0.0)), "reach": float(ev.get("reach", 0.0)), "power": float(ev.get("power", 1.0))})
@@ -258,15 +260,16 @@ func _process(delta: float) -> void:
 				_check_goals()
 			"kill":
 				profile.kills[ev.type] = profile.kills.get(ev.type, 0) + 1
+				_pop("poof", ev.pos, clampf(float(battle.enemy_types[ev.type].radius) * 4.0, 0.8, 2.5), 0.3, Color(0.95, 0.9, 0.8))
 			"champion_down":
-				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COL_GOD, "r": 1.2})
+				_pop("shine", ev.pos, 1.2, 0.7, COL_GOD)
 				_say("%s stopped  +%d wax, +%d %s" % [ev.name, ev.wax, ev.count, ev.essence])
 			"web":
-				flashes.append({"from": ev.from, "to": ev.to, "t": 0.4, "max_t": 0.4, "color": Color.WHITE, "caste": "sting", "splash": 0.0})
+				_shoot("web", ev, Color.WHITE)
 			"drain":
-				flashes.append({"from": ev.from, "to": ev.to, "t": 0.3, "max_t": 0.3, "color": Color("#ff5a6f"), "caste": "sting", "splash": 0.0})
+				_shoot("drain", ev, Color("#ff5a6f"))
 			"blast":
-				combo_rings.append({"pos": ev.pos, "t": 0.4, "color": Color("#ff8a1f"), "r": ev.radius})
+				_pop("blast", ev.pos, ev.radius, 0.6, Color("#ff8a1f"))
 			"leak":
 				wave_leaks[ev.type] = wave_leaks.get(ev.type, 0) + 1
 			"weather":
@@ -275,29 +278,30 @@ func _process(delta: float) -> void:
 				_say(ev.text)
 			"shell":
 				var sc: Color = COL_WAX_BALL if ev.color == "" else Color(battle.honey_types[ev.color].color)
-				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": sc, "r": float(ev.radius)})
+				_pop("burst", ev.pos, float(ev.radius), 0.4, sc)
 			"hatch":
-				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": Color(battle.enemy_types[ev.type].color).lightened(0.4), "r": 0.7})
+				_pop("poof", ev.pos, 1.5, 0.4, Color(battle.enemy_types[ev.type].color).lightened(0.4))
 			"combo":
 				wave_combos[ev.combo] = wave_combos.get(ev.combo, 0) + 1
 				combo_rings.append({"pos": ev.pos, "t": 0.5, "max_t": 0.5, "kind": str(battle.combos[ev.combo].kind), "color": Color(battle.combos[ev.combo].color),
 					"r": float(battle.combos[ev.combo].get("radius", 0.5))})
 			"ability":
-				combo_rings.append({"pos": ev.pos, "t": 0.5, "color": Color(battle.abilities[ev.ability].color), "r": ev.radius})
+				var act: String = battle.abilities[ev.ability].kind
+				_pop(act, ev.pos, ev.radius, {"smoke": 1.3, "strike": 0.9}.get(act, 0.5), Color(battle.abilities[ev.ability].color))
 			"captain":
-				flashes.append({"from": ev.from, "to": ev.to, "t": 0.12, "max_t": 0.12, "color": COL_GOD, "caste": "sting", "splash": 0.0})
+				_shoot("captain", ev, COL_GOD)
 			"captain_level":
-				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COL_GOD, "r": 1.0})
+				_pop("shine", ev.pos, 1.0, 0.7, COL_GOD)
 				_say("The Captain reached level %d" % ev.level)
 			"raid":
-				flashes.append({"from": ev.from, "to": ev.to, "t": 0.4, "max_t": 0.4, "color": Color("#ff5a1f"), "caste": "sting", "splash": 0.0})
-				combo_rings.append({"pos": ev.to, "t": 0.35, "color": Color("#ff5a1f"), "r": 0.7})
+				_shoot("raid", ev, Color("#ff5a1f"))
+				_pop("burst", ev.to, 0.7, 0.45, Color("#ff5a1f"))
 			"leap":
 				insects.leap(ev.id, ev.distance)
 			"god":
-				beams.append({"from": ev.from, "at": ev.at, "t": 0.5, "color": Color(battle.honey_types[ev.god].color)})
+				beams.append({"from": ev.from, "at": ev.at, "t": 0.8, "honey": ev.god, "color": Color(battle.honey_types[ev.god].color)})
 			"crowned":
-				combo_rings.append({"pos": ev.pos, "t": 0.35, "color": COL_GOD, "r": 1.5})
+				_pop("shine", ev.pos, 1.5, 0.9, COL_GOD)
 				_say("A Bee God is crowned: %s!" % battle.gods[ev.god].name)
 				_log("god", {"god": ev.god})
 				_check_goals()
@@ -313,7 +317,8 @@ func _process(delta: float) -> void:
 		_show_summary()
 
 	for f in flashes:
-		f["t"] -= delta
+		# A shell lands when the rules say so, whatever the game's speed
+		f["t"] -= delta if f.caste != "mortar" else (0.0 if paused or help != null else delta * speed)
 	flashes = flashes.filter(func(f): return f.t > 0.0)
 	for r in combo_rings:
 		r["t"] -= delta
@@ -321,6 +326,9 @@ func _process(delta: float) -> void:
 	for b in beams:
 		b["t"] -= delta
 	beams = beams.filter(func(b): return b.t > 0.0)
+	for p in pops:
+		p["t"] -= delta
+	pops = pops.filter(func(p): return p.t > 0.0)
 	message_time = maxf(0.0, message_time - delta)
 	_auto_start(delta)
 	_update_tip(delta)
@@ -343,6 +351,16 @@ func _process(delta: float) -> void:
 	_redraw(stepped or fresh)
 
 
+func _shoot(kind: String, ev: Dictionary, col: Color) -> void:
+	var t: float = AttackArt.SECONDS.get(kind, 0.2)
+	flashes.append({"from": ev.from, "to": ev.to, "t": t, "max_t": t, "color": col, "caste": kind, "splash": 0.0, "jumps": [], "power": 1.0})
+
+
+func _pop(kind: String, pos: Vector2, r: float, seconds: float, col: Color) -> void:
+	if kind != "poof" or pops.size() < AttackArt.MAX_POPS:
+		pops.append({"kind": kind, "pos": pos, "r": r, "t": seconds, "max_t": seconds, "color": col})
+
+
 ## A click or key may change anything, so show it at once.
 func _input(event: InputEvent) -> void:
 	if not event is InputEventMouseMotion:
@@ -350,6 +368,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _build_layers() -> void:
+	attacks.world = world
 	ground_layer = Node2D.new()
 	ground_layer.material = world.material
 	ground_layer.draw.connect(func(): ground_layer.draw_texture_rect(world.sheet, Rect2(ORIGIN, _map_px()), false))
@@ -642,12 +661,12 @@ func _draw_ground() -> void:
 func _draw_effects() -> void:
 	# Pools and spore clouds on the path
 	for z in battle.zones:
-		var col := _special_color(z.special)
-		col.a = 0.35 if battle.specials[z.special].kind == "pool" else 0.25
+		var spots := PackedVector2Array()
 		var d: float = z.dist - z.half
-		while d <= z.dist + z.half:
-			ink.draw_circle(_to_px(battle.path.position_at(d, z.lane)), unit * 0.42, col)
-			d += 0.2
+		while d <= z.dist + z.half + 0.01:
+			spots.append(_to_px(battle.path.position_at(d, z.lane)))
+			d += 0.4
+		attacks.zone(ink, z.id, z.special.get_slice("_", 0), battle.specials[z.special].kind == "drift", spots, z.t, _special_color(z.special))
 
 	# Auras around hives: Scout's stealth reveal, then Fog
 	for i in battle.hives:
@@ -663,6 +682,7 @@ func _draw_effects() -> void:
 				var col := _special_color(inf.special)
 				col.a = 0.12
 				_draw_area(_to_px(battle.trees[i]), battle.hive_range() * unit, col, Color.TRANSPARENT)
+				attacks.aura(ink, inf.special.get_slice("_", 0), _to_px(battle.trees[i]), battle.hive_range() * unit, Rect2(ORIGIN, _map_px()), Color(col, 1.0))
 
 	for t in battle.traps:
 		var c := _to_px(t.pos)
@@ -691,8 +711,8 @@ func _draw_effects() -> void:
 		if st.has("slimes") and e.burn_t <= 0.0:
 			var d: float = maxf(0.0, e.dist - float(st.slimes.length))
 			while d < e.dist:
-				ink.draw_circle(_to_px(battle.path.position_at(d, e.lane)), unit * 0.24, Color(0.85, 0.95, 0.5, 0.3))
-				d += 0.25
+				world.draw_turned(ink, "fx_slime", _to_px(battle.path.position_at(d, e.lane)), Vector2.UP, 0.8, Color(0.8, 0.95, 0.5, 0.4))
+				d += 0.35
 
 
 func _draw_trees() -> void:
@@ -750,8 +770,7 @@ func _draw_live() -> void:
 		var r: float = v.kind.radius
 		if Effects.is_under(v.e):
 			# Burrowed: a mound of dirt
-			ink.draw_circle(p, r * 0.9, COL_PATH_EDGE.darkened(0.25))
-			ink.draw_circle(p + Vector2(-2, -2), r * 0.55, COL_PATH_EDGE)
+			world.draw_turned(ink, "fx_mound", p, Vector2.UP)
 			continue
 		insects.draw_ghost(ink, v)
 		for k in 4:
@@ -766,77 +785,30 @@ func _draw_live() -> void:
 	for f in flashes:
 		var a := _to_px(f.from)
 		var b := _to_px(f.to)
-		match str(f.get("caste", "sting")):
-			"bomb":
-				# A lobbed wax ball on an arc, then the burst ring where it lands
-				var k: float = 1.0 - f.t / f.max_t
-				var ball := a.lerp(b, minf(k * 2.0, 1.0)) - Vector2(0, sin(minf(k * 2.0, 1.0) * PI) * unit * 0.8)
-				if k < 0.5:
-					ink.draw_circle(ball, 4.0, COL_WAX_BALL)
-				else:
-					var col: Color = f.color if f.color != COL_STING else COL_WAX_BALL
-					col.a = 1.0 - (k - 0.5) * 2.0
-					ink.draw_arc(b, f.splash * unit * (k + 0.2), 0, TAU, 24, col, 3.0)
-			"scout":
-				ink.draw_line(a, b, Color(1, 1, 1, 0.85), 1.0)
-				ink.draw_circle(b, 3.0, f.color)
-			"mortar":
-				# A high shell on its way to the aim point
-				var k: float = 1.0 - f.t / f.max_t
-				var shell := a.lerp(b, k) - Vector2(0, sin(k * PI) * unit * 2.0)
-				ink.draw_circle(shell, 4.5, Color("#3a2a1a"))
-				ink.draw_circle(shell, 2.5, f.color if f.color != COL_STING else COL_WAX_BALL)
-			"swarm":
-				ink.draw_line(a, b, f.color, 1.0)
-			"burst":
-				var k: float = 1.0 - f.t / f.max_t
-				var col: Color = f.color
-				col.a = 0.7 * (1.0 - k)
-				ink.draw_arc(a, f.splash * unit * (0.3 + 0.7 * k), 0, TAU, 32, col, 3.0)
-			"lance":
-				ink.draw_line(a, b, Color(0, 0, 0, 0.4), 5.0)
-				ink.draw_line(a, b, f.color, 3.0)
-			"static":
-				var from := a
-				for to in [b] + f.jumps.map(func(p): return _to_px(p)):
-					var mid: Vector2 = (from + to) / 2.0 + (to - from).orthogonal() * 0.18
-					ink.draw_polyline(PackedVector2Array([from, mid, to]), f.color, 2.5)
-					ink.draw_circle(to, 3.0, Color.WHITE)
-					from = to
-			"focus":
-				# The beam thickens as the damage ramps up
-				ink.draw_line(a, b, Color(f.color, 0.4), 2.0 + 2.0 * f.power)
-				ink.draw_line(a, b, Color.WHITE, 1.5)
-			"fan":
-				var k: float = 1.0 - f.t / f.max_t
-				var col := Color(f.color, 0.8 * (1.0 - k))
-				var half := deg_to_rad(f.cone) / 2.0
-				var way := (b - a).angle()
-				for part in [0.5, 0.75, 1.0]:
-					ink.draw_arc(a, f.reach * unit * part * (0.6 + 0.4 * k), way - half, way + half, 16, col, 2.5)
+		match str(f.caste):
+			"captain":
+				a = captain_at - Vector2(0, 14)
+			"web", "raid":  # at a hive
+				b += AttackArt.HIVE
+			"drain":
+				pass
 			_:
-				ink.draw_line(a, b, f.color, 2.0)
-				for j in f.get("jumps", []):
-					ink.draw_line(b, _to_px(j), f.color, 1.5)
+				a += AttackArt.HIVE
+				if f.caste == "burst":
+					b = a
+		attacks.shot(ink, f, a, b, f.jumps.map(func(p): return _to_px(p)), unit)
+	for p in pops:
+		attacks.pop(ink, p, _to_px(p.pos), unit)
 
 	if battle.weather != "":
 		_draw_weather(Vector2(data.map.size[0], data.map.size[1]) * unit)
 	_draw_captain()
 
 	for g in beams:
-		var col: Color = g.color.lightened(0.2)
-		col.a = g.t / 0.5
-		for at in g.at:
-			ink.draw_line(_to_px(g.from), _to_px(at), col, 2.0)
-			ink.draw_circle(_to_px(at), unit * 0.4 * (1.2 - g.t), Color(col, col.a * 0.6))
+		attacks.god(ink, g.honey, _to_px(g.from) + AttackArt.HIVE, g.at.map(func(p): return _to_px(p)), 1.0 - g.t / 0.8, g.color)
 
 	for r in combo_rings:
-		var col: Color = r.color
-		if r.has("kind"):
-			ComboArt.burst(ink, r.kind, _to_px(r.pos), maxf(r.r, 0.8) * unit, 1.0 - clampf(r.t / r.max_t, 0.0, 1.0), col)
-			continue
-		col.a = clampf(r.t / 0.35, 0.0, 1.0)
-		ink.draw_arc(_to_px(r.pos), maxf(r.r, 0.3) * unit, 0, TAU, 32, col, 3.0)
+		ComboArt.burst(ink, r.kind, _to_px(r.pos), maxf(r.r, 0.8) * unit, 1.0 - clampf(r.t / r.max_t, 0.0, 1.0), r.color)
 
 	# Mortar aim points: a crosshair and the blast area
 	for i in battle.hives:
@@ -951,7 +923,6 @@ func _draw_weather(map_size: Vector2) -> void:
 		ink.draw_multiline(streaks, Color(col.lightened(0.3), 0.45), 1.5)
 
 
-## A hollow log lying over the path.
 ## A burrow's way underground: a dotted line between the holes, on the trails that use it now.
 func _draw_burrow_way(from: float, to: float, lane: int) -> void:
 	if not lane in battle.active_lanes():
@@ -983,20 +954,15 @@ func _draw_map_hover() -> void:
 		_draw_label(c + Vector2(unit * 0.6, -unit * 0.4), text, Color(1, 1, 0.7))
 
 
+## A hollow log lying over the path, bent where the trail bends.
 func _draw_tunnel(from: float, to: float, lane: int = 0) -> void:
-	var log_pts := PackedVector2Array()
-	var d := from
-	while d < to:
-		log_pts.append(_to_px(battle.path.position_at(d, lane)))
-		d += 0.25
-	log_pts.append(_to_px(battle.path.position_at(to, lane)))
-	ink.draw_polyline(log_pts, COL_TRUNK.darkened(0.35), unit * 1.1)
-	ink.draw_polyline(log_pts, COL_TRUNK, unit * 0.95)
-	var side := (log_pts[-1] - log_pts[0]).normalized().orthogonal() * unit
-	for k in [-0.25, 0.05, 0.3]:
-		ink.draw_line(log_pts[0] + side * k, log_pts[-1] + side * k, COL_TRUNK.darkened(0.2), 1.5)
-	for mouth in [log_pts[0], log_pts[-1]]:
-		ink.draw_line(mouth - side * 0.42, mouth + side * 0.42, Color("#1e140c"), 8.0)
+	var pts := PackedVector2Array([_to_px(battle.path.position_at(from, lane))])
+	var l: Dictionary = battle.path.lanes[lane]
+	for k in l.points.size():
+		if l.start + l.cum[k] > from + 0.01 and l.start + l.cum[k] < to - 0.01:
+			pts.append(_to_px(l.points[k]))
+	pts.append(_to_px(battle.path.position_at(to, lane)))
+	world.draw_log(ink, pts)
 
 
 func _draw_captain() -> void:
@@ -1174,9 +1140,7 @@ func _draw_hive(c: Vector2, h: Dictionary) -> void:
 			tips.append(star + Vector2.from_angle(TAU * k / 10.0 - PI / 2) * (7.0 if k % 2 == 0 else 3.2))
 		ink.draw_colored_polygon(tips, COL_GOD)
 	if h.god != "":
-		var top := foot - Vector2(0, 58)
-		ink.draw_colored_polygon(PackedVector2Array([top + Vector2(-12, 4), top + Vector2(-13, -9), top + Vector2(-6, -2),
-			top + Vector2(0, -12), top + Vector2(6, -2), top + Vector2(13, -9), top + Vector2(12, 4)]), COL_GOD)
+		world.draw(ink, "fx_crown", foot - Vector2(0, 54))
 	if h.stun_t > 0.0:
 		ink.draw_circle(crown, unit * 0.45, Color(0, 0, 0, 0.5))
 		ink.draw_line(crown + Vector2(-9, -9), crown + Vector2(9, 9), Color("#ff5a1f"), 4.0)

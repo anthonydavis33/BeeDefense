@@ -3,7 +3,8 @@
     python tools/art/pack_world.py
 
 World: each hive type's tree and its honey colors (art/style/hives/tree), the bare tree, a sapling, flowers
-in every honey color, a rock, and everything in art/style/map/done (the Captain, queen's hive, obstacles...). The json gives each sprite's [x, y, width, height].
+in every honey color, a rock, and everything in art/style/map/done (the Captain, queen's hive, obstacles...)
+and art/style/effects (from make_effects.py). The json gives each sprite's [x, y, width, height].
 Ground: 16 px squares side by side: grass, clover, clover with yellow flowers, clover with a white flower,
 dirt. game/scripts/game/world.gd lays them out. Run it again after changing a sprite.
 """
@@ -83,7 +84,7 @@ def main():
         sprites[f"flower_{color}"] = flower(color)
     for f in sorted((STYLE / "hives/tree").glob("*.png")):
         sprites[f.stem] = Image.open(f).convert("RGBA")
-    for f in sorted((STYLE / "map/done").glob("*.png")):
+    for f in sorted((STYLE / "map/done").glob("*.png")) + sorted((STYLE / "effects").glob("*.png")):
         sprites[f.stem] = Image.open(f).convert("RGBA")
     width, x, y, row, places = 1024, 0, 0, 0, {}
     for name, im in sorted(sprites.items(), key=lambda s: (-s[1].height, s[0])):
